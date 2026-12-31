@@ -241,3 +241,26 @@ func TestReadingComponents(t *testing.T) {
 		}
 	}
 }
+
+func TestPasswordField(t *testing.T) {
+	pass := ui.NewSignal("")
+	tt := ui.NewTester(func() {
+		iui.TextField(pass, iui.FieldOptions{
+			Label:    "Password",
+			Password: true,
+		})
+	}, 360, 120)
+	if err := tt.Focus("Password"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("hunter2")
+	if got := pass.Peek(); got != "hunter2" {
+		t.Fatalf("password value = %q, want hunter2", got)
+	}
+	if tt.HasText("hunter2") {
+		t.Fatalf("password field leaked plaintext in texts: %q", tt.Texts())
+	}
+	if !tt.HasText("•••••••") {
+		t.Fatalf("password field missing masked glyphs: %q", tt.Texts())
+	}
+}

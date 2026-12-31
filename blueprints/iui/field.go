@@ -22,6 +22,7 @@ type FieldOptions struct {
 	Hint        string
 	HintTone    Tone
 	Size        FieldSize
+	Password    bool
 	Invalid     bool
 	Disabled    bool
 }
@@ -152,6 +153,9 @@ func buildField(value *ui.Signal[string], o FieldOptions, area bool) *FieldEleme
 				in.FocusRing(false)
 				in.Placeholder(placeholder)
 				in.OnFocus(func(on bool) { focused.Set(on) })
+				if o.Password {
+					in.Password(true)
+				}
 				if o.Disabled {
 					in.Disabled(true)
 				}
