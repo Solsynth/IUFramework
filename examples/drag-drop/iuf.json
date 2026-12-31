@@ -1,0 +1,5 @@
+{
+  "name": "IUF Drag Demo",
+  "identifier": "dev.iuf.examples.drag-drop",
+  "out": "build"
+}

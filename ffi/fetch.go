@@ -1,0 +1,20 @@
+//go:build !iuf_nodownload
+
+package ffi
+
+import (
+	"context"
+	"time"
+
+	"src.solsynth.dev/islandui/iuf/internal/download"
+	"src.solsynth.dev/islandui/iuf/internal/nativelib"
+)
+
+// fetch downloads a published library into the user's cache, for programs
+// that are not packaged apps. Production builds of the CLI leave it out
+// (iuf_nodownload), and HTTP with it, as packaged apps never download.
+var fetch = func(f nativelib.File, path string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	return download.Cached(ctx, download.File{URL: f.URL, SHA256: f.SHA256}, path)
+}

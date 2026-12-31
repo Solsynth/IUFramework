@@ -1,0 +1,21 @@
+{
+  "name": "@islandui/iuf-cli-linux-arm64",
+  "version": "1.0.0-beta.19",
+  "description": "The Linux arm64 binary of iuf-cli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://src.solsynth.dev/islandui/iuf.git",
+    "directory": "packages/cli/npm/linux-arm64"
+  },
+  "license": "MIT",
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "files": [
+    "bin"
+  ],
+  "preferUnplugged": true
+}

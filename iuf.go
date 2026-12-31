@@ -1,0 +1,83 @@
+// Package iuf is a desktop application framework written in pure Go,
+// without cgo. Each window shows a web page, in the system webview
+// (WKWebView on macOS, WebKitGTK on Linux, WebView2 on Windows), or native
+// UI that IUF draws itself, written in Go with package
+// [src.solsynth.dev/islandui/iuf/ui]; one app can have windows of both kinds.
+//
+// A window with a web page shows the app's frontend, which calls the Go
+// services the app binds through a TypeScript client that `iuf generate`
+// writes. The app opens its windows once it is ready:
+//
+//	type Greeter struct{}
+//
+//	// Greet returns a greeting.
+//	func (Greeter) Greet(name string) string { return "Hello, " + name }
+//
+//	func main() {
+//		iuf.Bind(Greeter{})
+//		iuf.App.WhenReady(func() {
+//			iuf.NewWindow(iuf.WindowOptions{Title: "Hello", URL: "/"})
+//		})
+//		if err := iuf.App.Run(); err != nil {
+//			log.Fatal(err)
+//		}
+//	}
+//
+// The frontend then calls `await Greeter.greet("Ada")`. Go reaches pages
+// with typed events declared with NewEvent.
+//
+// A window of native UI takes a view, a function that runs once to build
+// its elements and bind them to signals, in place of a URL, and needs no
+// bindings:
+//
+//	iuf.NewWindow(iuf.WindowOptions{Title: "Counter", Content: ui.View(app.view)})
+//
+// The rest of the package covers the desktop, for windows of both kinds: App
+// (the lifecycle, deep links, file associations, the Dock), Window and its
+// Page, NewMenu and NewTray, Dialog, NewNotification, Clipboard, Shell,
+// Screen, Theme, Power, GlobalShortcut and Updater. Package protocol serves
+// custom URL schemes with net/http handlers. The guides in the repository's docs
+// directory show how they fit together.
+//
+// # Threading
+//
+// The system's UI toolkits (AppKit, GTK, Win32) must be driven from the
+// process' main thread. IUF locks the main goroutine to the main thread
+// during package initialization, so App.Run must be called from main().
+// Every other function and method in this package is safe to call from any
+// goroutine: calls made off the main thread are forwarded to it and wait for
+// the result.
+//
+// Before App.Run, main sets the app up: it binds services, adds listeners
+// and makes settings, such as Theme.SetSource, which apply once the app
+// starts. Calls that need the running app, such as the clipboard, displays
+// or dialogs, panic when main makes them before Run; other goroutines wait
+// for the app to start.
+//
+// Event listeners (OnClose, OnFocus, ...) run on the main thread; keep them
+// short and move slow work to a goroutine. Methods of bound services run on
+// goroutines of their own, one per call, so they may block.
+package iuf
+
+import (
+	"runtime"
+
+	"src.solsynth.dev/islandui/iuf/internal/appbackend"
+	"src.solsynth.dev/islandui/iuf/internal/platform"
+)
+
+// Version is the IUF version.
+const Version = "1.0.0-beta.19"
+
+func init() {
+	// Cocoa, GTK and Win32 all require the UI to live on the thread that
+	// started the process. Keep the main goroutine there.
+	runtime.LockOSThread()
+}
+
+// backend returns the platform backend, creating it on first use, unless
+// package apptest made it the fake one before (appbackend).
+func backend() platform.Backend {
+	appbackend.Once.Do(func() { appbackend.Backend = newBackend() })
+	return appbackend.Backend
+}

@@ -1,0 +1,3 @@
+interface:
+  display_name: "IUF Skills"
+  short_description: "Load the IUF guidance a task needs from the app's own CLI"

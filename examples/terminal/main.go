@@ -1,0 +1,45 @@
+// Terminal is a terminal app in native UI: the user's shell in a window,
+// with the terminal plugin, which emulates it with Ghostty's libghostty-vt.
+// The window takes the shell's title and closes when the shell exits.
+//
+//	go run ./examples/terminal
+package main
+
+import (
+	"log"
+
+	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/plugins/terminal"
+	s "src.solsynth.dev/islandui/iuf/style"
+	"src.solsynth.dev/islandui/iuf/ui"
+)
+
+func main() {
+	iuf.App.WhenReady(func() {
+		// The window shows the terminal, so it comes second, but the shell
+		// may set its title before it exists: the callbacks, on a goroutine
+		// of the terminal, wait for it.
+		var win *iuf.Window
+		ready := make(chan struct{})
+		term, err := terminal.New(terminal.Options{
+			OnTitle: func(title string) { <-ready; win.SetTitle(title) },
+			OnExit:  func(int) { <-ready; win.Close() },
+		})
+		if err != nil {
+			log.Fatal(err)
+		}
+		win = iuf.NewWindow(iuf.WindowOptions{
+			Title:  "Terminal",
+			Width:  760,
+			Height: 480,
+			Content: ui.View(func() {
+				terminal.View(term).Style(s.Width(s.Fill), s.Height(s.Fill)).Focus()
+			}),
+		})
+		close(ready)
+		win.OnClosed(func() { term.Close() })
+	})
+	if err := iuf.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}

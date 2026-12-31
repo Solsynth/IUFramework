@@ -1,0 +1,12 @@
+//go:build !js && !(linux && !android && (amd64 || arm64 || loong64))
+
+package e2e
+
+import "src.solsynth.dev/islandui/iuf"
+
+// gtkCSSBeforeRun gives Theme.SetGTKCSS a sheet that does not even parse,
+// which it ignores where GTK draws nothing for the app.
+func gtkCSSBeforeRun() (applied func() bool) {
+	err := iuf.Theme.SetGTKCSS("button {")
+	return func() bool { return err == nil }
+}

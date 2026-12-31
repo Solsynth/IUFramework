@@ -1,0 +1,12 @@
+// Package updates uses the updater of native UI, which package updater
+// shows in 1.0.
+package updates
+
+import (
+	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/plugins/updater"
+)
+
+func use() {
+	iuf.Use(updater.Plugin)
+}

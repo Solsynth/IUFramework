@@ -1,0 +1,50 @@
+{
+  "name": "iuf-cli",
+  "version": "1.0.0-beta.19",
+  "description": "The iuf command line tool: create, develop and package IUF desktop apps",
+  "keywords": [
+    "iuf",
+    "desktop",
+    "webview",
+    "go",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://src.solsynth.dev/islandui/iuf.git",
+    "directory": "packages/cli"
+  },
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "iuf": "bin/iuf.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "types": "./index.d.ts",
+  "files": [
+    "bin",
+    "index.js",
+    "index.d.ts",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "binaries": "bun run build.ts",
+    "test": "bun test"
+  },
+  "optionalDependencies": {
+    "@islandui/iuf-cli-darwin-arm64": "1.0.0-beta.19",
+    "@islandui/iuf-cli-darwin-x64": "1.0.0-beta.19",
+    "@islandui/iuf-cli-linux-arm64": "1.0.0-beta.19",
+    "@islandui/iuf-cli-linux-x64": "1.0.0-beta.19",
+    "@islandui/iuf-cli-win32-arm64": "1.0.0-beta.19",
+    "@islandui/iuf-cli-win32-x64": "1.0.0-beta.19"
+  }
+}

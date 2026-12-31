@@ -1,0 +1,9 @@
+{
+  "name": "IUF Notes",
+  "identifier": "dev.iuf.examples.documents",
+  "out": "build",
+  "fileAssociations": [
+    { "ext": ["md", "markdown"], "name": "Markdown Document", "mimeType": "text/markdown" },
+    { "ext": ["txt"], "name": "Plain Text", "mimeType": "text/plain" }
+  ]
+}

@@ -1,0 +1,14 @@
+// Package updates imports both packages of the updater: what it took of
+// native comes from updater.
+package updates
+
+import (
+	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/plugins/updater"
+	"src.solsynth.dev/islandui/iuf/plugins/updater/native"
+)
+
+func use() {
+	iuf.Use(native.New(updater.Options{}))
+	iuf.Use(native.Plugin)
+}

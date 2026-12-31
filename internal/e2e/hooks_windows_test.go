@@ -1,0 +1,600 @@
+//go:build windows && (amd64 || arm64)
+
+package e2e
+
+import (
+	"log"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"src.solsynth.dev/islandui/iuf"
+	win "src.solsynth.dev/islandui/iuf/internal/windows"
+)
+
+func activateMenu(w *iuf.Window, path ...string) (err error) {
+	iuf.RunOnMain(func() { err = win.TestActivateMenuItem(w.NativeHandle(), path...) })
+	return err
+}
+
+func menuItemEnabled(w *iuf.Window, path ...string) (enabled bool, err error) {
+	iuf.RunOnMain(func() { enabled, err = win.TestMenuItemEnabled(w.NativeHandle(), path...) })
+	return enabled, err
+}
+
+// Keyboard, dialog and popup automation are not wired on Windows.
+func pressShortcut(string, bool) (bool, bool) { return false, false }
+
+func endSheet(*iuf.Window) (bool, bool) { return false, false }
+
+// recentDocumentRecorded reports whether path is in the Recent category of
+// the app's jump list.
+func recentDocumentRecorded(path string) (recorded, supported bool) {
+	var paths []string
+	iuf.RunOnMain(func() { paths = win.TestRecentDocuments() })
+	return slices.ContainsFunc(paths, func(p string) bool { return strings.EqualFold(p, path) }), true
+}
+
+// Clicks reach windows showing native UI only: WebView2 takes the mouse in
+// windows of its own process.
+func click(w *iuf.Window, x, y float64) (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestClickSurface(w.NativeHandle(), x, y) })
+	return ok
+}
+
+// clickPage left-clicks (x, y) in a window's page, with the DevTools
+// protocol's mouse events.
+func clickPage(w *iuf.Window, x, y float64) (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestClickPage(w.NativeHandle(), x, y) })
+	return ok
+}
+
+// appClick clicks with the system's input, which activates windows, and
+// returns once the app handled the click.
+func appClick(w *iuf.Window, x, y float64) (ok bool) {
+	var missed string
+	iuf.RunOnMain(func() { ok, missed = win.TestInputClick(w.NativeHandle(), x, y) })
+	if missed != "" {
+		log.Printf("e2e: the click at (%v, %v) did not reach the app; the window there: %s", x, y, missed)
+	}
+	return ok
+}
+
+// heldAppClick is appClick: the owner of a focusable flyout eats the
+// click that closes it, however long it is held.
+func heldAppClick(w *iuf.Window, x, y float64) bool { return appClick(w, x, y) }
+
+func sideButton(w *iuf.Window, back bool) (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestSideButton(w.NativeHandle(), back) })
+	return ok
+}
+
+// pinch pinches the touchpad at (x, y) as Windows sends it, scrolling
+// with Ctrl held, which rounds scale.
+func pinch(w *iuf.Window, x, y, scale float64) (got float64, ok bool) {
+	iuf.RunOnMain(func() { got, ok = win.TestPinchSurface(w.NativeHandle(), x, y, scale) })
+	return got, ok
+}
+
+func drag(w *iuf.Window, points [][2]float64) (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestDragSurface(w.NativeHandle(), points) })
+	return ok
+}
+
+// wheel turns the mouse's wheel a notch down at (x, y), with the message
+// Windows sends.
+func wheel(w *iuf.Window, x, y float64) (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestWheelSurface(w.NativeHandle(), x, y) })
+	return ok
+}
+
+func webViewAttached(*iuf.Window) (bool, bool) { return false, false }
+
+// Collection behaviors and deactivating the app are macOS's.
+func collectionBehavior(*iuf.Window) (uint, bool)               { return 0, false }
+func becomesKeyOnlyIfNeeded(*iuf.Window) (bool, bool)           { return false, false }
+func deactivateApp() bool                                       { return false }
+func material(*iuf.Window) (string, int, float64, bool, bool)   { return "", 0, 0, false, false }
+func materialState(*iuf.Window) (int, bool)                     { return 0, false }
+func roundedBacking(*iuf.Window) (bool, float64, float64, bool) { return false, 0, 0, false }
+func windowBacking(*iuf.Window) (bool, float64, bool)           { return false, 0, false }
+func appActive() (bool, bool)                                   { return false, false }
+
+// WebView2 opens DevTools in a window of its own.
+func dockDevTools(*iuf.Window) bool { return false }
+
+func dockedDevToolsPlace(*iuf.Window) string { return "" }
+
+func dismissPopups() (int, bool) { return 0, false }
+
+func setDroppedFiles(w *iuf.Window, paths []string) bool {
+	iuf.RunOnMain(func() { win.TestSetDroppedFiles(w.NativeHandle(), paths) })
+	return true
+}
+
+// The progress bar is shown by the shell, out of the app's reach.
+func dockTileImage() ([]byte, bool) { return nil, false }
+
+func defaultURLHandler(string) (string, bool) { return "", false }
+
+func dockMenu(int) ([]string, bool) { return nil, false }
+
+func pressCtrlShiftK() bool {
+	iuf.RunOnMain(func() { win.TestPressKeys(0x11, 0x10, 'K') }) // VK_CONTROL, VK_SHIFT
+	return true
+}
+
+// Only Linux binds global shortcuts through a desktop portal.
+func usePortalShortcuts() (func(), bool) { return nil, false }
+
+func pressKeys(...string) bool { return false }
+
+// Only macOS windows have a toolbar.
+func fullScreenHidesToolbar(*iuf.Window) (bool, bool) { return false, false }
+
+// Only macOS windows have traffic lights.
+func trafficLights(*iuf.Window) (float64, float64, bool) { return 0, 0, false }
+func setWindowAppearance(*iuf.Window, bool)              {}
+
+// Frameless windows keep native resize borders here.
+func movePointer(int, int) bool               { return false }
+func pressButton(bool) bool                   { return false }
+func resizeCursor(*iuf.Window) (string, bool) { return "", false }
+
+func menuBarShown(w *iuf.Window) (shown, supported bool) {
+	iuf.RunOnMain(func() { shown = win.TestMenuBarShown(w.NativeHandle()) })
+	return shown, true
+}
+
+func activateAccelerator(w *iuf.Window, accel string) (handled, supported bool) {
+	iuf.RunOnMain(func() { handled = win.TestActivateAccelerator(w.NativeHandle(), accel) })
+	return handled, true
+}
+
+// enterMenuBar sends the window the SC_KEYMENU that Alt and F10 become, and
+// leaves the menus from inside the menu loop, which runs the app's work.
+func enterMenuBar(w *iuf.Window, _ string) (during, after, supported bool) {
+	hwnd := w.NativeHandle()
+	inLoop := make(chan bool, 1)
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		iuf.RunOnMain(func() {
+			inLoop <- win.TestMenuBarShown(hwnd)
+			win.TestEndMenu()
+		})
+	}()
+	iuf.RunOnMain(func() { supported = win.TestEnterMenuBar(hwnd) })
+	if !supported {
+		return false, false, false
+	}
+	during = <-inLoop
+	iuf.RunOnMain(func() { after = win.TestMenuBarShown(hwnd) })
+	return during, after, true
+}
+
+// openMenus opens the window's menus from the keyboard: Alt alone, or Alt
+// and letter (a virtual key, such as 'A'). Their loop runs the app's work
+// until closeMenus.
+func openMenus(w *iuf.Window, letter byte) (supported bool) {
+	hwnd := w.NativeHandle()
+	iuf.RunOnMain(func() { supported = win.TestForeground(hwnd) })
+	if !supported {
+		return false
+	}
+	if letter == 0 {
+		go iuf.RunOnMain(func() { win.TestEnterMenuBar(hwnd) }) // returns once the menus close
+	} else {
+		iuf.RunOnMain(func() { win.TestPressKeys(0x12, letter) }) // VK_MENU
+	}
+	return true
+}
+
+// inMenuLoop reports whether the window runs a menu loop, which reads the
+// keys typed from then on.
+func inMenuLoop(w *iuf.Window) (in bool) {
+	iuf.RunOnMain(func() { in = win.TestInMenuLoop(w.NativeHandle()) })
+	return in
+}
+
+// closeMenus leaves the menus, as Escape does.
+func closeMenus() { iuf.RunOnMain(win.TestEndMenu) }
+
+// titleButtons returns the window controls of a hidden title bar, named
+// after the hit-test codes over them.
+func titleButtons(w *iuf.Window) (names []string, supported bool) {
+	iuf.RunOnMain(func() { names = win.TestCaptionButtons(w.NativeHandle()) })
+	return names, true
+}
+
+func pressTitleButton(w *iuf.Window, name string) (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestPressCaptionButton(w.NativeHandle(), name) })
+	return ok
+}
+
+// menuBarColors returns the colors of a window's menu bar and of the line
+// below it, as 0xBBGGRR.
+func menuBarColors(w *iuf.Window) (bar, line uint32, supported bool) {
+	iuf.RunOnMain(func() { bar, line, supported = win.TestMenuBarColors(w.NativeHandle()) })
+	return bar, line, supported
+}
+
+// topNonClient returns how many pixels at the top of a window are not its
+// page's, and how many a hidden title bar keeps there.
+func topNonClient(w *iuf.Window) (px, want int32, supported bool) {
+	iuf.RunOnMain(func() { px, want = win.TestTopNonClient(w.NativeHandle()) })
+	return px, want, true
+}
+
+// frameExtension returns how far a window's frame extends over the top and
+// the bottom of its client area, -1 for all over.
+func frameExtension(w *iuf.Window) (top, bottom int32) {
+	iuf.RunOnMain(func() { top, bottom = win.TestFrameExtension(w.NativeHandle()) })
+	return top, bottom
+}
+
+// titleButtonColor puts the pointer over a window control of a hidden
+// title bar and returns the color on the screen beside its glyph.
+func titleButtonColor(w *iuf.Window, name string) (r, g, b uint8, ok bool) {
+	iuf.RunOnMain(func() { r, g, b, ok = win.TestCaptionColor(w.NativeHandle(), name) })
+	return r, g, b, ok
+}
+
+// composition reports whether a window has no redirection bitmap, for the
+// material behind its page, and whether the controls of its hidden title
+// bar show through DirectComposition.
+func composition(w *iuf.Window) (noRedirect, composed, supported bool) {
+	iuf.RunOnMain(func() { noRedirect, composed = win.TestComposed(w.NativeHandle()) })
+	return noRedirect, composed, true
+}
+
+// canCompose reports whether DirectComposition is available.
+func canCompose() (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestCanCompose() })
+	return ok
+}
+
+// loseComposition takes the device of DirectComposition away, as a draw
+// that finds it invalid does, or, with removed, as a removed GPU does.
+func loseComposition(removed bool) (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestLoseComposition(removed) })
+	return ok
+}
+
+// failWebViews makes WebView2 fail to create the next n webviews.
+func failWebViews(n int) bool {
+	iuf.RunOnMain(func() { win.TestFailWebViews(n) })
+	return true
+}
+
+// A Control-click is a secondary click on macOS only.
+func controlClick(*iuf.Window, float64, float64) bool { return false }
+
+func secondaryClickAsPrimary(*iuf.Window, float64, float64) bool { return false }
+
+// composeOver does what an input method that converts typed text again
+// does through IMM32: it settles the range it reconverts, then composes or
+// commits.
+func composeOver(w *iuf.Window, text string, caret int, commit bool, from, length int) (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestComposeOver(w.NativeHandle(), text, caret, commit, from, length) })
+	return ok
+}
+
+// inputClient returns the selection and the text around it that input
+// methods get with IMR_DOCUMENTFEED, which holds no composition.
+func inputClient(w *iuf.Window) (selected [2]int, document string, ok bool) {
+	iuf.RunOnMain(func() {
+		var start, length int
+		document, start, length, ok = win.TestDocumentFeed(w.NativeHandle())
+		selected = [2]int{start, length}
+	})
+	return selected, document, ok
+}
+
+func dropFiles(w *iuf.Window, x, y float64, paths []string) (over, dropped, ok bool) {
+	iuf.RunOnMain(func() { over, dropped = win.TestDropFiles(w.NativeHandle(), x, y, paths) })
+	return over, dropped, true
+}
+
+// The control types of elements in UI Automation.
+const roleText, roleButton, roleCheckBox, roleTextField, roleSlider = "Text", "Button", "CheckBox", "Edit", "Slider"
+
+// roleListItem is the role of the rows of a List.
+const roleListItem = "ListItem"
+
+func accessibility(w *iuf.Window) (nodes []accessNode, ok bool) {
+	iuf.RunOnMain(func() {
+		var list []win.TestAccessNode
+		list, ok = win.TestAccessibility(w.NativeHandle())
+		for _, n := range list {
+			nodes = append(nodes, accessNode{n.Role, n.Label, n.Value})
+		}
+	})
+	return nodes, ok
+}
+
+func accessPerform(w *iuf.Window, label, action, value string) (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestAccessibilityPerform(w.NativeHandle(), label, action, value) })
+	return ok
+}
+
+// Typing into native UI is only automated on macOS.
+func clickAndType(*iuf.Window, float64, float64, string) bool { return false }
+func compose(*iuf.Window, string, int, bool) bool             { return false }
+
+// Only Linux draws native UI in a GtkGLArea, nor waits to load the GPU's
+// driver.
+func glSurface(*iuf.Window) (string, []byte, int, int, bool) { return "", nil, 0, 0, false }
+func memoryUI(*testing.T) bool                               { return false }
+func surfaceOnScreen(*iuf.Window) ([]byte, bool)             { return nil, false }
+
+// screenColor returns the color the screen shows at (x, y), in DIPs, in a
+// window showing native UI, or false when the screen cannot be read.
+func screenColor(w *iuf.Window, x, y float64) (r, g, b uint8, ok bool) {
+	iuf.RunOnMain(func() { r, g, b, ok = win.TestSurfacePixel(w.NativeHandle(), x, y) })
+	return r, g, b, ok
+}
+
+// newScreenSampler makes a pixelReader of a window showing native UI that
+// reads from any thread: what the display composes between the window's
+// frames must be sampled without waiting for them, which changes what
+// composes.
+func newScreenSampler(w *iuf.Window) pixelReader {
+	var s *win.TestScreenSampler
+	iuf.RunOnMain(func() { s = win.TestNewScreenSampler(w.NativeHandle()) })
+	if s == nil {
+		return nil
+	}
+	return s.Read
+}
+
+// Only macOS has key-value observing.
+func observe(*iuf.Window) (func(), bool) { return nil, false }
+
+// rightClick clicks (x, y) in a window showing native UI with the
+// secondary button, with the messages a mouse sends.
+func rightClick(w *iuf.Window, x, y float64) (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestRightClickSurface(w.NativeHandle(), x, y) })
+	return ok
+}
+
+// popupMenus returns the labels of the items of the context menus shown.
+// The modal loop of a menu runs the main thread's work.
+func popupMenus() (menus [][]string, supported bool) {
+	iuf.RunOnMain(func() { menus = win.TestPopups() })
+	return menus, true
+}
+
+func choosePopupItem(label string) (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestChoosePopupItem(label) })
+	return ok
+}
+
+func popupItemEnabled(label string) (enabled, ok bool) {
+	iuf.RunOnMain(func() { enabled, ok = win.TestPopupItemEnabled(label) })
+	return enabled, ok
+}
+
+// Input methods keep the keys typed while they compose from the content
+// themselves here (GTK's filtering, IMM32's VK_PROCESSKEY), which a
+// composition the test makes up does not show.
+func pressKey(*iuf.Window, uint16, string) bool { return false }
+
+func pressKeyComposing(*iuf.Window, uint16, string, string, string) bool { return false }
+func pressKeyComposingOver(*iuf.Window, uint16, string, string, string, int, int) bool {
+	return false
+}
+
+// dragFiles drags files from another application to (x, y) of a window of
+// native UI and drops them, as OLE does, waiting for the target to answer.
+func dragFiles(w *iuf.Window, x, y float64, paths []string) (dropped, ok bool) {
+	iuf.RunOnMain(func() { dropped = win.TestDragFiles(w.NativeHandle(), x, y, paths) })
+	return dropped, true
+}
+
+// OLE routes a drag to a window's drop target as a whole, whose answer does
+// not follow the pointer within it.
+func dropFilesFrom(*iuf.Window, float64, float64, float64, float64, []string) (bool, bool, bool) {
+	return false, false, false
+}
+
+// pressTab presses Tab, with Shift when back, on the keyboard, in the
+// window brought to the front.
+func pressTab(w *iuf.Window, back bool) (ok bool) {
+	iuf.RunOnMain(func() {
+		if ok = win.TestForeground(w.NativeHandle()); !ok {
+			return
+		}
+		if back {
+			win.TestPressKeys(0x10, 0x09) // VK_SHIFT, VK_TAB
+		} else {
+			win.TestPressKeys(0x09)
+		}
+	})
+	return ok
+}
+
+// AppKit's older accessibility API is macOS's.
+func axAttribute(*iuf.Window, string, string) (string, bool, bool, bool) {
+	return "", false, false, false
+}
+
+// pressEscape presses Escape, as the keyboard does.
+func pressEscape(*iuf.Window) bool {
+	iuf.RunOnMain(func() { win.TestPressKeys(0x1B) }) // VK_ESCAPE
+	return true
+}
+
+// keyboardTarget says where keys typed now go, for a test whose key
+// went astray.
+func keyboardTarget(w *iuf.Window) (s string) {
+	iuf.RunOnMain(func() { s = win.TestKeyboard(w.NativeHandle()) })
+	return s
+}
+
+// Windows shows no document but the title.
+func documentChrome(w *iuf.Window) (title, file string, icon, edited, supported bool) {
+	iuf.RunOnMain(func() { title = win.TestWindowTitle(w.NativeHandle()) })
+	return title, "", false, false, true
+}
+
+func sheet(*iuf.Window) ([]string, []string, bool, bool) { return nil, nil, false, false }
+func endSheetButton(*iuf.Window, int) bool               { return false }
+
+func panelStyles(w *iuf.Window) (tool, topmost, owned, supported bool) {
+	iuf.RunOnMain(func() { tool, topmost, owned = win.TestPanelStyles(w.NativeHandle()) })
+	return tool, topmost, owned, true
+}
+
+// throttlingOff reports whether the page of w, or of its first web view,
+// is set up to keep running while it can't be seen, and how many of the
+// settings that take the platform has.
+func throttlingOff(w *iuf.Window, webView bool) (off bool, settings int) {
+	iuf.RunOnMain(func() { off, settings = win.TestBackgroundThrottlingOff(w.NativeHandle(), webView) })
+	return off, settings
+}
+
+// WebView2 already follows the display's refresh rate without a feature flag.
+func highRefreshRate(*iuf.Window, int) (bool, bool) { return false, false }
+
+// WebView2 tells no capture.
+func mockCapture(*iuf.Window) bool { return false }
+
+// pageGestures reports whether a swipe navigates and a pinch zooms the page
+// of a window, or with webView 0 or more, of its web view of that index.
+func pageGestures(w *iuf.Window, webView int) (swipe, pinch, ok bool) {
+	iuf.RunOnMain(func() { swipe, pinch, ok = win.TestPageGestures(w.NativeHandle(), webView) })
+	return swipe, pinch, ok
+}
+
+// WebView2 takes touch input from Windows' pointer messages, which a test
+// can't send it.
+func pinchPage(*iuf.Window, int, float64, float64, ...float64) bool { return false }
+
+// pageMenusHooked tells that the tests can right-click a page and read
+// the menu it opens, through rightClickPage, pageMenu, choosePageMenuItem
+// and dismissPageMenu. A menu WebView2 draws itself can't be read: the
+// tests change theirs, which IUF draws.
+const pageMenusHooked = true
+
+// pageMenusDownload: WebView2's items ask where to save in a dialog of the
+// system's.
+const pageMenusDownload = false
+
+// rightClickPage right-clicks (x, y) in a window's page, with the
+// DevTools protocol's mouse events.
+func rightClickPage(w *iuf.Window, x, y float64) (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestRightClickPage(w.NativeHandle(), x, y) })
+	return ok
+}
+
+// pageMenu returns the labels of the items of the context menu IUF
+// draws over a page, "-" for separators, and whether one is shown. The
+// modal loop of a menu runs the main thread's work.
+func pageMenu() (labels []string, shown bool) {
+	iuf.RunOnMain(func() { labels, shown = win.TestPageMenu() })
+	return labels, shown
+}
+
+// choosePageMenuItem chooses an item of that menu by its label.
+func choosePageMenuItem(label string) (ok bool) {
+	iuf.RunOnMain(func() { ok = win.TestChoosePageMenuItem(label) })
+	return ok
+}
+
+func dismissPageMenu() { iuf.RunOnMain(win.TestEndMenu) }
+
+// takeForeground brings a window to the foreground, after Alt pressed and
+// released when Windows refuses it: a process that sent the last input may
+// take the foreground.
+func takeForeground(w *iuf.Window) {
+	iuf.RunOnMain(func() {
+		if !win.TestForeground(w.NativeHandle()) {
+			win.TestPressKeys(0x12) // VK_MENU
+			win.TestForeground(w.NativeHandle())
+		}
+	})
+}
+
+// pressLetter presses the key of an uppercase letter, with Ctrl held when
+// cmd is set, like a keyboard, in the window brought to the foreground.
+func pressLetter(w *iuf.Window, letter byte, cmd bool) (ok bool) {
+	iuf.RunOnMain(func() {
+		if ok = win.TestForeground(w.NativeHandle()); !ok {
+			return
+		}
+		if cmd {
+			win.TestPressKeys(0x11, letter) // VK_CONTROL
+		} else {
+			win.TestPressKeys(letter)
+		}
+	})
+	return ok
+}
+
+// pressPageLetter presses the key of an uppercase letter in a foreground window showing a web page.
+func pressPageLetter(w *iuf.Window, letter byte) bool {
+	return pressLetter(w, letter, false)
+}
+
+func glassTint(*iuf.Window) (red, green, blue, alpha float64, ok bool) { return 0, 0, 0, 0, false }
+
+func nativeGlassSupported() bool { return false }
+
+func nativeGlass(*iuf.Window) (class string, frame [4]float64, style int, ok bool) {
+	return "", frame, 0, false
+}
+
+func nativeGlassTint(*iuf.Window) (red, green, blue, alpha float64) { return 0, 0, 0, 0 }
+
+func activateApp() {}
+
+func hitView(*iuf.Window, float64, float64) string { return "" }
+
+func checkActivationHit(t *testing.T, w *iuf.Window, kind string, enabled bool) {
+	t.Helper()
+	var res uintptr
+	var cls string
+	eventually(t, "the content window placed", func() bool {
+		iuf.RunOnMain(func() { res, cls = win.TestMouseActivate(w.NativeHandle(), 100, 100) })
+		if kind == "page" {
+			if enabled {
+				return cls == "IUFWindow"
+			}
+			return cls != "" && cls != "IUFWindow"
+		}
+		return cls == "IUFSurface"
+	})
+	want := uintptr(1) // MA_ACTIVATE
+	if enabled {
+		want = 2 // MA_ACTIVATEANDEAT
+	}
+	if res != want {
+		t.Fatalf("WM_MOUSEACTIVATE on %s (%s) = %d, want %d", kind, cls, res, want)
+	}
+}
+
+func requireForeground(t *testing.T, w *iuf.Window) {
+	t.Helper()
+	takeForeground(w)
+	var front bool
+	iuf.RunOnMain(func() { front = win.TestForeground(w.NativeHandle()) })
+	if !front {
+		t.Skip("windows cannot take foreground in this session (non-input desktop)")
+	}
+}
+
+// Only X servers keep a keyboard's state for the tests after a test: see
+// left_behind_linux_test.go.
+func keyboardState() (state string, restore func()) { return "", func() {} }
+
+// pointerOnContent moves the system's pointer to (x, y) DIPs of w's
+// content, as a mouse would: what was under the pointer before, as a panel
+// that opened under it, is hovered no more.
+func pointerOnContent(w *iuf.Window, x, y float64) {
+	iuf.RunOnMain(func() { win.TestInputMove(w.NativeHandle(), x, y) })
+}
+
+// accessCan reports whether assistive technology can do an action: on
+// Windows, all the tests do.
+func accessCan(string) bool { return true }
