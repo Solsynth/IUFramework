@@ -117,6 +117,9 @@ func button(label string, o ButtonOptions, iconOverride *ui.SVG) ui.Element {
 	if o.Tooltip != "" {
 		el.Tooltip(o.Tooltip)
 	}
+	if !o.Disabled {
+		addRipple(el, capsuleRadius(t.Shape(v.Shape), v.Height), t.Ref(v.StateLayer), t.State().Pressed)
+	}
 	el.Children(func() {
 		if hasIcon {
 			ui.Icon(icon).Style(
@@ -151,7 +154,6 @@ func buttonStyle(t *Theme, v ButtonVariantTokens, hasIcon bool) s.Attr {
 		s.NoWrap(true),
 		s.Hover(s.Background(stateColor(t, v.StateLayer, v.Container, state.Hover))),
 		s.Focused(s.Background(stateColor(t, v.StateLayer, v.Container, state.Focus))),
-		s.Pressed(s.Background(stateColor(t, v.StateLayer, v.Container, state.Pressed))),
 		s.Disabled(
 			s.Background(t.Ref(v.DisabledContainer)),
 			s.TextColor(t.Ref(v.DisabledContent)),
@@ -166,7 +168,7 @@ func buttonStyle(t *Theme, v ButtonVariantTokens, hasIcon bool) s.Attr {
 			attr = s.Of(attr, s.Hover(s.Background(stateColor(t, v.StateLayer, v.Container, state.Hover)), Elevation(v.HoverElevation)))
 		}
 		if v.HoverElevation != v.Elevation || v.PressedElevation != v.Elevation {
-			attr = s.Of(attr, s.Pressed(s.Background(stateColor(t, v.StateLayer, v.Container, state.Pressed)), Elevation(v.PressedElevation)))
+			attr = s.Of(attr, s.Pressed(Elevation(v.PressedElevation)))
 		}
 	}
 	return attr
@@ -253,7 +255,6 @@ func iconButton(label string, icon *ui.SVG, o IconButtonOptions) ui.Element {
 		s.Background(t.Ref(v.Container)), s.TextColor(t.Ref(v.Content)),
 		s.Hover(s.Background(stateColor(t, v.StateLayer, v.Container, state.Hover))),
 		s.Focused(s.Background(stateColor(t, v.StateLayer, v.Container, state.Focus))),
-		s.Pressed(s.Background(stateColor(t, v.StateLayer, v.Container, state.Pressed))),
 		s.Disabled(
 			s.Background(t.Ref(v.DisabledContainer)),
 			s.TextColor(t.Ref(v.DisabledContent)),
@@ -277,6 +278,9 @@ func iconButton(label string, icon *ui.SVG, o IconButtonOptions) ui.Element {
 	}
 	if tip != "" {
 		el.Tooltip(tip)
+	}
+	if !o.Disabled {
+		addRipple(el, capsuleRadius(t.Shape(v.Shape), v.Size), t.Ref(v.StateLayer), t.State().Pressed)
 	}
 	el.Children(func() {
 		ui.Icon(icon).Style(

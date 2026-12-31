@@ -1,9 +1,24 @@
 package iui
 
 import (
+	"time"
+
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
+
+// shellMotion animates the sidebar's rail width; its labels leave at once
+// and the rail's contents reflow at each frame.
+var shellMotion = ui.Animate(&ui.Transition{
+	Animation: ui.Animation{Duration: DurationBase, Ease: EaseOut},
+	Width:     true,
+})
+
+// navLabelMotion fades a sidebar label as the rail collapses and expands.
+var navLabelMotion = ui.Animate(&ui.Transition{
+	Animation: ui.Animation{Duration: 160 * time.Millisecond, Ease: EaseOut},
+	Opacity:   true,
+})
 
 // SideNavItem is one row in a SideNav.
 type SideNavItem struct {
@@ -69,7 +84,10 @@ func SideNav(items []SideNavItem, onSelect func(item SideNavItem), opts ...SideN
 						)
 					}
 					ui.Show(func() bool { return !collapsed() }, func() {
-						ui.Text(it.Label).Style(s.MinWidth(0), s.NoWrap(true), s.MaxLines(1))
+						ui.Text(it.Label).Style(
+							s.MinWidth(0), s.NoWrap(true), s.MaxLines(1),
+							navLabelMotion, s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)),
+						)
 					})
 				})
 			}
@@ -124,7 +142,7 @@ func AppShell(o ShellOptions) ui.Element {
 						}
 						return s.Of(s.Width(264))
 					}),
-					buttonMotion,
+					shellMotion,
 				))
 				side.Children(func() {
 					if o.Sidebar != nil {

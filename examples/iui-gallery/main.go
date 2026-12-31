@@ -23,6 +23,7 @@ type pageDef struct {
 
 var pages = []pageDef{
 	{"overview", "Overview", icon(`<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>`)},
+	{"motion", "Motion", icon(`<path d="M3 12h4l2.5-6 4 12L16 9l2 3h3"/>`)},
 	{"actions", "Actions", icon(`<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>`)},
 	{"fields", "Fields", icon(`<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h10M7 14h6"/>`)},
 	{"navigation", "Navigation", icon(`<path d="M4 6h16M4 12h16M4 18h10"/>`)},
@@ -58,6 +59,9 @@ type gallery struct {
 	tab           *ui.Signal[string]
 	confirmOpen   *ui.Signal[bool]
 	confirmResult *ui.Signal[string]
+
+	travel   *ui.Signal[bool]
+	expanded *ui.Signal[bool]
 }
 
 func newGallery(start string) *gallery {
@@ -79,6 +83,8 @@ func newGallery(start string) *gallery {
 		tab:           ui.NewSignal("overview"),
 		confirmOpen:   ui.NewSignal(false),
 		confirmResult: ui.NewSignal("No confirmation yet"),
+		travel:        ui.NewSignal(false),
+		expanded:      ui.NewSignal(false),
 	}
 }
 
@@ -113,7 +119,17 @@ func (g *gallery) view() {
 			c.SetTheme(iui.LightTheme())
 		}
 	})
-	ui.DynamicOn(g.page.Get, func(page string) { g.shell(page) })
+	iui.AppShell(iui.ShellOptions{
+		Collapsed: g.collapsed,
+		TitleBar:  func() { g.titleBar() },
+		Sidebar: func() {
+			ui.DynamicOn(g.page.Get, func(page string) { g.sidebar(page) })
+		},
+		SidebarFooter: func() { g.sidebarFooter() },
+		Content: func() {
+			ui.DynamicOn(g.page.Get, func(page string) { g.pageBody(page) })
+		},
+	})
 	iui.StatusNotice(g.notices, g.dismissNotice)
 	iui.ConfirmAction(g.confirmOpen, iui.ConfirmOptions{
 		Title:       "Delete storage pool?",
@@ -133,17 +149,7 @@ func (g *gallery) view() {
 	})
 }
 
-func (g *gallery) shell(page string) {
-	iui.AppShell(iui.ShellOptions{
-		Collapsed:     g.collapsed,
-		TitleBar:      func() { g.titleBar(page) },
-		Sidebar:       func() { g.sidebar(page) },
-		SidebarFooter: func() { g.sidebarFooter() },
-		Content:       func() { g.pageBody(page) },
-	})
-}
-
-func (g *gallery) titleBar(page string) {
+func (g *gallery) titleBar() {
 	iui.AppBar(iui.AppBarOptions{
 		Claimed: true,
 		Start: func() {
@@ -163,13 +169,15 @@ func (g *gallery) titleBar(page string) {
 			g.accountMenu()
 		},
 	}, func() {
-		items := make([]iui.NavItem, 0, len(pages))
-		for _, p := range pages {
-			items = append(items, iui.NavItem{
-				Key: p.Key, Label: p.Label, Icon: p.Icon, Active: p.Key == page,
-			})
-		}
-		iui.AppBarNav(items, func(it iui.NavItem) { g.page.Set(it.Key) })
+		ui.DynamicOn(g.page.Get, func(page string) {
+			items := make([]iui.NavItem, 0, len(pages))
+			for _, p := range pages {
+				items = append(items, iui.NavItem{
+					Key: p.Key, Label: p.Label, Icon: p.Icon, Active: p.Key == page,
+				})
+			}
+			iui.AppBarNav(items, func(it iui.NavItem) { g.page.Set(it.Key) })
+		})
 	})
 }
 
@@ -218,6 +226,8 @@ func (g *gallery) sidebarFooter() {
 
 func (g *gallery) pageBody(page string) {
 	switch page {
+	case "motion":
+		g.motionPage()
 	case "actions":
 		g.actionsPage()
 	case "fields":

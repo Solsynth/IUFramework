@@ -1,8 +1,6 @@
 package iui
 
 import (
-	"time"
-
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -68,7 +66,7 @@ func metricsFor(size FieldSize) fieldMetrics {
 
 // fieldMotion animates the field fill and ring.
 var fieldMotion = ui.Animate(&ui.Transition{
-	Animation: ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOutCubic},
+	Animation: ui.Animation{Duration: DurationBase, Ease: EaseOut},
 	Colors:    true,
 })
 
@@ -108,6 +106,16 @@ func buildField(value *ui.Signal[string], o FieldOptions, area bool) *FieldEleme
 		)
 	}
 	hasLabel := o.Label != ""
+	focused := ui.NewSignal(false)
+	placeholder := func() string {
+		if o.Placeholder == "" {
+			return ""
+		}
+		if !hasLabel || area || focused.Get() {
+			return o.Placeholder
+		}
+		return ""
+	}
 	labelColor := func(focused bool) s.Color {
 		switch {
 		case o.Invalid:
@@ -118,7 +126,6 @@ func buildField(value *ui.Signal[string], o FieldOptions, area bool) *FieldEleme
 			return Faint
 		}
 	}
-	focused := ui.NewSignal(false)
 	el := ui.Column().BaseStyle(s.Of(s.Width(s.Fill), s.Gap(6), s.Font(FontSans)))
 	fe := &FieldElement{Element: el}
 	el.Children(func() {
@@ -133,7 +140,7 @@ func buildField(value *ui.Signal[string], o FieldOptions, area bool) *FieldEleme
 				a.Label(o.Label)
 				a.BaseStyle(areaBaseStyle(m, hasLabel))
 				a.FocusRing(false)
-				a.Placeholder(o.Placeholder)
+				a.Placeholder(placeholder)
 				a.OnFocus(func(on bool) { focused.Set(on) })
 				if o.Disabled {
 					a.Disabled(true)
@@ -147,7 +154,7 @@ func buildField(value *ui.Signal[string], o FieldOptions, area bool) *FieldEleme
 				in.Label(o.Label)
 				in.BaseStyle(inputBaseStyle(m, hasLabel))
 				in.FocusRing(false)
-				in.Placeholder(o.Placeholder)
+				in.Placeholder(placeholder)
 				in.OnFocus(func(on bool) { focused.Set(on) })
 				if o.Disabled {
 					in.Disabled(true)

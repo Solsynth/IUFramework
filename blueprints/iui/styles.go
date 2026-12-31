@@ -197,7 +197,8 @@ func buttonStyle(o ButtonOptions) s.Attr {
 		}
 	}
 	look := s.Of(
-		s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center), s.Gap(6), s.NoShrink(true),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
+		s.Width(s.Fit), s.NoShrink(true),
 		s.MinHeight(minH), s.Padding(padY, padX), s.Radius(RadiusCapsule),
 		s.Font(FontSans), s.FontSize(fontSize), s.FontWeight(s.Semibold), s.LineHeight(1.3),
 		s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(Dim),
@@ -241,19 +242,65 @@ func buttonStyle(o ButtonOptions) s.Attr {
 	return look
 }
 
+// IslandUI's easing curves, as CSS's cubic-bezier values.
+var (
+	EaseOut   = ui.CubicBezier(0.33, 1, 0.68, 1)
+	EaseIn    = ui.CubicBezier(0.32, 0, 0.67, 0)
+	EaseInOut = ui.CubicBezier(0.65, 0, 0.35, 1)
+	EaseBack  = ui.CubicBezier(0.34, 1.56, 0.64, 1)
+)
+
+// Duration tokens, matching IslandUI's --duration-fast/base/slow.
+const (
+	DurationFast = 120 * time.Millisecond
+	DurationBase = 180 * time.Millisecond
+	DurationSlow = 260 * time.Millisecond
+)
+
 // motion is the default 180 ms ease-out transition of the console.
 var buttonMotion = ui.Animate(&ui.Transition{
-	Animation: ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOutCubic},
+	Animation: ui.Animation{Duration: DurationBase, Ease: EaseOut},
 	Colors:    true,
 	Pose:      true,
+})
+
+// noteMotion is the inline note reveal: fade and slide in over 160 ms.
+var noteMotion = ui.Animate(&ui.Transition{
+	Animation:    ui.Animation{Duration: 160 * time.Millisecond, Ease: EaseOut},
+	Opacity:      true,
+	Pose:         true,
+	ExitDuration: DurationFast,
+	ExitEase:     EaseIn,
+})
+
+// dialogMotion is the confirmation dialog: a short scale and lift with an
+// easeOutBack arrival and a faster ease-in exit.
+var dialogMotion = ui.Animate(&ui.Transition{
+	Animation:    ui.Animation{Duration: 220 * time.Millisecond, Ease: EaseBack},
+	Opacity:      true,
+	Pose:         true,
+	ExitDuration: 140 * time.Millisecond,
+	ExitEase:     EaseIn,
+})
+
+// noticeMotion is the status stack's enter and leave: a short slide and fade.
+var noticeMotion = ui.Animate(&ui.Transition{
+	Animation:    ui.Animation{Duration: 200 * time.Millisecond, Ease: EaseOut},
+	Opacity:      true,
+	Pose:         true,
+	Position:     true,
+	ExitDuration: 150 * time.Millisecond,
+	ExitEase:     EaseIn,
 })
 
 // ChipStyle is the one inline token: a tag, a category or an action filter.
 var ChipStyle = s.Of(
 	s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6),
+	s.Width(s.Fit),
 	s.Radius(RadiusCapsule), s.Background(Base200.Alpha(0.70)), s.Padding(4, 10),
 	s.Font(FontSans), s.FontSize(FontLabelSize), s.TextColor(Dim), s.NoShrink(true),
 	s.Hover(s.Background(Base300), s.TextColor(BaseContent)),
+	buttonMotion,
 )
 
 // Chip is a compact inline tag or label.
@@ -268,6 +315,7 @@ func NoteStyle(t Tone) s.Attr {
 		s.Radius(RadiusChip), s.Padding(10, 14),
 		s.Background(t.tint()), s.TextColor(t.color()),
 		s.Font(FontSans), s.FontSize(12), s.LineHeight(1.6),
+		noteMotion, s.Enter(s.Opacity(0), s.Y(-3)), s.Exit(s.Opacity(0), s.Y(-3)),
 	)
 }
 

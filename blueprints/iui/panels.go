@@ -126,8 +126,8 @@ type PageHeaderOptions struct {
 // PageHeader is the page title block: the only display type on the page.
 func PageHeader(o PageHeaderOptions) ui.Element {
 	el := ui.Row().BaseStyle(s.Of(
-		s.Width(s.Fill), s.Gap(16), s.Align(s.Start), s.Justify(s.SpaceBetween),
-		s.MarginBottom(28), s.Font(FontSans),
+		s.Direction(s.Horizontal), s.Width(s.Fill), s.Gap(16), s.Align(s.Start),
+		s.Justify(s.SpaceBetween), s.MarginBottom(28), s.Font(FontSans),
 	))
 	el.Children(func() {
 		main := ui.Row().Style(s.Gap(16), s.Align(s.Start), s.MinWidth(0), s.Grow(1))

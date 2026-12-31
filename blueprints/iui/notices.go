@@ -48,6 +48,9 @@ func StatusNotice(items *ui.Signal[[]Notice], dismiss func(id string), opts ...N
 						s.Padding(12, 16), s.Radius(RadiusCard), s.Background(Base200),
 						s.Shadow(s.BoxShadow{Y: 18, Blur: 44, Spread: -20, Color: s.RGBA(0, 0, 0, 0.50)}),
 						s.Font(FontSans),
+						noticeMotion,
+						s.Enter(s.Opacity(0), s.Y(8)),
+						s.Exit(s.Opacity(0), s.Y(4)),
 					).Role(role).Label(n.Message)
 					card.Children(func() {
 						marker, label := "OK", "OK"

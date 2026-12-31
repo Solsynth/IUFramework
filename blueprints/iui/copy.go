@@ -172,6 +172,9 @@ func LocaleSwitch(selected *ui.Signal[string], locales []LocaleOption, opts ...L
 			s.Padding(6), s.Radius(RadiusCard), s.Background(Base200),
 			s.Shadow(s.BoxShadow{Y: 24, Blur: 50, Spread: -28, Color: s.RGBA(0, 0, 0, 0.55)}),
 			s.MinWidth(132),
+			menuMotion, s.Origin(1, 0),
+			s.Enter(s.Opacity(0), s.Y(-4), s.Scale(0.94)),
+			s.Exit(s.Opacity(0), s.Y(-2), s.Scale(0.97)),
 		))
 		for _, l := range locales {
 			item := parts.RadioItem(selected, l.Value).Style(menuRowStyle).Label(l.Label)

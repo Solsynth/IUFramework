@@ -5,6 +5,16 @@ import (
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 
+// menuMotion is the IslandUI dropdown entrance: a short fade and scale with
+// an easeOutBack settle.
+var menuMotion = ui.Animate(&ui.Transition{
+	Animation:    ui.Animation{Duration: DurationBase, Ease: EaseBack},
+	Opacity:      true,
+	Pose:         true,
+	ExitDuration: DurationFast,
+	ExitEase:     EaseIn,
+})
+
 // BrandLockupOptions configures a BrandLockup.
 type BrandLockupOptions struct {
 	Name    string
@@ -17,7 +27,7 @@ type BrandLockupOptions struct {
 // an optional faint tagline.
 func BrandLockup(o BrandLockupOptions) ui.Element {
 	el := ui.Row().BaseStyle(s.Of(
-		s.Gap(10), s.Align(s.Center), s.MinWidth(0), s.Font(FontSans),
+		s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center), s.MinWidth(0), s.Font(FontSans),
 	))
 	el.Children(func() {
 		mark := ui.Box().Style(s.Of(
@@ -84,8 +94,8 @@ func AppBar(o AppBarOptions, content func()) ui.Element {
 	bar := ui.Box().BaseStyle(style)
 	bar.Children(func() {
 		row := ui.Row().Style(
-			s.Width(s.Fill), s.MaxWidth(1280), s.MarginX(s.AutoMargin),
-			s.Height(56), s.Align(s.Center), s.Gap(16), s.PaddingX(SpacePage),
+			s.Width(s.Fill), s.Height(56), s.Align(s.Center), s.Gap(16),
+			s.PaddingX(SpacePage),
 		)
 		row.Children(func() {
 			if o.Start != nil {
@@ -133,7 +143,7 @@ var navTabActiveStyle = s.Of(
 // instead of wrapping and never shrink.
 func AppBarNav(items []NavItem, onSelect func(item NavItem)) ui.Element {
 	nav := ui.Row().BaseStyle(s.Of(
-		s.Gap(6), s.Align(s.Center), s.MinWidth(0), s.Grow(1),
+		s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center), s.MinWidth(0), s.Grow(1),
 		s.Overflow(s.ScrollX), s.Font(FontSans),
 	))
 	nav.Children(func() {
@@ -225,6 +235,9 @@ func AccountMenu(account *ui.Signal[*Account], items []AccountMenuItem, opts ...
 						s.Width(208), s.Padding(6), s.Radius(RadiusCard),
 						s.Background(Base200), s.Font(FontSans), s.FontSize(12),
 						s.Shadow(s.BoxShadow{Y: 24, Blur: 50, Spread: -28, Color: s.RGBA(0, 0, 0, 0.55)}),
+						menuMotion, s.Origin(1, 0),
+						s.Enter(s.Opacity(0), s.Y(-4), s.Scale(0.94)),
+						s.Exit(s.Opacity(0), s.Y(-2), s.Scale(0.97)),
 					))
 					head := ui.Column().Style(s.Padding(6, 10, 8, 10))
 					head.Children(func() {

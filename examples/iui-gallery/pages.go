@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"src.solsynth.dev/islandui/iuf/blueprints/iui"
 	s "src.solsynth.dev/islandui/iuf/style"
@@ -22,7 +23,24 @@ func (g *gallery) countText(prefix string) ui.Element {
 }
 
 var (
-	pageStack = s.Of(s.Width(s.Fill), s.Gap(20), s.Align(s.Start))
+	pageMotion = ui.Animate(&ui.Transition{
+		Animation:    ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOutCubic},
+		Opacity:      true,
+		Pose:         true,
+		ExitDuration: 120 * time.Millisecond,
+		ExitEase:     ui.EaseInCubic,
+	})
+	tabMotion = ui.Animate(&ui.Transition{
+		Animation:    ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOutCubic},
+		Opacity:      true,
+		Pose:         true,
+		ExitDuration: 120 * time.Millisecond,
+		ExitEase:     ui.EaseInCubic,
+	})
+	pageStack = s.Of(
+		s.Width(s.Fill), s.Gap(20), s.Align(s.Start),
+		pageMotion, s.Enter(s.Opacity(0), s.Y(6)), s.Exit(s.Opacity(0), s.Y(-4)),
+	)
 	monoValue = s.Of(iui.MonoStyle, s.FontSize(11))
 )
 
@@ -254,14 +272,19 @@ func (g *gallery) navigationPage() {
 					{Key: "settings", Label: "Settings"},
 				}, iui.TabBoxOptions{Label: "Sections"})
 				ui.DynamicOn(g.tab.Get, func(tab string) {
-					switch tab {
-					case "activity":
-						iui.Note(iui.ToneInfo, "Activity: 12 events in the last hour.")
-					case "settings":
-						iui.Note(iui.ToneWarning, "Settings changes apply on the next deploy.")
-					default:
-						iui.Note(iui.ToneSuccess, "Overview: all systems operational.")
-					}
+					ui.Box().Style(s.Of(
+						s.Width(s.Fill), tabMotion,
+						s.Enter(s.Opacity(0), s.Y(6)), s.Exit(s.Opacity(0), s.Y(-4)),
+					)).Children(func() {
+						switch tab {
+						case "activity":
+							iui.Note(iui.ToneInfo, "Activity: 12 events in the last hour.")
+						case "settings":
+							iui.Note(iui.ToneWarning, "Settings changes apply on the next deploy.")
+						default:
+							iui.Note(iui.ToneSuccess, "Overview: all systems operational.")
+						}
+					})
 				})
 			})
 		})

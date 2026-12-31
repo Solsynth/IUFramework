@@ -102,7 +102,7 @@ func (g *gallery) overviewPage(k galleryKey) {
 
 func (g *gallery) buttonsPage(k galleryKey) {
 	t := k.Theme
-	pageHead(t, "Buttons", "Five Material 3 button variants, leading icons, disabled roles and four icon-button variants. Each visual 40dp container has a 48dp touch target.")
+	pageHead(t, "Buttons", "Five Material 3 button variants, leading icons, disabled roles and four icon-button variants. Press and hold to see the Material ripple; each 40dp container has a 48dp touch target.")
 
 	demoCard(t, "Variants without icons", func() {
 		wrapRow(func() {
@@ -145,7 +145,7 @@ func (g *gallery) buttonsPage(k galleryKey) {
 
 func (g *gallery) cardsPage(k galleryKey) {
 	t := k.Theme
-	pageHead(t, "Cards", "Elevated, filled and outlined cards, with interactive state layers and elevation changes.")
+	pageHead(t, "Cards", "Elevated, filled and outlined cards, with interactive state layers, elevation changes and the Material ripple.")
 
 	ui.Box().Style(s.Of(
 		s.Width(s.Fill), s.Columns(s.Repeat(3, s.Fr(1))), s.Gap(16), s.Align(s.Start),

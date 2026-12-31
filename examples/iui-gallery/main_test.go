@@ -2,6 +2,7 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -16,6 +17,7 @@ func noUntracked(t *testing.T, tt *ui.Tester) {
 func TestPagesRender(t *testing.T) {
 	want := map[string]string{
 		"overview":   "IslandUI blueprint",
+		"motion":     "Motion",
 		"actions":    "Actions",
 		"fields":     "Fields",
 		"navigation": "Navigation",
@@ -33,6 +35,19 @@ func TestPagesRender(t *testing.T) {
 			noUntracked(t, tt)
 		})
 	}
+}
+
+func TestHeaderIsFluid(t *testing.T) {
+	g := newGallery("overview")
+	tt := ui.NewTester(g.view, 1560, 1040)
+	r, ok := tt.Find("Toggle sidebar")
+	if !ok {
+		t.Fatal("sidebar toggle not found")
+	}
+	if r.X > 30 {
+		t.Errorf("header is inset from the window edge: toggle x=%.1f", r.X)
+	}
+	noUntracked(t, tt)
 }
 
 func TestNavigationAndSidebar(t *testing.T) {
@@ -58,6 +73,41 @@ func TestNavigationAndSidebar(t *testing.T) {
 	}
 	if g.collapsed.Peek() {
 		t.Error("sidebar did not expand")
+	}
+	noUntracked(t, tt)
+}
+
+func TestMotionPage(t *testing.T) {
+	g := newGallery("motion")
+	tt := ui.NewTester(g.view, 1120, 760)
+	if err := tt.Click("Play motion"); err != nil {
+		t.Fatal(err)
+	}
+	if !g.travel.Peek() {
+		t.Error("Play motion did not set travel")
+	}
+	if err := tt.Click("Reset"); err != nil {
+		t.Fatal(err)
+	}
+	if g.travel.Peek() {
+		t.Error("Reset did not clear travel")
+	}
+	if err := tt.Click("Reveal details"); err != nil {
+		t.Fatal(err)
+	}
+	if !g.expanded.Peek() {
+		t.Fatal("details did not expand")
+	}
+	tt.Advance(300 * time.Millisecond)
+	if !tt.HasText("Revealed content") {
+		t.Fatalf("revealed content missing: %q", tt.Texts())
+	}
+	if err := tt.Click("Reveal details"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(300 * time.Millisecond)
+	if tt.HasText("Revealed content") {
+		t.Errorf("revealed content did not leave: %q", tt.Texts())
 	}
 	noUntracked(t, tt)
 }

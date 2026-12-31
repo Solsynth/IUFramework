@@ -88,7 +88,6 @@ func card(body func(), o CardOptions) ui.Element {
 			s.MinHeight(t.Light.Comp.TouchTarget),
 			s.Hover(s.Background(stateColor(t, v.StateLayer, v.Container, state.Hover))),
 			s.Focused(s.Background(stateColor(t, v.StateLayer, v.Container, state.Focus))),
-			s.Pressed(s.Background(stateColor(t, v.StateLayer, v.Container, state.Pressed))),
 		)
 		if v.HoverElevation != v.Elevation {
 			style = s.Of(style, s.Hover(Elevation(v.HoverElevation)))
@@ -109,6 +108,9 @@ func card(body func(), o CardOptions) ui.Element {
 		if o.Disabled {
 			el.Disabled(true)
 		}
+	}
+	if o.OnClick != nil && !o.Disabled {
+		addRipple(el, t.Shape(v.Shape), t.Ref(v.StateLayer), state.Pressed)
 	}
 	el.Children(func() {
 		if body != nil {

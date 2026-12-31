@@ -37,6 +37,9 @@ func ConfirmAction(open *ui.Signal[bool], o ConfirmOptions) {
 			s.Width(s.Fill), s.MinWidth(320), s.MaxWidth(384),
 			s.Background(Base100), s.TextColor(BaseContent), s.Font(FontSans),
 			s.Shadow(s.BoxShadow{Y: 30, Blur: 80, Spread: -40, Color: s.RGBA(0, 0, 0, 0.70)}),
+			dialogMotion,
+			s.Enter(s.Opacity(0), s.Y(8), s.Scale(0.96)),
+			s.Exit(s.Opacity(0), s.Y(6), s.Scale(0.98)),
 		)).Label(o.Title)
 		panel.Children(func() {
 			head := ui.Column().Style(s.Padding(20, 24), s.Gap(8))

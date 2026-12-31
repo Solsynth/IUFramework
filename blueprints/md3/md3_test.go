@@ -1,8 +1,10 @@
 package md3_test
 
 import (
+	"image"
 	"math"
 	"testing"
+	"time"
 
 	"src.solsynth.dev/islandui/iuf/blueprints/md3"
 	s "src.solsynth.dev/islandui/iuf/style"
@@ -128,6 +130,50 @@ func TestButtons(t *testing.T) {
 	if disabledClicks != 0 {
 		t.Error("disabled button ran OnClick")
 	}
+}
+
+func TestButtonRipple(t *testing.T) {
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Of(
+			s.Width(s.Fill), s.Height(s.Fill), s.Padding(40), s.Align(s.Start),
+		)).Children(func() {
+			md3.FilledButton("Ripple", md3.ButtonOptions{})
+		})
+	}, 320, 180)
+	r, ok := tt.Find("Ripple")
+	if !ok {
+		t.Fatal("button not found")
+	}
+	center := ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+	sample := ui.Point{X: r.X + 12, Y: center.Y}
+	tt.MoveTo(center)
+	base := pixelAt(tt.Image(), sample)
+	tt.PressButton(center, 0, 1)
+	tt.Advance(120 * time.Millisecond)
+	during := pixelAt(tt.Image(), sample)
+	duringDiff := absDiff(base[0], during[0]) + absDiff(base[1], during[1]) + absDiff(base[2], during[2])
+	if duringDiff < 6 {
+		t.Errorf("ripple did not paint inside the button: before %v, during %v", base, during)
+	}
+	tt.ReleaseButton(center, 0)
+	tt.Advance(220 * time.Millisecond)
+	after := pixelAt(tt.Image(), sample)
+	afterDiff := absDiff(base[0], after[0]) + absDiff(base[1], after[1]) + absDiff(base[2], after[2])
+	if afterDiff >= duringDiff {
+		t.Errorf("ripple did not fade after release: before %v, during %v, after %v", base, during, after)
+	}
+}
+
+func pixelAt(img *image.RGBA, p ui.Point) [3]int {
+	r, g, b, _ := img.At(int(p.X), int(p.Y)).RGBA()
+	return [3]int{int(r >> 8), int(g >> 8), int(b >> 8)}
+}
+
+func absDiff(a, b int) int {
+	if a > b {
+		return a - b
+	}
+	return b - a
 }
 
 func TestIconButtonTouchTarget(t *testing.T) {
