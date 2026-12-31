@@ -94,6 +94,18 @@ ui.ToastViewportBase(func(v ui.Element) {
 })
 ```
 
+## IslandUI snackbar
+
+`blueprints/iui` wraps `ui.ToastViewportBase` in `iui.Snackbar`, styling toasts
+as floating 400-DIP cards centered near the bottom edge with a 300 ms
+`EaseOut` slide-and-fade entrance and a 250 ms `EaseIn` slide-and-fade exit:
+
+```go
+import "src.solsynth.dev/islandui/iuf/blueprints/iui"
+
+iui.Snackbar()
+```
+
 ## Accessibility
 
 Assistive technology sees each toast as a status (`RoleStatus`) named by

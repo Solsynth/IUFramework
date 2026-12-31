@@ -121,6 +121,18 @@ var menuMotion = ui.Animate(&ui.Transition{
 	ExitEase:     EaseIn,
 })
 
+// snackbarMotion is IslandUI's floating snackbar show and hide: a 300 ms
+// easeOutCubic slide-and-fade in and a 250 ms easeInCubic slide-and-fade out,
+// plus smooth vertical repositioning when stacked snackbars enter or leave.
+var snackbarMotion = ui.Animate(&ui.Transition{
+	Animation:    ui.Animation{Duration: 300 * time.Millisecond, Ease: EaseOut},
+	Opacity:      true,
+	Pose:         true,
+	Position:     true,
+	ExitDuration: 250 * time.Millisecond,
+	ExitEase:     EaseIn,
+})
+
 // refreshPillMotion animates RefreshableView's floating hover pill, pull
 // disc and refreshing spinner indicator.
 var refreshPillMotion = ui.Animate(&ui.Transition{
