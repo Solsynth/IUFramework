@@ -196,11 +196,16 @@ type videoFrame struct {
 }
 
 func newVideoPlayer(bmp *Bitmap) *VideoPlayer {
-	return &VideoPlayer{
-		bmp: bmp, rate: 1, volume: 1,
-		status: reactive.NewSignalFunc(videoStatus{}, func(a, b videoStatus) bool { return a == b }).OwnedWrite(),
-		pos:    reactive.NewSignal(time.Duration(0)).OwnedWrite(),
-	}
+	return &VideoPlayer{bmp: bmp, rate: 1, volume: 1}
+}
+
+// initSignals gives the player its signals with the values it starts with.
+// Constructors may run off the main thread, as netimage decodes a GIF on a
+// goroutine, so they must not publish through Set.
+func (p *VideoPlayer) initSignals() {
+	status := p.statusNow()
+	p.status = reactive.NewSignalFunc(status, func(a, b videoStatus) bool { return a == b }).OwnedWrite()
+	p.pos = reactive.NewSignal(p.position().Truncate(250 * time.Millisecond)).OwnedWrite()
 }
 
 // NewVideoPlayer returns a player of d's frames, playing. It decodes the
@@ -225,7 +230,7 @@ func NewVideoPlayer(d VideoDecoder) (*VideoPlayer, error) {
 	p.resume.base = p.firstDur
 	p.ready = true
 	runtime.AddCleanup(p, func(dec *videoDecode) { dec.halt() }, dec)
-	p.publish()
+	p.initSignals()
 	return p, nil
 }
 
@@ -245,7 +250,7 @@ func NewEngineVideoPlayer(e VideoEngine) *VideoPlayer {
 		}
 	})
 	p.engCleanup = runtime.AddCleanup(p, func(e VideoEngine) { go e.Close() }, e)
-	p.publish()
+	p.initSignals()
 	return p
 }
 
@@ -587,15 +592,20 @@ func (p *VideoPlayer) untilNext() time.Duration {
 	return time.Duration(float64(max(p.end-p.head, 0)) / p.rate)
 }
 
-// publish tells bindings what changed of the player.
-func (p *VideoPlayer) publish() {
+// statusNow is what the player currently reports.
+func (p *VideoPlayer) statusNow() videoStatus {
 	w, h := p.bmp.Size()
 	s := videoStatus{playing: p.Playing(), ready: p.ready, ended: p.ended, err: p.err, w: w, h: h, dur: p.duration()}
 	if p.eng != nil {
 		s.ended = !p.closed && p.state == VideoEnded
 		s.buffering = p.state == VideoBuffering
 	}
-	p.status.Set(s)
+	return s
+}
+
+// publish tells bindings what changed of the player.
+func (p *VideoPlayer) publish() {
+	p.status.Set(p.statusNow())
 	p.pos.Set(p.position().Truncate(250 * time.Millisecond))
 }
 
