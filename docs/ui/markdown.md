@@ -359,6 +359,13 @@ the width of the view, keeping their shape as they shrink:
 opts.LoadImage = markdown.FileImages(filepath.Dir(docPath))
 ```
 
+For images from URLs, `netimage.Resolver(maxSide)` adapts `ui/netimage`'s
+downloads to `LoadImage`, sharing its cache, disk store and size limits:
+
+```go
+opts.LoadImage = netimage.Resolver(1600)
+```
+
 An app that fetches and decodes images itself, with its own authorization,
 size limits or cache, gives them with `SetImage`. Views sharing the options
 show one at once, with or without `LoadImage`; views already showing or

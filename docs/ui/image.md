@@ -246,15 +246,18 @@ netimage.Image(url, netimage.Options{MaxSide: 240}).Style(s.Width(80), s.Height(
 Pictures stay in memory while there is room and on disk across runs, as
 their servers' caching headers say. `MaxSide` bounds the bitmap kept: give
 about what it shows at, so a list of thumbnails does not hold full-size
-photos. `netimage.Load` returns a `ui.Reader[ui.ImageSource]` to draw it
-another way, `netimage.Preload` downloads ahead, `netimage.Forget` and
+photos. Animated GIFs play while `Image` shows them; `netimage.Load`
+returns a `ui.Reader[ui.ImageSource]` to draw a picture another way (a GIF's
+first frame), `netimage.Preload` downloads ahead, `netimage.Forget` and
 `netimage.Clear` evict cached entries, and `netimage.SetClient` sets the
 HTTP client. By default `ui/netimage` fetches only `http` and `https`
 URLs on public addresses (refusing loopback, private, link-local,
 multicast, unspecified and CGNAT addresses, as well as `https`-to-`http`
 redirects) through the system's proxy; call `netimage.SetClient` to
 reach a local or private server or to customize authentication and
-redirect handling.
+redirect handling. `netimage.Resolver(maxSide)` returns a `LoadImage` for
+[Markdown](markdown.md#images) that loads pictures through the same cache,
+disk store and limits.
 
 ## Accessibility
 

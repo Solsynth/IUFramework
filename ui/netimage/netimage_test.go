@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/gif"
 	"image/jpeg"
 	"image/png"
 	"maps"
@@ -774,5 +775,93 @@ func TestRetryReplacesRetry(t *testing.T) {
 	tt.Frame()
 	if n := tt.Timers(); n != 1 {
 		t.Errorf("%d timers set, want the one retry", n)
+	}
+}
+
+// gifFrames returns a GIF of 8×8 solid frames, each showing for delay
+// hundredths of a second, looping.
+func gifFrames(t *testing.T, delay int, colors ...color.RGBA) []byte {
+	t.Helper()
+	g := &gif.GIF{Config: image.Config{Width: 8, Height: 8}}
+	for _, c := range colors {
+		f := image.NewPaletted(image.Rect(0, 0, 8, 8), color.Palette{c})
+		g.Image = append(g.Image, f)
+		g.Delay = append(g.Delay, delay)
+		g.Disposal = append(g.Disposal, gif.DisposalNone)
+	}
+	var b bytes.Buffer
+	if err := gif.EncodeAll(&b, g); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// An animated GIF plays while its Image shows, looping, rather than
+// standing at its first frame; Load still gives its first frame.
+func TestAnimatedGIFPlays(t *testing.T) {
+	red := color.RGBA{255, 0, 0, 255}
+	green := color.RGBA{0, 255, 0, 255}
+	data := gifFrames(t, 10, red, green)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write(data)
+	}))
+	defer s.Close()
+	m, _ := testCache(t)
+	was := shared
+	shared = m
+	defer func() { shared = was }()
+	tt := ui.NewTester(func() {
+		Image(s.URL, Options{NoFade: true, MaxSide: 100}).Style(style.Width(8), style.Height(8))
+	}, 8, 8)
+	defer tt.Close()
+	px := func() color.RGBA { return tt.Image().RGBAAt(4, 4) }
+	wait.Until(t, "the GIF's first frame", func() bool {
+		tt.Frame()
+		c := px()
+		return c.R == 255 && c.G == 0
+	})
+	if m.player(s.URL, 100) == nil {
+		t.Fatal("the GIF has no player")
+	}
+	wait.Until(t, "the GIF's next frame", func() bool {
+		tt.Frame()
+		c := px()
+		return c.G == 255 && c.R == 0
+	})
+	wait.Until(t, "the GIF to loop", func() bool {
+		tt.Frame()
+		c := px()
+		return c.R == 255 && c.G == 0
+	})
+}
+
+// Load gives a GIF's first frame as a bitmap.
+func TestLoadGIFGivesFirstFrame(t *testing.T) {
+	red := color.RGBA{255, 0, 0, 255}
+	green := color.RGBA{0, 255, 0, 255}
+	data := gifFrames(t, 10, red, green)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write(data)
+	}))
+	defer s.Close()
+	m, _ := testCache(t)
+	was := shared
+	shared = m
+	defer func() { shared = was }()
+	var src ui.Reader[ui.ImageSource]
+	tt := ui.NewTester(func() { src = Load(s.URL, Options{MaxSide: 100}) }, 8, 8)
+	defer tt.Close()
+	wait.Until(t, "the GIF", func() bool {
+		tt.Frame()
+		return src.Peek() != nil
+	})
+	b, ok := src.Peek().(*ui.Bitmap)
+	if !ok {
+		t.Fatalf("Load gave %T, want *ui.Bitmap", src.Peek())
+	}
+	shot := ui.NewTester(func() { ui.Image(b).Style(style.Width(8), style.Height(8)) }, 8, 8)
+	defer shot.Close()
+	if c := shot.Image().RGBAAt(4, 4); c.R != 255 || c.G != 0 {
+		t.Errorf("first frame is %v, want red", c)
 	}
 }

@@ -110,60 +110,26 @@ func (c *console) fg(col termColor) string {
 	return fmt.Sprintf("38;5;%d", col.xterm)
 }
 
-// memberColors are the colors of MyGO!!!!!'s members, in the band's
-// lineup: Tomori, Anon, Rāna, Soyo and Taki.
-var memberColors = [5]termColor{
-	{0x77, 0xbb, 0xdd, 110},
-	{0xff, 0x88, 0x99, 210},
-	{0x77, 0xdd, 0x77, 114},
-	{0xff, 0xdd, 0x88, 222},
-	{0x77, 0x77, 0xaa, 103},
-}
-
 // bannerFrame is the interval at which the banner's members join.
 const bannerFrame = 110 * time.Millisecond
 
-// startBanner opens the output of a command: IUF, its exclamation marks
-// those of MyGO!!!!!, one per member of the band, each in the member's
-// color. On a terminal they light up one after the other, as the members
-// joined, while the command goes on.
+// startBanner opens the output of a command: IUF
 func (c *console) startBanner(command string) {
 	render := func(lit int) string {
 		var s strings.Builder
 		s.WriteString("  " + bold("IUF"))
-		for i, col := range memberColors {
-			if i < lit {
-				s.WriteString(c.style("1;"+c.fg(col), "!"))
-			} else {
-				s.WriteString(dim("!"))
-			}
-		}
 		return s.String() + " " + dim("v"+version) + "  " + command
 	}
 	if !c.live || !c.color {
-		c.println("\n" + render(len(memberColors)) + "\n")
+		c.println("\n")
 		return
 	}
 	c.mu.Lock()
-	c.settle()
 	c.clear()
 	_, _ = io.WriteString(c.w, "\n"+render(0)+"\n\n")
 	c.banner, c.bannerLive = render, true
 	c.draw()
 	c.mu.Unlock()
-	go func() {
-		for lit := 1; lit <= len(memberColors); lit++ {
-			time.Sleep(bannerFrame)
-			c.mu.Lock()
-			if !c.bannerLive {
-				c.mu.Unlock()
-				return
-			}
-			c.paintBanner(lit)
-			c.bannerLive = lit < len(memberColors)
-			c.mu.Unlock()
-		}
-	}()
 }
 
 // paintBanner redraws the banner, two lines above the cursor's, which it
@@ -172,22 +138,12 @@ func (c *console) paintBanner(lit int) {
 	_, _ = io.WriteString(c.w, "\x1b7\x1b[2A\r"+c.banner(lit)+"\x1b[K\x1b8")
 }
 
-// settle ends the banner's animation, before a line moves the banner up.
-// With c.mu held.
-func (c *console) settle() {
-	if c.bannerLive {
-		c.paintBanner(len(memberColors))
-		c.bannerLive = false
-	}
-}
-
 // println writes a line of the CLI's own.
 func (c *console) println(s string) { c.write(s + "\n") }
 
 func (c *console) write(s string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.settle()
 	c.clear()
 	_, _ = io.WriteString(c.w, s)
 	c.draw()
@@ -232,7 +188,6 @@ func (c *console) details(err error) {
 // those it cut short.
 func (c *console) fatal(err error) {
 	c.mu.Lock()
-	c.settle()
 	c.clear()
 	for i := len(c.tasks) - 1; i >= 0; i-- {
 		_, _ = io.WriteString(c.w, c.tasks[i].failLine())
@@ -251,7 +206,6 @@ func (c *console) fatal(err error) {
 func (c *console) interrupted() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.settle()
 	c.clear()
 	c.tasks = nil
 	_, _ = io.WriteString(c.w, "\n")
@@ -434,9 +388,6 @@ func (t *task) finish(line string) {
 		return // ended already
 	}
 	c.tasks = slices.Delete(c.tasks, i, i+1)
-	if line != "" {
-		c.settle()
-	}
 	c.clear()
 	_, _ = io.WriteString(c.w, line)
 	c.draw()
@@ -531,7 +482,6 @@ func (l *labeled) emit(b []byte) {
 	if len(b) == 0 {
 		return
 	}
-	l.c.settle()
 	l.c.clear()
 	_, _ = l.w.Write(b)
 	l.c.draw()

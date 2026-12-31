@@ -56,6 +56,8 @@ func (r *runtime) renderDescriptor(v engine.Value) {
 	switch kind.AsString().GoString() {
 	case "host":
 		r.renderHost(v)
+	case "go":
+		r.renderGo(v)
 	case "if":
 		r.renderIf(v)
 	case "each":
@@ -262,6 +264,12 @@ func (r *runtime) applyProps(el ui.Element, props engine.Value) {
 			el = el.OnClick(func() { r.call(fn) })
 		}
 	}
+	if raw, ok := m["tooltip"]; ok {
+		el = el.Tooltip(func() string { return r.textOf(r.resolve(raw)) })
+	}
+	if raw, ok := m["selectable"]; ok && truthy(r.resolve(raw)) {
+		el = el.Selectable()
+	}
 	// Utility classes first, then the style object, so inline styles win.
 	for _, key := range []string{"class", "className"} {
 		raw, ok := m[key]
@@ -337,10 +345,42 @@ func (r *runtime) styleOf(v engine.Value) style.Attr {
 			attrs = append(attrs, style.MarginLeft(func() float32 { return r.numOf(get()) }))
 		case "gap":
 			attrs = append(attrs, style.Gap(func() float32 { return r.numOf(get()) }))
+		case "gapX":
+			attrs = append(attrs, style.GapX(func() float32 { return r.numOf(get()) }))
+		case "gapY":
+			attrs = append(attrs, style.GapY(func() float32 { return r.numOf(get()) }))
+		case "wrap", "flexWrap":
+			attrs = append(attrs, style.Wrap(func() bool { return r.boolOf(get()) }))
 		case "flexGrow", "grow":
 			attrs = append(attrs, style.Grow(func() float32 { return r.numOf(get()) }))
 		case "flexShrink", "shrink":
 			attrs = append(attrs, style.Shrink(func() float32 { return r.numOf(get()) }))
+		case "flexBasis", "basis":
+			attrs = append(attrs, style.Basis(func() style.Length { return r.lengthOf(get()) }))
+		case "aspectRatio":
+			attrs = append(attrs, style.AspectRatio(func() float32 { return r.numOf(get()) }))
+		case "position":
+			attrs = append(attrs, style.Position(func() style.PositionMode { return r.positionOf(get()) }))
+		case "top":
+			attrs = append(attrs, style.Top(func() style.Length { return r.lengthOf(get()) }))
+		case "right":
+			attrs = append(attrs, style.Right(func() style.Length { return r.lengthOf(get()) }))
+		case "bottom":
+			attrs = append(attrs, style.Bottom(func() style.Length { return r.lengthOf(get()) }))
+		case "left":
+			attrs = append(attrs, style.Left(func() style.Length { return r.lengthOf(get()) }))
+		case "zIndex":
+			attrs = append(attrs, style.ZIndex(func() int { return r.intOf(get()) }))
+		case "overflow":
+			attrs = append(attrs, style.Overflow(func() style.OverflowMode { return r.overflowOf(get()) }))
+		case "letterSpacing":
+			attrs = append(attrs, style.LetterSpacing(func() float32 { return r.numOf(get()) }))
+		case "maxLines":
+			attrs = append(attrs, style.MaxLines(func() int { return r.intOf(get()) }))
+		case "noWrap":
+			attrs = append(attrs, style.NoWrap(func() bool { return r.boolOf(get()) }))
+		case "singleLine":
+			attrs = append(attrs, style.SingleLine(func() bool { return r.boolOf(get()) }))
 		case "alignItems":
 			attrs = append(attrs, style.Align(func() style.Alignment { return r.alignOf(get()) }))
 		case "justifyContent":
@@ -456,7 +496,48 @@ func (r *runtime) colorOf(v engine.Value) style.Color {
 			}
 		}
 	}
+	if c, ok := namedColor(strings.ToLower(s)); ok {
+		return c
+	}
 	panic(fmt.Errorf("tsx: unsupported color %q", s))
+}
+
+func (r *runtime) boolOf(v engine.Value) bool { return truthy(v) }
+
+func (r *runtime) intOf(v engine.Value) int { return int(r.numOf(v)) }
+
+func (r *runtime) positionOf(v engine.Value) style.PositionMode {
+	if v.Type() != engine.TypeString {
+		return style.Relative
+	}
+	switch strings.ToLower(strings.TrimSpace(v.AsString().GoString())) {
+	case "absolute":
+		return style.Absolute
+	case "sticky":
+		return style.Sticky
+	}
+	return style.Relative
+}
+
+func (r *runtime) overflowOf(v engine.Value) style.OverflowMode {
+	if v.Type() != engine.TypeString {
+		return style.Visible
+	}
+	switch strings.ToLower(strings.TrimSpace(v.AsString().GoString())) {
+	case "clip":
+		return style.Clip
+	case "scroll":
+		return style.Scroll
+	case "scrollx":
+		return style.ScrollX
+	case "scrollboth":
+		return style.ScrollBoth
+	case "clipx":
+		return style.ClipX
+	case "clipy":
+		return style.ClipY
+	}
+	return style.Visible
 }
 
 func (r *runtime) alignOf(v engine.Value) style.Alignment {

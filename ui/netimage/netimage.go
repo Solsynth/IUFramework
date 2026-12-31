@@ -57,8 +57,9 @@ type Options struct {
 }
 
 // Image returns an element showing the picture at url: a placeholder, then
-// the picture, fading in. Give it a size with Style; the picture fills it
-// as Options.Fit says.
+// the picture, fading in. Animated GIFs play while they show; Load gives a
+// GIF's first frame for drawing it another way. Give it a size with Style;
+// the picture fills it as Options.Fit says.
 //
 //	netimage.Image("https://example.com/cat.jpg").Style(s.Width(80), s.Height(80), s.Radius(8))
 func Image(url string, o ...Options) ui.Element {
@@ -75,6 +76,7 @@ func Image(url string, o ...Options) ui.Element {
 	if !fill.IsSet() {
 		fill = style.Palette.Border
 	}
+	k := side(opt.MaxSide)
 	src := Load(url, opt)
 	// came is when the picture came, for its fade; opacity how far in it
 	// is.
@@ -100,14 +102,19 @@ func Image(url string, o ...Options) ui.Element {
 			ui.Box().Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(fill))
 		}, func() {
 			s := ui.Untrack(src.Get)
-			if age := shared.age(url, side(opt.MaxSide)); !opt.NoFade && age >= 0 && age < fadeTime {
+			if age := shared.age(url, k); !opt.NoFade && age >= 0 && age < fadeTime {
 				came = c.Now().Add(-age)
 				opacity.Set(0)
 				stop = c.After(16*time.Millisecond, fade)
 			}
-			ui.Image(func() ui.ImageSource { return s }).Fit(fit).Style(style.Dynamic(func() style.Attr {
+			styleFill := style.Dynamic(func() style.Attr {
 				return style.Of(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Opacity(opacity.Get()))
-			}))
+			})
+			if player := shared.player(url, k); player != nil {
+				ui.Video(player).Fit(fit).Style(styleFill)
+				return
+			}
+			ui.Image(func() ui.ImageSource { return s }).Fit(fit).Style(styleFill)
 		})
 	})
 	return root
@@ -244,10 +251,11 @@ type key struct {
 }
 
 type entry struct {
-	key  key
-	src  ui.ImageSource
-	size int64
-	err  error
+	key    key
+	src    ui.ImageSource
+	player *ui.VideoPlayer
+	size   int64
+	err    error
 	// used is its last showing, came when it came to memory, failed when it
 	// last failed.
 	used, came, failed time.Time
@@ -322,6 +330,17 @@ func (m *cache) request(url string, side int, w *waiter) (ui.ImageSource, time.D
 		m.startLocked()
 	}
 	return nil, -1, e.err
+}
+
+// player returns the animated player of the picture at url, nil for a
+// still picture or one not there.
+func (m *cache) player(url string, side int) *ui.VideoPlayer {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if e := m.entries[key{url, side}]; e != nil {
+		return e.player
+	}
+	return nil
 }
 
 // age returns how long ago the picture came, -1 for long enough not to
@@ -406,13 +425,14 @@ func (m *cache) startLocked() {
 func (m *cache) bring(e *entry) {
 	r, err := m.fetch(e.key.url)
 	var src ui.ImageSource
+	var player *ui.VideoPlayer
 	size := int64(0)
 	if err == nil && !e.preload {
-		src, size, err = safeDecode(r.data, e.key.side)
+		src, player, size, err = safeDecode(r.data, e.key.side)
 		if err != nil && r.fallback != nil {
 			// A 200 of what's no picture, as a captive portal's page: what it
 			// had stands.
-			src, size, err = safeDecode(r.fallback, e.key.side)
+			src, player, size, err = safeDecode(r.fallback, e.key.side)
 			r.store = nil
 		} else if err != nil && r.fromDisk {
 			// Spoiled: the next time asks the server.
@@ -444,7 +464,7 @@ func (m *cache) bring(e *entry) {
 	case err != nil:
 		e.err, e.failed = err, now
 	default:
-		e.src, e.err, e.size = src, nil, size
+		e.src, e.player, e.err, e.size = src, player, nil, size
 		e.came, e.fresh = now, r.fromDisk && now.Sub(e.used) < 50*time.Millisecond
 		m.held += size
 		m.evictLocked(e)
@@ -470,33 +490,52 @@ func isPicture(data []byte) bool {
 // safeDecode decodes what came from anywhere, which a decoder may panic on, and
 // which may say it's enormous: a small file can ask for gigabytes, which would
 // end the app.
-func safeDecode(data []byte, side int) (src ui.ImageSource, size int64, err error) {
+func safeDecode(data []byte, side int) (src ui.ImageSource, player *ui.VideoPlayer, size int64, err error) {
 	defer func() {
 		if r := recover(); r != nil {
+			src, player, size = nil, nil, 0
 			err = fmt.Errorf("netimage: decoding: %v", r)
 		}
 	}()
 	if c, _, cerr := image.DecodeConfig(bytes.NewReader(data)); cerr == nil && int64(c.Width)*int64(c.Height) > maxPixels {
-		return nil, 0, fmt.Errorf("netimage: %d×%d pixels is too many", c.Width, c.Height)
+		return nil, nil, 0, fmt.Errorf("netimage: %d×%d pixels is too many", c.Width, c.Height)
 	}
 	return decode(data, side)
 }
 
 // decode makes the bitmap, no larger than side pixels a side and upright
-// as a photo's EXIF orientation says (ui.DecodeBitmapScaled): on this
-// goroutine, off the main thread.
-func decode(data []byte, side int) (ui.ImageSource, int64, error) {
+// as a photo's EXIF orientation says (ui.DecodeBitmapScaled), and a
+// player for an animated GIF: on this goroutine, off the main thread.
+func decode(data []byte, side int) (ui.ImageSource, *ui.VideoPlayer, int64, error) {
 	b, err := ui.DecodeBitmapScaled(data, side)
 	if err != nil {
 		// An SVG, which has no pixels to scale.
 		s, serr := ui.ParseSVG(data)
 		if serr != nil {
-			return nil, 0, err
+			return nil, nil, 0, err
 		}
-		return s, int64(len(data)), nil
+		return s, nil, int64(len(data)), nil
+	}
+	var player *ui.VideoPlayer
+	if isGIF(data) {
+		if d, derr := ui.NewGIFDecoder(data); derr == nil {
+			if p, perr := ui.NewVideoPlayer(d); perr == nil {
+				player = p.SetLoop(true)
+			}
+		}
 	}
 	w, h := b.Size()
-	return b, int64(w) * int64(h) * 4, nil
+	size := int64(w) * int64(h) * 4
+	if player != nil {
+		// The player's bitmap and the GIF's frames.
+		size += int64(len(data))
+	}
+	return b, player, size, nil
+}
+
+// isGIF reports whether data starts with a GIF header.
+func isGIF(data []byte) bool {
+	return bytes.HasPrefix(data, []byte("GIF87a")) || bytes.HasPrefix(data, []byte("GIF89a"))
 }
 
 // evictLocked lets go of the pictures shown longest ago, down to the limit, but

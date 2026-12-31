@@ -109,6 +109,10 @@ type ShellOptions struct {
 	SidebarFooter func()
 	Content       func()
 	Collapsed     *ui.Signal[bool]
+	// Flush gives Content the body without the shell's scroll container or
+	// padding: the content fills the body and owns its scroll, as a
+	// virtualized feed's List does.
+	Flush bool
 }
 
 // AppShell is the console shell: a titlebar over a sidebar that can collapse
@@ -159,6 +163,17 @@ func AppShell(o ShellOptions) ui.Element {
 						foot.Children(o.SidebarFooter)
 					}
 				})
+			}
+			if o.Flush {
+				content := ui.Column().Style(
+					s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Overflow(s.Clip),
+				)
+				content.Children(func() {
+					if o.Content != nil {
+						o.Content()
+					}
+				})
+				return
 			}
 			content := ui.ScrollView().Style(
 				s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Padding(SpacePage),

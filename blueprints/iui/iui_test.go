@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"src.solsynth.dev/islandui/iuf/blueprints/iui"
+	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 
@@ -59,6 +60,28 @@ func TestTabBox(t *testing.T) {
 	// The strip follows the signal.
 	if !tt.HasText("Overview") {
 		t.Errorf("texts = %q", tt.Texts())
+	}
+}
+
+func TestShellFlushLetsContentOwnScroll(t *testing.T) {
+	tt := ui.NewTester(func() {
+		iui.AppShell(iui.ShellOptions{
+			Flush: true,
+			Content: func() {
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8)).Children(func() {
+					ui.Box().Label("filler").Style(s.Grow(1))
+				})
+			},
+		})
+	}, 640, 480)
+	filler, ok := tt.Find("filler")
+	if !ok {
+		t.Fatal("filler not found")
+	}
+	// With Flush the content fills the body instead of growing inside a
+	// ScrollView, so its Growing child takes the room left below the bar.
+	if filler.H < 300 {
+		t.Errorf("flushed content height = %.1f, want the body's height", filler.H)
 	}
 }
 

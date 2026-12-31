@@ -202,12 +202,7 @@ func TestBannerSettles(t *testing.T) {
 	if last < 0 || next < last {
 		t.Fatalf("the banner was not settled before the next line:\n%q", out)
 	}
-	for _, col := range memberColors {
-		if !strings.Contains(out[last:next], c.fg(col)+"m!") {
-			t.Errorf("settled banner without the member color %v:\n%q", col, out[last:next])
-		}
-	}
-	if got := screen(out); !strings.HasPrefix(got[1], "  IUF!!!!! v") || got[3] != "next" {
+	if got := screen(out); !strings.HasPrefix(got[1], "  IUF v") || got[3] != "next" {
 		t.Errorf("screen: %q", got)
 	}
 }

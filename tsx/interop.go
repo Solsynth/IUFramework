@@ -62,8 +62,12 @@ func (r *runtime) buildModule(module string, exports map[string]any) engine.Valu
 				for i, a := range args {
 					goArgs[i] = r.toGo(a)
 				}
-				return r.fromGo(fn(goArgs...))
+				return r.propValue(fn(goArgs...))
 			})
+		case Component:
+			id := module + "." + name
+			r.components[id] = fn
+			val = r.componentFunc(id)
 		default:
 			val = r.fromGo(v)
 		}

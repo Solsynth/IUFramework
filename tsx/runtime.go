@@ -13,9 +13,10 @@ import (
 // runtime is one JS realm running an IUF view's app: its modules, the
 // installed iuf module and the reactive bindings it made.
 type runtime struct {
-	rt      *moejs.Runtime
-	realm   *engine.Realm
-	modules map[string]engine.Value
+	rt         *moejs.Runtime
+	realm      *engine.Realm
+	modules    map[string]engine.Value
+	components map[string]Component
 }
 
 // Run returns a view function that runs bundle in a fresh JS realm and
@@ -29,9 +30,21 @@ func Run(bundle string) func() {
 	}
 }
 
+// RunEntry returns a view function that runs bundle in a fresh JS realm and
+// mounts the named export (or its default/App export when entry is empty,
+// "default" or "App") with props. Props values that are GoFuncs arrive as JS
+// functions; maps, slices and scalars convert as JSON-like values.
+func RunEntry(bundle, entry string, props map[string]any) func() {
+	return func() {
+		r := newRuntime()
+		r.boot(bundle)
+		r.renderEntry(entry, props)
+	}
+}
+
 func newRuntime() *runtime {
 	rt := moejs.NewRuntime(moejs.Options{MutableIntrinsics: true})
-	return &runtime{rt: rt, realm: rt.Realm(), modules: map[string]engine.Value{}}
+	return &runtime{rt: rt, realm: rt.Realm(), modules: map[string]engine.Value{}, components: map[string]Component{}}
 }
 
 func (r *runtime) boot(bundle string) {
@@ -93,26 +106,31 @@ func (r *runtime) native(name string, length int, fn func(args []engine.Value) e
 // renderRoot calls the bundle's default or App export and mounts what it
 // returns in the current UI context.
 func (r *runtime) renderRoot() {
+	r.renderEntry("", nil)
+}
+
+// renderEntry mounts a named export of the bundle, or its default/App
+// export when entry is empty, "default" or "App".
+func (r *runtime) renderEntry(entry string, props map[string]any) {
 	g := engine.ObjectValue(r.realm.Global)
 	exp := r.get(g, "__iuf_exports")
-	var entry engine.Value
-	if exp.IsObject() {
-		if d := r.get(exp, "default"); engine.IsCallable(d) {
-			entry = d
-		} else if a := r.get(exp, "App"); engine.IsCallable(a) {
-			entry = a
-		} else if !d.IsUndefined() && !d.IsNull() {
-			entry = d
+	var v engine.Value
+	switch entry {
+	case "", "default", "App":
+		v = r.get(exp, "default")
+		if v.IsUndefined() || v.IsNull() {
+			v = r.get(exp, "App")
 		}
+	default:
+		v = r.get(exp, entry)
 	}
-	if entry.IsUndefined() || entry.IsNull() {
-		panic(fmt.Errorf("tsx: the entry exports no default or App component"))
+	if v.IsUndefined() || v.IsNull() {
+		panic(fmt.Errorf("tsx: the bundle exports no %q component", entry))
 	}
-	if engine.IsCallable(entry) {
-		r.renderValue(r.call(entry))
-		return
+	if engine.IsCallable(v) {
+		v = r.call(v, r.propsFromGo(props))
 	}
-	r.renderValue(entry)
+	r.renderValue(v)
 }
 
 func arg(args []engine.Value, i int) engine.Value {

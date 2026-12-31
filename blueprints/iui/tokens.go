@@ -2,7 +2,11 @@
 //
 // It provides the styled components of the Solar Network console design
 // system (see the IslandUI guidelines) built only on ui's headless elements
-// and bases: components here never call ui's styled widgets.
+// and bases: components here never call ui's styled widgets. Frame and
+// TitleBar build the Solian window frame and its icon rail or bottom
+// navigation; FadeEdges, ScrollView and HScroll give scroll containers the
+// IslandUI edge fades, hover chevrons and scroll-edge reveal. Icons come from
+// Google's Material Symbols (material/LICENSE).
 //
 // Colours are style.LightDark pairs, so every component follows the window's
 // light or dark appearance without bindings. Apply LightTheme or DarkTheme
@@ -53,6 +57,32 @@ var (
 	Raised         = s.LightDark(s.Hex("#efebf0"), s.Hex("#232326"))
 	RaisedHover    = s.LightDark(s.Hex("#e9e4eb"), s.Hex("#2a2a2e"))
 	Tint           = s.LightDark(s.Hex("#e8e9f5"), s.Hex("#262833"))
+
+	// Window frame and feed tones, from the Solian desktop frame: the shell
+	// (title bar and navigation) is one step lighter than the page, and feed
+	// cards step up from the page in turn.
+	FrameBg         = s.LightDark(s.Hex("#f6f2f6"), s.Hex("#262528"))
+	CardBg          = s.LightDark(s.Hex("#efebf0"), s.Hex("#1b1b1e"))
+	CardBgHover     = s.LightDark(s.Hex("#e9e4eb"), s.Hex("#232327"))
+	PillBg          = s.LightDark(s.Hex("#e9e6ea"), s.Hex("#343437"))
+	RailActiveBg    = s.LightDark(s.Hex("#e8e9f5"), s.Hex("#444658"))
+	RailActiveInk   = s.LightDark(s.Hex("#515b92"), s.Hex("#e0e1f9"))
+	RailActiveGlyph = s.LightDark(s.Hex("#ffffff"), s.Hex("#262528"))
+	RailInk         = s.LightDark(s.Hex("#636367"), s.Hex("#a6a3a9"))
+	FabBg           = s.LightDark(s.Hex("#515b92"), s.Hex("#394379"))
+	FabInk          = s.LightDark(s.Hex("#ffffff"), s.Hex("#dee0ff"))
+	EventBg         = s.LightDark(s.Hex("#efe4ea"), s.Hex("#4f354a"))
+	EventInk        = s.LightDark(s.Hex("#5d3a52"), s.Hex("#ffd8f1"))
+	Online          = s.LightDark(s.Hex("#3f9a4f"), s.Hex("#5ecf6e"))
+
+	// Media viewer chrome, from Solian's MediaChromeTokens: a near-black
+	// stage, translucent dark controls and light ink, in both themes.
+	MediaStageBg      = s.Hex("#09090b")
+	MediaChromeBg     = s.RGBA(20, 20, 24, 0.74)
+	MediaChromeSelect = s.RGBA(255, 255, 255, 0.21)
+	MediaChromeLine   = s.RGBA(255, 255, 255, 0.12)
+	MediaChromeFg     = s.Hex("#f8f8fa")
+	MediaChromeMuted  = s.RGBA(248, 248, 250, 0.72)
 )
 
 // Corner radii, from Solian's radius scale.
@@ -78,6 +108,14 @@ const (
 	FontSans               = "Nunito, Noto Sans SC, sans-serif"
 	FontMono               = "IBM Plex Mono, monospace"
 	FocusRingWidth float32 = 2
+
+	// Frame geometry: the title bar's height, the icon rail's width next to
+	// it, the radius where the page panel meets the frame, and the height
+	// of a page header above its scrolling content.
+	TitleBarHeight float32 = 32
+	RailWidth      float32 = 80
+	PageRadius     float32 = 16
+	HeaderHeight   float32 = 64
 )
 
 // Type roles from the IslandUI guideline.

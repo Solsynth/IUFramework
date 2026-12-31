@@ -30,8 +30,8 @@ func LightTheme() *ui.Theme {
 	t.Focus = s.Hex("#515b92")
 	t.FocusRingWidth = FocusRingWidth
 	t.FocusRingOffset = 2
-	t.Scrollbar = s.Hex("#cbc5cc")
-	t.ScrollbarWidth = 10
+	t.Scrollbar = s.Hex("#4b4b4f").Alpha(0.35)
+	t.ScrollbarWidth = 4
 	t.Radius = RadiusControl
 	t.FontSize = FontBodySize
 	t.Font = FontSans
@@ -68,8 +68,8 @@ func DarkTheme() *ui.Theme {
 	t.Focus = s.Hex("#bac3ff")
 	t.FocusRingWidth = FocusRingWidth
 	t.FocusRingOffset = 2
-	t.Scrollbar = s.Hex("#4b4b4f")
-	t.ScrollbarWidth = 10
+	t.Scrollbar = s.Hex("#c8c5ca").Alpha(0.35)
+	t.ScrollbarWidth = 4
 	t.Radius = RadiusControl
 	t.FontSize = FontBodySize
 	t.Font = FontSans
