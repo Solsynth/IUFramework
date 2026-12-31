@@ -4,8 +4,9 @@
 // system (see the IslandUI guidelines) built only on ui's headless elements
 // and bases: components here never call ui's styled widgets. Frame and
 // TitleBar build the Solian window frame and its icon rail or bottom
-// navigation; FadeEdges, ScrollView and HScroll give scroll containers the
-// IslandUI edge fades, hover chevrons and scroll-edge reveal. Icons come from
+// navigation; FadeEdges, ScrollView, HScroll and RefreshableView give scroll
+// containers the IslandUI edge fades, hover chevrons, pull-to-refresh and
+// scroll-edge reveal. Icons come from
 // Google's Material Symbols (material/LICENSE).
 //
 // Colours are style.LightDark pairs, so every component follows the window's
@@ -62,6 +63,9 @@ var (
 	// (title bar and navigation) is one step lighter than the page, and feed
 	// cards step up from the page in turn.
 	FrameBg         = s.LightDark(s.Hex("#f6f2f6"), s.Hex("#262528"))
+	ChatCanvasBg    = s.LightDark(s.Hex("#ffffff"), s.Hex("#111114"))
+	ChatBubbleBg    = s.LightDark(s.Hex("#ece8ee"), s.Hex("#2b2b2f"))
+	ChatBubbleOwnBg = s.LightDark(s.Hex("#e2e5f8"), s.Hex("#323548"))
 	CardBg          = s.LightDark(s.Hex("#efebf0"), s.Hex("#1b1b1e"))
 	CardBgHover     = s.LightDark(s.Hex("#e9e4eb"), s.Hex("#232327"))
 	PillBg          = s.LightDark(s.Hex("#e9e6ea"), s.Hex("#343437"))
