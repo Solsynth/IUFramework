@@ -44,7 +44,104 @@ var (
 	Bouncy = Animation{Spring: SpringOptions{Duration: defaultSpringDuration, Bounce: 0.3}}
 )
 
-const defaultSpringDuration = 500 * time.Millisecond
+const (
+	defaultSpringDuration = 500 * time.Millisecond
+	snappyBounce          = 0.15
+	bouncyBounce          = 0.3
+)
+
+// SmoothSpring returns a critically damped spring (no overshoot) with the
+// given period, mirroring SwiftUI's .smooth(duration:extraBounce:). A zero
+// duration uses the 500 ms default. Optional extraBounce is added to 0.
+func SmoothSpring(duration time.Duration, extraBounce ...float64) Animation {
+	return springPreset(duration, 0, extraBounce)
+}
+
+// SnappySpring returns a crisp spring (base bounce 0.15) with the given
+// period, mirroring SwiftUI's .snappy(duration:extraBounce:). A zero
+// duration uses the 500 ms default. Optional extraBounce is added to 0.15.
+func SnappySpring(duration time.Duration, extraBounce ...float64) Animation {
+	return springPreset(duration, snappyBounce, extraBounce)
+}
+
+// BouncySpring returns a playful spring (base bounce 0.3) with the given
+// period, mirroring SwiftUI's .bouncy(duration:extraBounce:). A zero
+// duration uses the 500 ms default. Optional extraBounce is added to 0.3.
+func BouncySpring(duration time.Duration, extraBounce ...float64) Animation {
+	return springPreset(duration, bouncyBounce, extraBounce)
+}
+
+func springPreset(duration time.Duration, baseBounce float64, extraBounce []float64) Animation {
+	if len(extraBounce) > 1 {
+		panic("ui: spring preset takes at most one extraBounce")
+	}
+	if duration == 0 {
+		duration = defaultSpringDuration
+	}
+	bounce := baseBounce
+	if len(extraBounce) == 1 {
+		bounce += extraBounce[0]
+	}
+	a := Animation{Spring: SpringOptions{Duration: duration, Bounce: bounce}}
+	a.Spring.physics() // validate duration and bounce now
+	return a
+}
+
+// SpringResponse returns a spring configured with Apple's classic
+// response and dampingFraction parameters: response is the approximate
+// duration of one oscillation in seconds, and dampingFraction is 1.0 for
+// critical damping (no bounce), < 1.0 for underdamped (bouncy), or > 1.0
+// for overdamped.
+func SpringResponse(response, dampingFraction float64) Animation {
+	finiteMotion("spring", response, dampingFraction)
+	if response <= 0 || dampingFraction <= 0 {
+		panic("ui: SpringResponse requires positive response and dampingFraction")
+	}
+	d := time.Duration(response * float64(time.Second))
+	var bounce float64
+	if dampingFraction <= 1 {
+		bounce = 1 - dampingFraction
+	} else {
+		bounce = 1/dampingFraction - 1
+	}
+	a := Animation{Spring: SpringOptions{Duration: d, Bounce: bounce}}
+	a.Spring.physics()
+	return a
+}
+
+// scaleAnimationSpeed returns a scaled by speed (> 0): speed 2 runs twice
+// as fast (half the duration/period), speed 0.5 runs half as fast.
+func scaleAnimationSpeed(a Animation, speed float64) Animation {
+	if speed <= 0 || speed == 1 {
+		return a
+	}
+	if a.Delay > 0 {
+		a.Delay = time.Duration(float64(a.Delay) / speed)
+	}
+	if a.Duration > 0 {
+		a.Duration = max(time.Nanosecond, time.Duration(float64(a.Duration)/speed))
+		return a
+	}
+	if a.Spring.Stiffness != 0 || a.Spring.Damping != 0 {
+		k := a.Spring.Stiffness
+		if k == 0 {
+			k = 170
+		}
+		c := a.Spring.Damping
+		if c == 0 {
+			c = 26
+		}
+		a.Spring.Stiffness = k * speed * speed
+		a.Spring.Damping = c * speed
+		return a
+	}
+	d := a.Spring.Duration
+	if d == 0 {
+		d = defaultSpringDuration
+	}
+	a.Spring.Duration = max(time.Nanosecond, time.Duration(float64(d)/speed))
+	return a
+}
 
 // SpringOptions describe a spring, as one perceives it or physically.
 //
@@ -240,6 +337,18 @@ func CubicBezier(x1, y1, x2, y2 float32) Easing {
 	if x1 < 0 || x1 > 1 || x2 < 0 || x2 > 1 {
 		panic("ui: CubicBezier's x1 and x2 must be within 0 and 1")
 	}
+	return func(x float32) float32 {
+		return solveCubicBezier(x1, y1, x2, y2, x)
+	}
+}
+
+// solveCubicBezier evaluates the CSS cubic-bezier(x1, y1, x2, y2) curve at x
+// without allocating a closure, so design-system easing presets add no init
+// cost or binary size to apps that do not call them.
+func solveCubicBezier(x1, y1, x2, y2, x float32) float32 {
+	if x <= 0 || x >= 1 {
+		return x
+	}
 	cx := 3 * float64(x1)
 	bx := 3*float64(x2-x1) - cx
 	ax := 1 - cx - bx
@@ -247,40 +356,35 @@ func CubicBezier(x1, y1, x2, y2 float32) Easing {
 	by := 3*float64(y2-y1) - cy
 	ay := 1 - cy - by
 	curveX := func(t float64) float64 { return ((ax*t+bx)*t + cx) * t }
-	return func(x float32) float32 {
-		if x <= 0 || x >= 1 {
-			return x
+	// Newton's method, then bisection where the slope is too flat.
+	X := float64(x)
+	t := X
+	for range 8 {
+		dx := (3*ax*t+2*bx)*t + cx
+		if math.Abs(dx) < 1e-6 {
+			break
 		}
-		// Newton's method, then bisection where the slope is too flat.
-		X := float64(x)
-		t := X
-		for range 8 {
-			dx := (3*ax*t+2*bx)*t + cx
-			if math.Abs(dx) < 1e-6 {
-				break
-			}
-			e := curveX(t) - X
-			if math.Abs(e) < 1e-7 {
-				return float32(((ay*t+by)*t + cy) * t)
-			}
-			t -= e / dx
+		e := curveX(t) - X
+		if math.Abs(e) < 1e-7 {
+			return float32(((ay*t+by)*t + cy) * t)
 		}
-		lo, hi := 0.0, 1.0
-		t = X
-		for range 40 {
-			v := curveX(t)
-			if math.Abs(v-X) < 1e-7 {
-				break
-			}
-			if v < X {
-				lo = t
-			} else {
-				hi = t
-			}
-			t = (lo + hi) / 2
-		}
-		return float32(((ay*t+by)*t + cy) * t)
+		t -= e / dx
 	}
+	lo, hi := 0.0, 1.0
+	t = X
+	for range 40 {
+		v := curveX(t)
+		if math.Abs(v-X) < 1e-7 {
+			break
+		}
+		if v < X {
+			lo = t
+		} else {
+			hi = t
+		}
+		t = (lo + hi) / 2
+	}
+	return float32(((ay*t+by)*t + cy) * t)
 }
 
 // maxChannels is the most numbers one track moves: a pose's.

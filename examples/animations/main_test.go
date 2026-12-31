@@ -10,7 +10,7 @@ import (
 func TestAnimationsShowcase(t *testing.T) {
 	a := newApp()
 	tt := ui.NewTester(a.view, windowW, 1400)
-	if !tt.HasText("IUF Animations") || !tt.HasText("Transitions & springs") {
+	if !tt.HasText("IUF Animations") || !tt.HasText("Transitions & springs") || !tt.HasText("Motion language comparison") {
 		t.Fatalf("missing headings: %q", tt.Texts())
 	}
 	tt.Image()
@@ -50,27 +50,50 @@ func TestAnimationsShowcase(t *testing.T) {
 		t.Errorf("rows did not reverse: %q", texts)
 	}
 
-	// Shared element: opens and closes.
+	// Shared element: opens and closes, gliding the surrounding layout height in sync.
+	yBefore, ok := tt.Find("Motion language comparison")
+	if !ok {
+		t.Fatal("missing Motion language comparison heading")
+	}
 	if err := tt.Click("Open photo"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Advance(500 * time.Millisecond)
+	tt.Advance(80 * time.Millisecond)
+	yMid, ok := tt.Find("Motion language comparison")
+	if !ok {
+		t.Fatal("missing Motion language comparison heading during expand")
+	}
 	if !tt.HasText("Photo") {
 		t.Fatalf("the photo did not show: %q", tt.Texts())
 	}
+	tt.Advance(800 * time.Millisecond)
+	yExpanded, ok := tt.Find("Motion language comparison")
+	if !ok {
+		t.Fatal("missing Motion language comparison heading after expand")
+	}
+	if yExpanded.Y <= yBefore.Y+90 {
+		t.Errorf("expanded layout did not grow: before Y=%v, expanded Y=%v", yBefore.Y, yExpanded.Y)
+	}
+	if yMid.Y <= yBefore.Y || yMid.Y >= yExpanded.Y {
+		t.Errorf("surrounding section jumped instead of animating: before=%v mid=%v expanded=%v", yBefore.Y, yMid.Y, yExpanded.Y)
+	}
 	if err := tt.Click("Open photo"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Advance(500 * time.Millisecond)
+	tt.Advance(800 * time.Millisecond)
+	yCollapsed, _ := tt.Find("Motion language comparison")
+	if diff := yCollapsed.Y - yBefore.Y; diff < -0.5 || diff > 0.5 {
+		t.Errorf("collapsed layout did not return to Y=%v, got %v", yBefore.Y, yCollapsed.Y)
+	}
 
-	// Easing presets settle at their target.
-	if err := tt.Click("Play easings"); err != nil {
+	// Motion language comparison settles every track at trackTravel.
+	if err := tt.Click("Play comparison"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Advance(600 * time.Millisecond)
+	tt.Advance(2 * time.Second)
 	for i, x := range a.prog {
-		if x.Peek() != 200 || !x.Settled() {
-			t.Errorf("easing %d settled at %v (settled %v), want 200", i, x.Peek(), x.Settled())
+		if x.Peek() != trackTravel || !x.Settled() {
+			t.Errorf("track %d (%s) settled at %v (settled %v), want %v", i, comparisonSpecs[i].name, x.Peek(), x.Settled(), trackTravel)
 		}
 	}
 

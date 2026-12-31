@@ -649,9 +649,9 @@ func (e *engine) motionOf(id nodeID) *motionState {
 // out, and only starts tracks, which the frames then move.
 func (e *engine) transition(id nodeID, a, b *cstyle) {
 	n := e.n(id)
-	tr := transitionOf(b)
+	tr := e.effectiveTransition(id, b)
 	moving := n.flags&flagMoving != 0
-	if tr == nil || e.instant || tr.Animation.Duration < 0 {
+	if tr == nil || e.instant || (e.tx != nil && e.tx.DisablesAnimations) || tr.Animation.Duration < 0 {
 		if moving {
 			e.stopMotion(id)
 		}
@@ -698,6 +698,16 @@ func (e *engine) animate(id nodeID, a, b *cstyle, tr *Transition) {
 
 // animateWith animates as animate does, with anim.
 func (e *engine) animateWith(id nodeID, a, b *cstyle, tr *Transition, anim Animation) {
+	if e.tx != nil {
+		var disabled bool
+		anim, disabled = e.tx.apply(anim)
+		if disabled {
+			return
+		}
+		if len(e.tx.completions) > 0 {
+			e.tx.recordSettle(anim)
+		}
+	}
 	if e.themed {
 		// Colors resolve in the theme the element shows in (Themed).
 		saved := e.theme
@@ -1744,8 +1754,8 @@ func (t *Tester) SetReduceMotion(on bool) {
 // from where it showed to its new place, if its transition animates its
 // Position.
 func (e *engine) glide(id nodeID, dx, dy float32) {
-	tr := transitionOf(e.style(id))
-	if tr == nil || tr.props()&(1<<propPosition) == 0 {
+	tr := e.effectiveTransition(id, e.style(id))
+	if tr == nil || tr.Animation.Duration < 0 || tr.props()&(1<<propPosition) == 0 {
 		return
 	}
 	for p := e.n(id).parent; p != 0; p = e.n(p).parent {
@@ -1845,7 +1855,7 @@ func (e *engine) sized(id nodeID, w, h float32) (float32, float32) {
 		m = x.more.motion
 		t = m.tracks[propSize]
 	}
-	tr := transitionOf(st)
+	tr := e.effectiveTransition(id, st)
 	if tr != nil && m != nil && m.match != nil {
 		if m.match.(*matchState).start {
 			return e.matchStart(id, m, tr, w, h)
@@ -1865,7 +1875,7 @@ func (e *engine) sized(id nodeID, w, h float32) (float32, float32) {
 	if !n.laid {
 		return w, h
 	}
-	if tr == nil || tr.props()&(1<<propSize) == 0 || e.resized || e.reduceMotion || e.instant ||
+	if tr == nil || tr.Animation.Duration < 0 || tr.props()&(1<<propSize) == 0 || e.resized || e.reduceMotion || e.instant ||
 		n.flags&flagExiting != 0 {
 		if t != nil {
 			m.tracks[propSize] = nil

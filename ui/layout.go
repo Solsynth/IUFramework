@@ -947,7 +947,7 @@ func (e *engine) sizing(c nodeID, cs *cstyle, row bool) (float32, bool) {
 	if m.tracks[propSize] == nil || m.match != nil {
 		return 0, false
 	}
-	if tr := transitionOf(cs); tr == nil || tr.ScaleContent {
+	if tr := e.effectiveTransition(c, cs); tr == nil || tr.ScaleContent {
 		return 0, false
 	}
 	if row {

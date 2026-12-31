@@ -442,6 +442,9 @@ type moreExt struct {
 	ring *ringOpts
 	// theme is the theme it and what is inside it show in (Themed).
 	theme *Theme
+	// animScope is the default Transition inherited by descendants inside
+	// an AnimatedView.
+	animScope *Transition
 
 	// drawInk is what its Draw and DrawOver functions painted last,
 	// relative to its corner (paint_ink.go).
@@ -1347,7 +1350,7 @@ func (e *engine) restyleWithDiff(id nodeID, prev uint32, diff [sa.MaskWords]uint
 	if fb&rfHasExit != 0 {
 		e.hasExit = true
 	}
-	if e.motion != nil && (fb&rfHasTransition != 0 || n.flags&flagMoving != 0) {
+	if e.motion != nil && (fb&rfHasTransition != 0 || e.animScoped || n.flags&flagMoving != 0) {
 		e.motion.restyled(e, id, e.styles.get(was), e.styles.get(r))
 	}
 	if n.live && n.flags&flagMoving == 0 {
@@ -1442,7 +1445,7 @@ func (e *engine) restyle(id nodeID) {
 	if fb&rfHasExit != 0 {
 		e.hasExit = true
 	}
-	if e.motion != nil && (fb&rfHasTransition != 0 || n.flags&flagMoving != 0) {
+	if e.motion != nil && (fb&rfHasTransition != 0 || e.animScoped || n.flags&flagMoving != 0) {
 		// What its transition animates paints from what it showed.
 		e.motion.restyled(e, id, e.styles.get(was), e.styles.get(r))
 	}

@@ -37,6 +37,17 @@ var easingPresets = []easingCase{
 	{"EaseInBack", EaseInBack, true},
 	{"EaseOutBack", EaseOutBack, true},
 	{"EaseInOutBack", EaseInOutBack, true},
+	{"EaseM3Standard", EaseM3Standard, false},
+	{"EaseM3StandardDecelerate", EaseM3StandardDecelerate, false},
+	{"EaseM3StandardAccelerate", EaseM3StandardAccelerate, false},
+	{"EaseM3EmphasizedDecelerate", EaseM3EmphasizedDecelerate, false},
+	{"EaseM3EmphasizedAccelerate", EaseM3EmphasizedAccelerate, false},
+	{"EaseCarbonProductiveStandard", EaseCarbonProductiveStandard, false},
+	{"EaseCarbonProductiveEntrance", EaseCarbonProductiveEntrance, false},
+	{"EaseCarbonProductiveExit", EaseCarbonProductiveExit, false},
+	{"EaseCarbonExpressiveStandard", EaseCarbonExpressiveStandard, false},
+	{"EaseCarbonExpressiveEntrance", EaseCarbonExpressiveEntrance, false},
+	{"EaseCarbonExpressiveExit", EaseCarbonExpressiveExit, false},
 }
 
 func nearEase(a, b float32) bool {
@@ -158,4 +169,32 @@ func TestEasingPresetInAnimation(t *testing.T) {
 	if v := x.Peek(); !nearEase(v, 10) || !x.Settled() {
 		t.Errorf("settled at %v = %v, want 10", x.Peek(), v)
 	}
+}
+
+func TestSpringPresets(t *testing.T) {
+	if got := SmoothSpring(0).Spring; got != Smooth.Spring {
+		t.Errorf("SmoothSpring(0).Spring = %+v, want %+v", got, Smooth.Spring)
+	}
+	if got := SnappySpring(0).Spring; got != Snappy.Spring {
+		t.Errorf("SnappySpring(0).Spring = %+v, want %+v", got, Snappy.Spring)
+	}
+	if got := BouncySpring(0).Spring; got != Bouncy.Spring {
+		t.Errorf("BouncySpring(0).Spring = %+v, want %+v", got, Bouncy.Spring)
+	}
+	fast := SnappySpring(280*time.Millisecond, 0.05)
+	if fast.Spring.Duration != 280*time.Millisecond || fast.Spring.Bounce != 0.2 {
+		t.Errorf("SnappySpring(280ms, 0.05) = %+v, want duration 280ms bounce 0.2", fast.Spring)
+	}
+	// Shorter period settles sooner than default 500ms.
+	if fast.Spring.SettleTime() >= Snappy.Spring.SettleTime() {
+		t.Errorf("280ms snappy settled in %v, want sooner than 500ms (%v)",
+			fast.Spring.SettleTime(), Snappy.Spring.SettleTime())
+	}
+	// Invalid extraBounce panics immediately.
+	defer func() {
+		if r := recover(); r == nil {
+			t.Error("SnappySpring with bounce >= 1 did not panic")
+		}
+	}()
+	_ = SnappySpring(300*time.Millisecond, 0.9)
 }

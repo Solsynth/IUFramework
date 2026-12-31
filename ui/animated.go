@@ -199,8 +199,15 @@ func (x *Animated) Animate(target float32, a Animation) {
 	e := x.e
 	now := e.time()
 	x.seq = nil
-	if e.reduceMotion && !a.NonMotion || e.instant {
-		// Less motion, or no animations (DisableAnimations): at once.
+	txDisabled := false
+	if e.tx != nil {
+		a, txDisabled = e.tx.apply(a)
+		if !txDisabled && len(e.tx.completions) > 0 && !(e.reduceMotion && !a.NonMotion || e.instant) {
+			e.tx.recordSettle(a)
+		}
+	}
+	if e.reduceMotion && !a.NonMotion || e.instant || txDisabled {
+		// Less motion, or no animations (DisableAnimations / WithoutAnimation): at once.
 		x.settle(target, now)
 		return
 	}

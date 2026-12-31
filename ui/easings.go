@@ -150,3 +150,56 @@ func EaseInOutBack(t float32) float32 {
 	u := 2*t - 2
 	return (u*u*((c2+1)*u+c2) + 2) / 2
 }
+
+// Material Design 3 easing curves, from
+// https://m3.material.io/styles/motion/easing-and-duration/applying-easing-duration.
+// Recommended pairings: begin and end on screen with EaseM3Standard (500 ms),
+// enter with EaseM3EmphasizedDecelerate (400 ms), exit with
+// EaseM3EmphasizedAccelerate (200 ms).
+func EaseM3Standard(t float32) float32 {
+	return solveCubicBezier(0.2, 0, 0, 1, t)
+}
+
+func EaseM3StandardDecelerate(t float32) float32 {
+	return solveCubicBezier(0, 0, 0, 1, t)
+}
+
+func EaseM3StandardAccelerate(t float32) float32 {
+	return solveCubicBezier(0.3, 0, 1, 1, t)
+}
+
+func EaseM3EmphasizedDecelerate(t float32) float32 {
+	return solveCubicBezier(0.05, 0.7, 0.1, 1, t)
+}
+
+func EaseM3EmphasizedAccelerate(t float32) float32 {
+	return solveCubicBezier(0.3, 0, 0.8, 0.15, t)
+}
+
+// IBM Carbon Design System easing curves, from
+// https://www.carbondesignsystem.com/building-blocks/foundations/motion/overview.
+// Productive curves are crisp and utilitarian (dense UI, tables, toggles);
+// Expressive curves are slower and more dramatic (modals, hero entrances).
+func EaseCarbonProductiveStandard(t float32) float32 {
+	return solveCubicBezier(0.2, 0, 0.38, 0.9, t)
+}
+
+func EaseCarbonProductiveEntrance(t float32) float32 {
+	return solveCubicBezier(0, 0, 0.38, 0.9, t)
+}
+
+func EaseCarbonProductiveExit(t float32) float32 {
+	return solveCubicBezier(0.2, 0, 1, 0.9, t)
+}
+
+func EaseCarbonExpressiveStandard(t float32) float32 {
+	return solveCubicBezier(0.4, 0.14, 0.3, 1, t)
+}
+
+func EaseCarbonExpressiveEntrance(t float32) float32 {
+	return solveCubicBezier(0, 0, 0.3, 1, t)
+}
+
+func EaseCarbonExpressiveExit(t float32) float32 {
+	return solveCubicBezier(0.4, 0.14, 1, 1, t)
+}

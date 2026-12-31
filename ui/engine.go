@@ -91,6 +91,9 @@ type engine struct {
 	// themed says a Themed was made, whose elements show in a theme of
 	// their own (themeOf).
 	themed bool
+	// animScoped says an AnimatedView was made, whose descendants inherit
+	// a default Transition.
+	animScoped bool
 	// langs says an element was given a language (Element.Lang), which the
 	// layers opened from inside it take.
 	langs bool
@@ -468,6 +471,9 @@ type engine struct {
 	// instant says the changes until the next frame is laid out go to
 	// their targets at once (Context.DisableAnimations).
 	instant bool
+	// tx is the active Transaction (WithAnimation, WithoutAnimation,
+	// WithTransaction), nil outside one.
+	tx *Transaction
 	// themeFades are the elements whose colors the theme's change began
 	// cross-fading since the last frame, which DisableAnimations settles.
 	themeFades []nodeID
