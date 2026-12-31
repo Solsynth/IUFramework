@@ -1703,6 +1703,9 @@ func (f *fingers) settle(id nodeID) {
 	if f.t.down && f.t.panning && f.t.target == id {
 		return
 	}
+	if v, _ := f.scrollsAlong(id); !v && f.overOf(id) == nil {
+		return
+	}
 	f.startBounce(id, 0, 0)
 }
 
