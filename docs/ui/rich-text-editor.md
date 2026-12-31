@@ -386,3 +386,26 @@ Assistive technology sees a text field named by `Label`, multiline, with
 its text and selection, and the formats of its runs: fonts, weights,
 italics, underlines, colors, links and headings, which screen readers
 read as they move through the text. A block's element is inside it.
+
+## IslandUI blueprint
+
+`blueprints/iui` wraps the headless editor in the IslandUI field surface with
+a formatting toolbar:
+
+```go
+import "src.solsynth.dev/islandui/iuf/blueprints/iui"
+
+ed := iui.RichTextEditor(doc, iui.RichTextEditorOptions{
+	Label:       "Body",
+	Placeholder: "Write something…",
+	Toolbar:     true,
+	OnChange:    func() { save(doc.Text().Markdown()) },
+})
+ed.Style(s.Grow(1), s.MinHeight(0))
+```
+
+`RichTextTheme()` maps the console palette onto `richtext.Theme` (text, link,
+caret, selection, code wells, tables, quotations and headings).
+`RichTextToolbarLabels` localizes the toolbar's controls. `RichTextEditor`
+uses `richtext.EditorBase`; `RichTextEditorElement.Body` exposes the editor
+for focus and its own options.
