@@ -5,16 +5,6 @@ import (
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 
-// menuMotion is the IslandUI dropdown entrance: a short fade and scale with
-// an easeOutBack settle.
-var menuMotion = ui.Animate(&ui.Transition{
-	Animation:    ui.Animation{Duration: DurationBase, Ease: EaseBack},
-	Opacity:      true,
-	Pose:         true,
-	ExitDuration: DurationFast,
-	ExitEase:     EaseIn,
-})
-
 // BrandLockupOptions configures a BrandLockup.
 type BrandLockupOptions struct {
 	Name    string
@@ -159,11 +149,12 @@ func AppBarNav(items []NavItem, onSelect func(item NavItem)) ui.Element {
 				if it.Icon != nil {
 					ui.Icon(it.Icon).Style(
 						s.Width(14), s.Height(14), s.NoShrink(true),
-						s.TextColor(func() s.Color {
+						buttonMotion,
+						s.Dynamic(func() s.Attr {
 							if it.Active {
-								return BaseContent
+								return s.Of(s.TextColor(BaseContent))
 							}
-							return Faint
+							return s.Of(s.TextColor(Faint))
 						}),
 					)
 				}
@@ -226,6 +217,7 @@ func AccountMenu(account *ui.Signal[*Account], items []AccountMenuItem, opts ...
 					s.Padding(2), s.Radius(RadiusControl),
 					s.Background(s.Transparent), s.Hover(s.Background(Base200)),
 					buttonMotion,
+					s.Enter(s.Opacity(0), s.Scale(0.9)), s.Exit(s.Opacity(0), s.Scale(0.9)),
 				))
 				trigger.Children(func() {
 					UserAvatar(a.Name, a.Avatar, AvatarOptions{Size: AvatarSm})
@@ -278,6 +270,7 @@ func AccountMenu(account *ui.Signal[*Account], items []AccountMenuItem, opts ...
 		}, func() {
 			if o.OnSignIn != nil {
 				signIn := Button(o.SignInLabel, ButtonOptions{Kind: KindPrimary, Size: SizeXSmall})
+				signIn.Style(s.Enter(s.Opacity(0), s.Scale(0.94)), s.Exit(s.Opacity(0), s.Scale(0.96)))
 				signIn.OnClick(o.OnSignIn)
 			}
 		})

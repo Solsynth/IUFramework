@@ -134,3 +134,196 @@ func TestNoticeEntersWithMotion(t *testing.T) {
 		t.Errorf("notice did not slide in: mid y=%.2f, end y=%.2f", mid.Y, end.Y)
 	}
 }
+
+// fieldInkY returns the vertical centre of the caption ink drawn inside the
+// field whose input is labeled name. The field is filled with a space so the
+// caption rises without the caret or any value glyph adding ink.
+func fieldInkY(t *testing.T, tt *ui.Tester, name string) float32 {
+	t.Helper()
+	in, ok := tt.Find(name)
+	if !ok {
+		t.Fatalf("field %q not found", name)
+	}
+	img := tt.Image()
+	var sum, weight float32
+	for y := int(in.Y); y < int(in.Y+in.H); y++ {
+		for x := int(in.X) + 4; x < int(in.X)+4+160 && x < int(in.X+in.W); x++ {
+			if x < 0 || y < 0 || x >= img.Bounds().Dx() || y >= img.Bounds().Dy() {
+				continue
+			}
+			r, g, b, _ := img.RGBAAt(x, y).RGBA()
+			d := float32(r+g+b) / 3
+			if d < 200*256 {
+				sum += float32(y) * (255 - d/256)
+				weight += 255 - d/256
+			}
+		}
+	}
+	if weight == 0 {
+		t.Fatalf("no caption ink in field %q", name)
+	}
+	return sum / weight
+}
+
+func TestFieldLabelMorphsBetweenStates(t *testing.T) {
+	value := ui.NewSignal("")
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Width(360), s.Padding(20)).Children(func() {
+			iui.TextField(value, iui.FieldOptions{Label: "Display name"})
+		})
+	}, 400, 140)
+	rest := fieldInkY(t, tt, "Display name")
+	value.Set(" ")
+	tt.Frame()
+	tt.Advance(50 * time.Millisecond)
+	mid := fieldInkY(t, tt, "Display name")
+	tt.Advance(250 * time.Millisecond)
+	raised := fieldInkY(t, tt, "Display name")
+	if raised >= rest-2 {
+		t.Fatalf("caption did not rise: rest y=%.2f raised y=%.2f", rest, raised)
+	}
+	if !(mid < rest-0.5 && mid > raised+0.5) {
+		t.Errorf("caption snapped instead of morphing: rest=%.2f mid=%.2f raised=%.2f", rest, mid, raised)
+	}
+	// Clearing the value lowers the caption on the same curve.
+	value.Set("")
+	tt.Frame()
+	tt.Advance(50 * time.Millisecond)
+	lowering := fieldInkY(t, tt, "Display name")
+	tt.Advance(250 * time.Millisecond)
+	lowered := fieldInkY(t, tt, "Display name")
+	if !(lowering > raised+0.5 && lowering < lowered-0.5) {
+		t.Errorf("caption snapped down: raised=%.2f mid=%.2f lowered=%.2f", raised, lowering, lowered)
+	}
+}
+
+func TestTabSelectionPillFliesBetweenTabs(t *testing.T) {
+	sel := ui.NewSignal("overview")
+	tt := ui.NewTester(func() {
+		iui.TabBox(sel, []iui.Tab{
+			{Key: "overview", Label: "Overview"},
+			{Key: "activity", Label: "Activity"},
+			{Key: "settings", Label: "Settings"},
+		}, iui.TabBoxOptions{Label: "Sections"})
+	}, 480, 120)
+	start, ok := tt.Find("Tab selection")
+	if !ok {
+		t.Fatal("selection pill not found")
+	}
+	if err := tt.Click("Settings"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Advance(50 * time.Millisecond)
+	mid, ok := tt.Find("Tab selection")
+	if !ok {
+		t.Fatal("selection pill vanished mid-flight")
+	}
+	tt.Advance(600 * time.Millisecond)
+	end, ok := tt.Find("Tab selection")
+	if !ok {
+		t.Fatal("selection pill vanished after the flight")
+	}
+	if end.X <= start.X+10 {
+		t.Errorf("pill did not move: start x=%.1f end x=%.1f", start.X, end.X)
+	}
+	if !(mid.X > start.X && mid.X < end.X) {
+		t.Errorf("pill jumped instead of flying: start=%.1f mid=%.1f end=%.1f", start.X, mid.X, end.X)
+	}
+	settings, ok := tt.Find("Settings")
+	if !ok {
+		t.Fatal("Settings tab not found")
+	}
+	if math.Abs(float64(end.X-settings.X)) > 2 || math.Abs(float64(end.W-settings.W)) > 2 {
+		t.Errorf("pill settled at %+v, want Settings tab %+v", end, settings)
+	}
+}
+
+// labelInk counts pixels in a sidebar row's caption area that differ from
+// the row's background.
+func sidebarLabelInk(t *testing.T, tt *ui.Tester, row ui.Rect) int {
+	t.Helper()
+	img := tt.Image()
+	br, bg, bb, _ := img.RGBAAt(int(row.X+row.W-8), int(row.Y+3)).RGBA()
+	// The caption sits after the 16 px icon and its 10 px gap, inset 10 px;
+	// only the part of the row that still shows is scanned.
+	x0, x1 := int(row.X)+36, min(int(row.X)+160, int(row.X+row.W))
+	y0, y1 := int(row.Y)+4, int(row.Y+row.H)-4
+	n := 0
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1 && x < img.Bounds().Dx(); x++ {
+			if x < 0 || y < 0 || y >= img.Bounds().Dy() {
+				continue
+			}
+			r, g, b, _ := img.RGBAAt(x, y).RGBA()
+			if absDiff(int(r), int(br)) > 30*256 || absDiff(int(g), int(bg)) > 30*256 || absDiff(int(b), int(bb)) > 30*256 {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+func absDiff(a, b int) int {
+	if a > b {
+		return a - b
+	}
+	return b - a
+}
+
+func TestSideNavLabelMorphsWithRail(t *testing.T) {
+	collapsed := ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		iui.AppShell(iui.ShellOptions{
+			Collapsed: collapsed,
+			Sidebar: func() {
+				iui.SideNav([]iui.SideNavItem{
+					{Key: "overview", Label: "Overview", Icon: iui.PlugIcon, Active: true},
+				}, nil, iui.SideNavOptions{Collapsed: collapsed})
+			},
+			Content: func() { ui.Text("Content") },
+		})
+	}, 700, 400)
+	row, ok := tt.Find("Overview")
+	if !ok {
+		t.Fatal("Overview row not found")
+	}
+	restInk := sidebarLabelInk(t, tt, row)
+	collapsed.Set(true)
+	tt.Frame()
+	tt.Advance(35 * time.Millisecond)
+	midRow, _ := tt.Find("Overview")
+	midInk := sidebarLabelInk(t, tt, midRow)
+	tt.Advance(300 * time.Millisecond)
+	endRow, _ := tt.Find("Overview")
+	endInk := sidebarLabelInk(t, tt, endRow)
+	if !(midRow.W < row.W-10 && midRow.W > endRow.W+10) {
+		t.Errorf("row width did not morph: start=%.1f mid=%.1f end=%.1f", row.W, midRow.W, endRow.W)
+	}
+	if endRow.W > 40 {
+		t.Errorf("collapsed row width = %.1f, want an icon rail row", endRow.W)
+	}
+	if restInk == 0 {
+		t.Fatal("caption not drawn at rest")
+	}
+	if !(midInk > 0 && midInk < restInk) {
+		t.Errorf("caption did not fade with the rail: rest=%d mid=%d end=%d", restInk, midInk, endInk)
+	}
+	if endInk != 0 {
+		t.Errorf("caption still drawn in the collapsed rail: %d ink pixels", endInk)
+	}
+	// Expanding runs the morph back.
+	collapsed.Set(false)
+	tt.Frame()
+	tt.Advance(60 * time.Millisecond)
+	openRow, _ := tt.Find("Overview")
+	openInk := sidebarLabelInk(t, tt, openRow)
+	if openInk == 0 {
+		t.Errorf("caption did not fade back in: open=%d rest=%d", openInk, restInk)
+	}
+	tt.Advance(300 * time.Millisecond)
+	finalRow, _ := tt.Find("Overview")
+	if math.Abs(float64(finalRow.W-row.W)) > 1 {
+		t.Errorf("row did not return to its expanded width: got %.1f want %.1f", finalRow.W, row.W)
+	}
+}

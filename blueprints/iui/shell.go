@@ -1,24 +1,9 @@
 package iui
 
 import (
-	"time"
-
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
-
-// shellMotion animates the sidebar's rail width; its labels leave at once
-// and the rail's contents reflow at each frame.
-var shellMotion = ui.Animate(&ui.Transition{
-	Animation: ui.Animation{Duration: DurationBase, Ease: EaseOut},
-	Width:     true,
-})
-
-// navLabelMotion fades a sidebar label as the rail collapses and expands.
-var navLabelMotion = ui.Animate(&ui.Transition{
-	Animation: ui.Animation{Duration: 160 * time.Millisecond, Ease: EaseOut},
-	Opacity:   true,
-})
 
 // SideNavItem is one row in a SideNav.
 type SideNavItem struct {
@@ -43,27 +28,29 @@ func SideNav(items []SideNavItem, onSelect func(item SideNavItem), opts ...SideN
 		o = opts[0]
 	}
 	collapsed := func() bool { return o.Collapsed != nil && o.Collapsed.Get() }
-	nav := ui.Column().BaseStyle(s.Of(
-		s.Grow(1), s.MinHeight(0), s.MinWidth(0), s.Gap(4), s.Font(FontSans), s.Justify(s.Start),
+	// AnimatedView scopes navAnim over the whole list: the label wrapper's
+	// fade, the icons' color change and any row reflow animate together with
+	// the rail's width.
+	nav := ui.AnimatedView(navAnim, navViewTransition).BaseStyle(s.Of(
+		s.Grow(1), s.MinHeight(0), s.MinWidth(0),
+		s.Gap(4), s.Font(FontSans), s.Justify(s.Start),
 	))
 	nav.Children(func() {
 		list := ui.Column().Style(s.Gap(2), s.MinWidth(0))
 		list.Children(func() {
 			for _, item := range items {
 				it := item
+				// The row keeps the same horizontal padding in both states.
+				// At 56 px the 36 px inner row is exactly the 16 px icon with
+				// 10 px either side, so the icon stays at the same x while
+				// the rail folds: no re-justify jump.
 				row := ui.ButtonBase().Label(it.Label).Style(s.Of(
 					s.Width(s.Fill), s.MinHeight(40), s.Direction(s.Horizontal),
-					s.Align(s.Center), s.Gap(10),
-					s.Padding(8, 12), s.Radius(RadiusControl),
+					s.Align(s.Center), s.Justify(s.Start),
+					s.Padding(8, 10), s.Radius(RadiusControl),
 					s.Font(FontSans), s.FontSize(13), s.FontWeight(s.Medium), s.LineHeight(1.3),
 					s.Background(s.Transparent), s.TextColor(Dim),
 					s.Hover(s.Background(RaisedHover), s.TextColor(BaseContent)),
-					s.Dynamic(func() s.Attr {
-						if collapsed() {
-							return s.Of(s.Justify(s.Center), s.PaddingStart(0), s.PaddingEnd(0), s.Gap(0))
-						}
-						return s.Of(s.Justify(s.Start))
-					}),
 					s.When(it.Active, s.Of(
 						s.Background(Tint), s.TextColor(BaseContent), s.FontWeight(s.Semibold),
 					)),
@@ -74,20 +61,35 @@ func SideNav(items []SideNavItem, onSelect func(item SideNavItem), opts ...SideN
 				}
 				row.Children(func() {
 					if it.Icon != nil {
-						icon := Faint
-						if it.Active {
-							icon = Primary
-						}
 						ui.Icon(it.Icon).Style(
 							s.Width(16), s.Height(16), s.NoShrink(true),
-							s.TextColor(icon),
+							s.Dynamic(func() s.Attr {
+								if it.Active {
+									return s.Of(s.TextColor(Primary))
+								}
+								return s.Of(s.TextColor(Faint))
+							}),
 						)
 					}
-					ui.Show(func() bool { return !collapsed() }, func() {
+					// The label fills the rest of the row instead of being
+					// removed by Show: as the rail narrows, the wrapper
+					// narrows with it and clips the caption, while its
+					// opacity fades on navAnim. Expanding runs the same
+					// morph in reverse, so the caption slides out with the
+					// rail edge rather than popping in.
+					labelWrap := ui.Box().Style(s.Of(
+						s.Grow(1), s.MinWidth(0), s.Overflow(s.Clip),
+						s.Dynamic(func() s.Attr {
+							if collapsed() {
+								return s.Of(s.Opacity(0))
+							}
+							return s.Of(s.Opacity(1))
+						}),
+					))
+					labelWrap.Children(func() {
 						ui.Text(it.Label).Style(
-							s.MinWidth(0), s.NoWrap(true), s.MaxLines(1),
-							navLabelMotion, s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)),
-						)
+							s.PaddingStart(10), s.MinWidth(0), s.NoWrap(true), s.MaxLines(1),
+						).Role(ui.RoleNone)
 					})
 				})
 			}

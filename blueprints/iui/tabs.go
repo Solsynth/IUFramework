@@ -11,6 +11,13 @@ type Tab struct {
 	Label string
 }
 
+// tabIndicator is the Match identity of a TabBox's selection pill. The
+// strip's selected signal names it, so the pill can only morph within its
+// own TabBox and keeps its identity when the caller rebuilds the strip.
+type tabIndicator struct {
+	strip *ui.Signal[string]
+}
+
 // TabBoxOptions configures a TabBox.
 type TabBoxOptions struct {
 	// Label is the accessible name of the tab strip.
@@ -65,19 +72,40 @@ func TabBox(selected *ui.Signal[string], tabs []Tab, opts ...TabBoxOptions) ui.E
 	if o.Label != "" {
 		strip.Label(o.Label)
 	}
+	pill := &ui.Transition{
+		Animation: indicatorAnim,
+		Match:     tabIndicator{strip: selected},
+		Fly:       true,
+		Shadow:    true,
+		Colors:    true,
+	}
 	strip.Children(func() {
-		for _, t := range tabs {
+		for i, t := range tabs {
+			at := i
 			tab := parts.Tab().Style(s.Of(
 				s.Padding(6, 14), s.Radius(RadiusCapsule),
 				s.Font(FontSans), s.FontSize(12.5), s.FontWeight(s.Semibold),
 				s.LineHeight(1.3), s.NoWrap(true), s.NoShrink(true),
 				s.Background(s.Transparent), s.TextColor(Faint),
 				s.Hover(s.Background(Base300.Alpha(0.45)), s.TextColor(Dim)),
-				s.Checked(s.Background(Base300), s.TextColor(BaseContent),
-					s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: s.RGBA(0, 0, 0, 0.08)})),
+				s.Checked(s.TextColor(BaseContent)),
 				buttonMotion,
 			)).Label(t.Label)
-			tab.Children(func() { ui.Text(t.Label) })
+			tab.Children(func() {
+				// One selection pill exists at a time. When the selection
+				// moves, the old pill leaves and the new one appears with
+				// the same Match, so it flies from the old tab's box to
+				// this one, morphing its width as it crosses the gap.
+				ui.Show(func() bool { return idx.Get() == at }, func() {
+					ui.Box().Label("Tab selection").Role(ui.RoleNone).Style(s.Of(
+						s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
+						s.Radius(RadiusCapsule), s.Background(Base300),
+						s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: s.RGBA(0, 0, 0, 0.08)}),
+						ui.Animate(pill),
+					))
+				})
+				ui.Text(t.Label)
+			})
 		}
 	})
 	return strip

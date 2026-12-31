@@ -64,12 +64,6 @@ func metricsFor(size FieldSize) fieldMetrics {
 	}
 }
 
-// fieldMotion animates the field fill and ring.
-var fieldMotion = ui.Animate(&ui.Transition{
-	Animation: ui.Animation{Duration: DurationBase, Ease: EaseOut},
-	Colors:    true,
-})
-
 // TextField is a filled well with a floating caption: the console's single
 // field shape. At rest the caption sits centered on the value line; on focus,
 // or once there is a value, it rises to the top edge.
@@ -94,7 +88,7 @@ func buildField(value *ui.Signal[string], o FieldOptions, area bool) *FieldEleme
 	boxStyle := s.Of(
 		s.Width(s.Fill), s.MinWidth(0), s.Radius(RadiusInput),
 		s.BorderWidth(1.5), s.BorderColor(s.Transparent),
-		s.Background(FieldFill), fieldMotion,
+		s.Background(FieldFill),
 		s.Hover(s.Background(FieldFillHover)),
 		s.FocusWithin(s.Background(FieldFillFocus), s.BorderColor(Primary)),
 		s.Disabled(s.Background(FieldFill), s.Cursor(s.CursorDefault)),
@@ -126,7 +120,9 @@ func buildField(value *ui.Signal[string], o FieldOptions, area bool) *FieldEleme
 			return Faint
 		}
 	}
-	el := ui.Column().BaseStyle(s.Of(s.Width(s.Fill), s.Gap(6), s.Font(FontSans)))
+	el := ui.AnimatedView(fieldAnim, fieldViewTransition).BaseStyle(s.Of(
+		s.Width(s.Fill), s.Gap(6), s.Font(FontSans),
+	))
 	fe := &FieldElement{Element: el}
 	el.Children(func() {
 		box := ui.Box().BaseStyle(boxStyle)
@@ -164,23 +160,31 @@ func buildField(value *ui.Signal[string], o FieldOptions, area bool) *FieldEleme
 				}
 			}
 			if hasLabel {
+				// The caption is laid out at its resting size and scaled
+				// down when raised, rather than switching font size, so the
+				// morph from the resting line to the top edge is continuous:
+				// its top glides (Position) and its glyphs shrink (Pose) on
+				// the same curve.
+				raisedScale := m.labelFloat / m.labelRest
+				restTop := (m.height - m.labelRest*1.2) / 2
 				lbl := ui.Text(o.Label).Style(
 					FieldLabelStyle,
 					s.Position(s.Absolute), s.InsetStart(m.inset), s.ZIndex(2), s.NoWrap(true),
-					s.LineHeight(1.2), s.FontWeight(s.Medium), s.Font(FontSans),
+					s.FontSize(m.labelRest), s.LineHeight(1.2), s.Font(FontSans),
+					s.Origin(0, 0),
 					s.Dynamic(func() s.Attr {
-						raised := focused.Get() || (area || value.Get() != "")
+						raised := area || focused.Get() || value.Get() != ""
 						c := labelColor(focused.Get())
 						if raised {
 							return s.Of(
-								s.Top(m.labelTop), s.FontSize(m.labelFloat),
-								s.FontWeight(s.Semibold), s.LetterSpacing(0.03*m.labelFloat),
+								s.Top(m.labelTop), s.Scale(raisedScale),
+								s.FontWeight(s.Semibold), s.LetterSpacing(0.03*m.labelRest),
 								s.TextColor(c),
 							)
 						}
 						return s.Of(
-							s.Top((m.height-m.labelRest*1.2)/2),
-							s.FontSize(m.labelRest), s.FontWeight(s.Medium),
+							s.Top(restTop), s.Scale(1),
+							s.FontWeight(s.Medium), s.LetterSpacing(0),
 							s.TextColor(c),
 						)
 					}),
@@ -221,7 +225,6 @@ func inputBaseStyle(m fieldMetrics, hasLabel bool) s.Attr {
 		s.TextColor(BaseContent), s.CaretColor(Primary),
 		s.SelectionColor(Primary.Alpha(0.30)), s.PlaceholderColor(Faint.Alpha(0.80)),
 		s.Disabled(s.TextColor(Dim.Alpha(0.45))),
-		fieldMotion,
 	)
 }
 
@@ -239,7 +242,6 @@ func areaBaseStyle(m fieldMetrics, hasLabel bool) s.Attr {
 		s.TextColor(BaseContent), s.CaretColor(Primary),
 		s.SelectionColor(Primary.Alpha(0.30)), s.PlaceholderColor(Faint.Alpha(0.80)),
 		s.Disabled(s.TextColor(Dim.Alpha(0.45))),
-		fieldMotion,
 	)
 }
 
@@ -285,12 +287,12 @@ func SearchField(query *ui.Signal[string], opts ...SearchOptions) *SearchElement
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.MinWidth(0),
 		s.Height(height), s.PaddingStart(inset), s.PaddingEnd(inset),
 		s.Radius(RadiusCapsule), s.BorderWidth(1.5), s.BorderColor(s.Transparent),
-		s.Background(FieldFill), fieldMotion,
+		s.Background(FieldFill),
 		s.Hover(s.Background(FieldFillHover)),
 		s.FocusWithin(s.Background(FieldFillFocus), s.BorderColor(Primary)),
 		s.Disabled(s.Background(FieldFill), s.Cursor(s.CursorDefault)),
 	)
-	wrap := ui.Row().BaseStyle(wrapStyle)
+	wrap := ui.AnimatedView(fieldAnim, fieldViewTransition).BaseStyle(wrapStyle)
 	if o.Disabled {
 		wrap.Disabled(true)
 	}
@@ -331,6 +333,7 @@ func SearchField(query *ui.Signal[string], opts ...SearchOptions) *SearchElement
 				s.Background(s.Transparent), s.TextColor(Faint),
 				s.Hover(s.Background(Base300.Alpha(0.70)), s.TextColor(BaseContent)),
 				buttonMotion,
+				s.Enter(s.Opacity(0), s.Scale(0.8)), s.Exit(s.Opacity(0), s.Scale(0.8)),
 			)).Label(o.ClearLabel).Tooltip(o.ClearLabel)
 			clear.OnClick(func() {
 				query.Set("")

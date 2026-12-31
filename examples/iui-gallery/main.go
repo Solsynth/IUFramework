@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"slices"
+	"time"
 
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/blueprints/iui"
@@ -212,7 +213,20 @@ func (g *gallery) sidebar(page string) {
 func (g *gallery) sidebarFooter() {
 	ui.Column().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 		iui.UserAvatar("Ada Lovelace", nil, iui.AvatarOptions{Size: iui.AvatarMd})
-		ui.Show(func() bool { return !g.collapsed.Get() }, func() {
+		ui.Column().Style(s.Of(
+			s.Gap(2), s.Align(s.Center), s.Overflow(s.Clip),
+			ui.Animate(&ui.Transition{
+				Animation: ui.Animation{Duration: 220 * time.Millisecond, Ease: iui.EaseMorph},
+				Opacity:   true,
+				Height:    true,
+			}),
+			s.Dynamic(func() s.Attr {
+				if g.collapsed.Get() {
+					return s.Of(s.Height(0), s.Opacity(0))
+				}
+				return s.Of(s.Height(34), s.Opacity(1))
+			}),
+		)).Children(func() {
 			ui.Text("Ada Lovelace").Style(
 				s.Font(iui.FontSans), s.FontSize(12), s.FontWeight(s.Semibold),
 				s.TextColor(iui.BaseContent), s.NoWrap(true),

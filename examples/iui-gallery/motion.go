@@ -132,6 +132,11 @@ func (g *gallery) motionPage() {
 					}, iui.LocaleOptions{Label: "Language"})
 					g.accountMenu()
 				})
+				ui.Box().Style(s.Width(280)).Children(func() {
+					iui.TextField(g.name, iui.FieldOptions{
+						Label: "Field caption", Placeholder: "Focus or type to raise it",
+					})
+				})
 				g.countText("Button presses")
 				ui.Show(func() bool { return g.expanded.Get() }, func() {
 					ui.Box().Style(s.Of(
@@ -153,7 +158,7 @@ func (g *gallery) motionPage() {
 		})
 
 		iui.ConsolePanel(iui.PanelOptions{
-			Title: "Tab swap", Description: "The tab strip transitions its fill; the panel swaps with a slide and fade.",
+			Title: "Tab swap", Description: "The selection pill springs to the new tab and resizes to fit it; the panel swaps with a slide and fade.",
 			Icon: pages[4].Icon,
 		}, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {

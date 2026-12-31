@@ -73,7 +73,10 @@ func CopyButton(value string, opts ...CopyOptions) ui.Element {
 				return CheckIcon
 			}
 			return CopyIcon
-		}).Style(s.Width(13), s.Height(13))
+		}).Style(s.Width(13), s.Height(13)).
+			ContentTransition(ui.ContentTransition{
+				Animation: ui.Animation{Duration: DurationBase, Ease: EaseOut},
+			})
 	})
 	ui.OnCleanup(func() {
 		if cancel != nil {
@@ -118,7 +121,10 @@ func ThemeToggle(dark *ui.Signal[bool], opts ...ThemeToggleOptions) ui.Element {
 				return SunIcon
 			}
 			return MoonIcon
-		}).Style(s.Width(16), s.Height(16))
+		}).Style(s.Width(16), s.Height(16)).
+			ContentTransition(ui.ContentTransition{
+				Animation: ui.Animation{Duration: DurationBase, Ease: EaseOut},
+			})
 	})
 	return el
 }
@@ -164,7 +170,9 @@ func LocaleSwitch(selected *ui.Signal[string], locales []LocaleOption, opts ...L
 		buttonMotion,
 	))
 	trigger.Children(func() {
-		ui.Text(current)
+		ui.Text(current).ContentTransition(ui.ContentTransition{
+			Animation: ui.Animation{Duration: 160 * time.Millisecond, Ease: EaseOut},
+		})
 		ui.Icon(ChevronIcon).Style(s.Width(12), s.Height(12), s.TextColor(Faint))
 	})
 	parts.Popup(func(panel ui.Element) {
@@ -192,4 +200,5 @@ var menuRowStyle = s.Of(
 	s.Hover(s.Background(Base300), s.TextColor(BaseContent)),
 	s.Focused(s.Background(Base300), s.TextColor(BaseContent)),
 	s.Checked(s.TextColor(BaseContent), s.FontWeight(s.Semibold)),
+	buttonMotion,
 )
