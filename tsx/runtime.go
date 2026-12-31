@@ -58,7 +58,7 @@ func (r *runtime) install() {
 			panic(err)
 		}
 	}
-	for _, tag := range []string{"Box", "Row", "Column", "Text", "Button", "PrimaryButton", "Scroll"} {
+	for _, tag := range []string{"Box", "Row", "Column", "Text", "Button", "PrimaryButton", "Scroll", "AnimatedView"} {
 		set(tag, r.fromGo(tag))
 	}
 	set("signal", r.native("signal", 1, func(args []engine.Value) engine.Value { return r.newSignal(args) }))

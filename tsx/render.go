@@ -5,6 +5,7 @@ package tsx
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/MoeForge/moejs/engine"
 
@@ -93,6 +94,8 @@ func (r *runtime) renderHost(v engine.Value) {
 		el = ui.Column()
 	case "Scroll":
 		el = ui.ScrollView()
+	case "AnimatedView":
+		el = ui.AnimatedView(r.animationFromProps(props))
 	default:
 		panic(fmt.Errorf("tsx: unknown host element %q", tag))
 	}
@@ -520,4 +523,101 @@ func (r *runtime) weightOf(v engine.Value) style.Weight {
 		return style.Weight(r.numOf(v))
 	}
 	return 400
+}
+
+func (r *runtime) animationFromProps(props engine.Value) ui.Animation {
+	if !props.IsObject() {
+		return ui.Smooth
+	}
+	m, ok := r.toGo(props).(map[string]any)
+	if !ok {
+		return ui.Smooth
+	}
+	if resp, hasResp := toFloat(m["response"]); hasResp && resp > 0 {
+		df := 1.0
+		if v, ok := toFloat(m["dampingFraction"]); ok && v > 0 {
+			df = v
+		}
+		return ui.SpringResponse(resp, df)
+	}
+	var dur time.Duration
+	if ms, ok := toFloat(m["duration"]); ok && ms > 0 {
+		dur = time.Duration(ms * float64(time.Millisecond))
+	}
+	if easeName, ok := m["ease"].(string); ok && easeName != "" {
+		if dur == 0 {
+			dur = 300 * time.Millisecond
+		}
+		return ui.Animation{Duration: dur, Ease: easeFromName(easeName)}
+	}
+	preset, _ := m["preset"].(string)
+	extraBounce, hasBounce := toFloat(m["bounce"])
+	switch strings.ToLower(strings.TrimSpace(preset)) {
+	case "snappy":
+		if hasBounce {
+			return ui.Animation{Spring: ui.SpringOptions{Duration: dur, Bounce: extraBounce}}
+		}
+		return ui.SnappySpring(dur)
+	case "bouncy":
+		if hasBounce {
+			return ui.Animation{Spring: ui.SpringOptions{Duration: dur, Bounce: extraBounce}}
+		}
+		return ui.BouncySpring(dur)
+	default:
+		if hasBounce {
+			return ui.Animation{Spring: ui.SpringOptions{Duration: dur, Bounce: extraBounce}}
+		}
+		return ui.SmoothSpring(dur)
+	}
+}
+
+func toFloat(v any) (float64, bool) {
+	switch n := v.(type) {
+	case float64:
+		return n, true
+	case int:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	}
+	return 0, false
+}
+
+func easeFromName(name string) ui.Easing {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "linear":
+		return ui.Linear
+	case "easein":
+		return ui.EaseIn
+	case "easeout":
+		return ui.EaseOut
+	case "easeinout":
+		return ui.EaseInOut
+	case "easeoutback":
+		return ui.EaseOutBack
+	case "easeoutexpo":
+		return ui.EaseOutExpo
+	case "easeoutcubic":
+		return ui.EaseOutCubic
+	case "m3standard":
+		return ui.EaseM3Standard
+	case "m3emphasizeddecelerate":
+		return ui.EaseM3EmphasizedDecelerate
+	case "m3emphasizedaccelerate":
+		return ui.EaseM3EmphasizedAccelerate
+	case "carbonproductivestandard":
+		return ui.EaseCarbonProductiveStandard
+	case "carbonproductiveentrance":
+		return ui.EaseCarbonProductiveEntrance
+	case "carbonproductiveexit":
+		return ui.EaseCarbonProductiveExit
+	case "carbonexpressivestandard":
+		return ui.EaseCarbonExpressiveStandard
+	case "carbonexpressiveentrance":
+		return ui.EaseCarbonExpressiveEntrance
+	case "carbonexpressiveexit":
+		return ui.EaseCarbonExpressiveExit
+	default:
+		return ui.EaseOut
+	}
 }
