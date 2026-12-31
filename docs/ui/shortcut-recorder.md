@@ -64,7 +64,7 @@ change.
 
 `KeyShortcut.Accelerator` writes the shortcut as an accelerator,
 "Super+Shift+K", which `ui.ParseKeyShortcut` reads back, to keep it in the
-app's settings; a menu item's `Accelerator` and `iuf.GlobalShortcut` take
+app's settings; a menu item's `Accelerator` and `globalshortcut.GlobalShortcut` take
 it, and `ui.Shortcut` its `Mods` and `Key`:
 
 ```go
@@ -75,15 +75,15 @@ rec.OnRecording(func(on bool) {
 	// The system runs a global shortcut before the window sees the keys:
 	// pause it, so that the user can record it again.
 	if on {
-		iuf.GlobalShortcut.Unregister(settings.Launcher)
+		globalshortcut.GlobalShortcut.Unregister(settings.Launcher)
 	} else if settings.Launcher != "" {
-		iuf.GlobalShortcut.Register(settings.Launcher, showLauncher)
+		globalshortcut.GlobalShortcut.Register(settings.Launcher, showLauncher)
 	}
 })
 rec.OnChange(func() {
 	if !rec.Recording() {
 		// The clear button, outside recording.
-		iuf.GlobalShortcut.Unregister(settings.Launcher)
+		globalshortcut.GlobalShortcut.Unregister(settings.Launcher)
 	}
 	settings.Launcher = launcher.Peek().Accelerator()
 })

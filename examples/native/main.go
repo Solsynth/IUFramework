@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/globalshortcut"
 )
 
 // Native is called from the page.
@@ -186,7 +187,7 @@ func main() {
 			_ = tray
 		}
 
-		if err := iuf.GlobalShortcut.Register("CmdOrCtrl+Shift+Space", func() {
+		if err := globalshortcut.GlobalShortcut.Register("CmdOrCtrl+Shift+Space", func() {
 			show()
 			logf("global shortcut pressed")
 		}); err != nil {

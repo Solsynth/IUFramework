@@ -121,16 +121,16 @@ resampling.
 
 ## Media keys and Now Playing
 
-`iuf.NowPlaying.Control` lets the media keys and the system's media
+`nowplaying.NowPlaying.Control` (package `src.solsynth.dev/islandui/iuf/nowplaying`) lets the media keys and the system's media
 controls (Control Center on macOS, the volume flyout on Windows, MPRIS
 clients on Linux) play, pause, stop and seek a player, and shows its state
 there; see [Now Playing](native.md#now-playing-and-media-keys):
 
 ```go
-release := iuf.NowPlaying.Control(music)
-iuf.NowPlaying.Set(iuf.NowPlayingInfo{Title: "Spring", Artist: "Vivaldi", Commands: iuf.MediaNext})
+release := nowplaying.NowPlaying.Control(music)
+nowplaying.NowPlaying.Set(nowplaying.NowPlayingInfo{Title: "Spring", Artist: "Vivaldi", Commands: nowplaying.MediaNext})
 music.Play()
-iuf.NowPlaying.Sync() // after playing it from the app
+nowplaying.NowPlaying.Sync() // after playing it from the app
 ```
 
 ## Formats

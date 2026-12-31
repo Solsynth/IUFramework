@@ -367,34 +367,34 @@ macOS 会在一分钟内把没有任何窗口显示的应用——窗口被隐�
 
 ## 正在播放和媒体键
 
-`iuf.NowPlaying` 在系统显示媒体的位置显示应用播放的内容：macOS 上控制中心和菜单栏中的“正在播放”，Windows 上音量弹出控件和锁屏的媒体控制，以及 Linux 上的 MPRIS 客户端，例如 GNOME 和 KDE 的媒体控制以及 `playerctl`。在它显示内容期间，键盘和耳机的媒体键以及那些控件会向应用发送命令：
+`nowplaying.NowPlaying`（包 `src.solsynth.dev/islandui/iuf/nowplaying`）在系统显示媒体的位置显示应用播放的内容：macOS 上控制中心和菜单栏中的“正在播放”，Windows 上音量弹出控件和锁屏的媒体控制，以及 Linux 上的 MPRIS 客户端，例如 GNOME 和 KDE 的媒体控制以及 `playerctl`。在它显示内容期间，键盘和耳机的媒体键以及那些控件会向应用发送命令：
 
 ```go
-iuf.NowPlaying.Set(iuf.NowPlayingInfo{
+nowplaying.NowPlaying.Set(nowplaying.NowPlayingInfo{
 	Title: "Spring", Artist: "Vivaldi", Album: "The Four Seasons",
 	Artwork:  cover, // PNG or JPEG
 	Duration: 3*time.Minute + 20*time.Second,
-	Commands: iuf.MediaPlay | iuf.MediaPause | iuf.MediaNext | iuf.MediaPrevious | iuf.MediaSeek,
+	Commands: nowplaying.MediaPlay | nowplaying.MediaPause | nowplaying.MediaNext | nowplaying.MediaPrevious | nowplaying.MediaSeek,
 })
-iuf.NowPlaying.OnCommand(func(cmd iuf.MediaCommand, pos time.Duration) {
+nowplaying.NowPlaying.OnCommand(func(cmd nowplaying.MediaCommand, pos time.Duration) {
 	switch cmd {
-	case iuf.MediaPause:
+	case nowplaying.MediaPause:
 		player.Pause()
-		iuf.NowPlaying.SetPlayback(iuf.PlaybackPaused, pos) // where playback is
-	case iuf.MediaSeek:
+		nowplaying.NowPlaying.SetPlayback(nowplaying.PlaybackPaused, pos) // where playback is
+	case nowplaying.MediaSeek:
 		player.Seek(pos)
-		iuf.NowPlaying.SetPlayback(iuf.PlaybackPlaying, pos)
-	case iuf.MediaNext:
+		nowplaying.NowPlaying.SetPlayback(nowplaying.PlaybackPlaying, pos)
+	case nowplaying.MediaNext:
 		playNext() // and Set the next track's info
 	}
 })
-iuf.NowPlaying.Clear() // the app no longer shows in the controls
+nowplaying.NowPlaying.Clear() // the app no longer shows in the controls
 ```
 
 状态为 `PlaybackPlaying` 时，系统会推进位置，因此应用只在播放跳转时重新设置位置。播放/暂停键在状态为播放时发送 `MediaPause`，否则发送 `MediaPlay`；只有信息中提供的命令会到达 `OnCommand`（`Commands` 为 0 时提供播放、暂停和停止）。`pos` 是 `MediaSeek` 要跳转到的位置；对于其他命令，`pos` 是命令到来时的播放位置。如果应用用包 `audio` 的播放器播放，可以让 `Control` 播放、暂停、停止它，并跳转播放位置，还能显示它的状态：
 
 ```go
-release := iuf.NowPlaying.Control(music) // an *audio.Player
+release := nowplaying.NowPlaying.Control(music) // an *audio.Player
 defer release()
 ```
 
@@ -403,7 +403,7 @@ defer release()
 有多位艺术家的曲目在 `Artists` 中列出他们，只要其中有名字，它就优先于 `Artist`：MPRIS 客户端会逐一列出，macOS、Windows 和浏览器只显示一位艺术家，因此会用 ", " 把他们连起来显示。
 
 ```go
-iuf.NowPlaying.Set(iuf.NowPlayingInfo{
+nowplaying.NowPlaying.Set(nowplaying.NowPlayingInfo{
 	Title: "Get Lucky", Artists: []string{"Daft Punk", "Pharrell Williams", "Nile Rodgers"},
 })
 ```
@@ -585,7 +585,7 @@ w, err := iuf.WatchFiles(ctx, dir, iuf.FileWatchOptions{
 全局快捷键在应用位于后台时工作，例如把它带到前台：
 
 ```go
-err := iuf.GlobalShortcut.Register("CmdOrCtrl+Shift+Space", func() {
+err := globalshortcut.GlobalShortcut.Register("CmdOrCtrl+Shift+Space", func() {
 	win.Show()
 	win.Focus()
 })
@@ -598,7 +598,7 @@ err := iuf.GlobalShortcut.Register("CmdOrCtrl+Shift+Space", func() {
 这样的桌面会向用户显示应用的快捷键，在请求确认时和它的设置中都会显示；用户可以拒绝某个快捷键，此后它什么也不做，也可以给它换其他按键。`RegisterWith` 告诉桌面这个快捷键做什么，并告诉应用快捷键最终得到的按键：
 
 ```go
-err := iuf.GlobalShortcut.RegisterWith("CmdOrCtrl+Alt+.", iuf.GlobalShortcutOptions{
+err := globalshortcut.GlobalShortcut.RegisterWith("CmdOrCtrl+Alt+.", globalshortcut.GlobalShortcutOptions{
 	Description: "Stop all",
 	OnKeys: func(keys string) {
 		// "Ctrl+Alt+.", other keys the user picked, or "" for none.

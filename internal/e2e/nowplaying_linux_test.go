@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/nowplaying"
 )
 
 // TestNowPlayingMPRIS drives the app's MPRIS player as the desktop's
@@ -31,21 +32,21 @@ func TestNowPlayingMPRIS(t *testing.T) {
 		mu   sync.Mutex
 		cmds []string
 	)
-	off := iuf.NowPlaying.OnCommand(func(cmd iuf.MediaCommand, pos time.Duration) {
+	off := nowplaying.NowPlaying.OnCommand(func(cmd nowplaying.MediaCommand, pos time.Duration) {
 		mu.Lock()
 		cmds = append(cmds, fmt.Sprint(cmd, " ", pos))
 		mu.Unlock()
-		if cmd == iuf.MediaPause {
-			iuf.NowPlaying.SetPlayback(iuf.PlaybackPaused, 10*time.Second)
+		if cmd == nowplaying.MediaPause {
+			nowplaying.NowPlaying.SetPlayback(nowplaying.PlaybackPaused, 10*time.Second)
 		}
 	})
 	defer off()
-	iuf.NowPlaying.Set(iuf.NowPlayingInfo{
+	nowplaying.NowPlaying.Set(nowplaying.NowPlayingInfo{
 		Title: "Spring", Artists: []string{"Antonio Vivaldi", "I Musici"}, Album: "The Four Seasons", Artwork: []byte("\x89PNG\r\n\x1a\n"),
-		Duration: 3 * time.Minute, Position: 10 * time.Second, State: iuf.PlaybackPaused,
-		Commands: iuf.MediaPlay | iuf.MediaPause | iuf.MediaNext | iuf.MediaSeek,
+		Duration: 3 * time.Minute, Position: 10 * time.Second, State: nowplaying.PlaybackPaused,
+		Commands: nowplaying.MediaPlay | nowplaying.MediaPause | nowplaying.MediaNext | nowplaying.MediaSeek,
 	})
-	defer iuf.NowPlaying.Clear()
+	defer nowplaying.NowPlaying.Clear()
 
 	var name string
 	eventually(t, "the player's bus name", func() bool {
@@ -96,9 +97,9 @@ func TestNowPlayingMPRIS(t *testing.T) {
 	track = track[:strings.IndexByte(track, '\'')]
 	player("org.mpris.MediaPlayer2.Player.SetPosition", track, "60000000")
 	want := []string{
-		fmt.Sprint(iuf.MediaPlay, " 10s"), // where it was paused
-		fmt.Sprint(iuf.MediaSeek, " 15s"),
-		fmt.Sprint(iuf.MediaSeek, " 1m0s"),
+		fmt.Sprint(nowplaying.MediaPlay, " 10s"), // where it was paused
+		fmt.Sprint(nowplaying.MediaSeek, " 15s"),
+		fmt.Sprint(nowplaying.MediaSeek, " 1m0s"),
 	}
 	eventually(t, "the commands", func() bool {
 		mu.Lock()
@@ -145,7 +146,7 @@ func TestNowPlayingMPRIS(t *testing.T) {
 	}
 	mu.Unlock()
 
-	iuf.NowPlaying.Clear()
+	nowplaying.NowPlaying.Clear()
 	eventually(t, "the player leaving the bus", func() bool {
 		out, _ := call("-d", "org.freedesktop.DBus", "-o", "/org/freedesktop/DBus", "-m", "org.freedesktop.DBus.NameHasOwner", name)
 		return out == "(false,)"

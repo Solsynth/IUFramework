@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"testing"
 
+	"src.solsynth.dev/islandui/iuf/internal/appbackend"
 	"src.solsynth.dev/islandui/iuf/internal/platform"
 	"src.solsynth.dev/islandui/iuf/internal/wait"
 )
@@ -49,7 +50,7 @@ func TestLaunchExecutable(t *testing.T) {
 			}
 			bundle := runtime.GOOS == "darwin" && tc.name == "replace"
 			if bundle {
-				onMain(func() { newBackend() }) // load Foundation for NSBundle
+				onMain(func() { appbackend.New() }) // load Foundation for NSBundle
 				path = filepath.Join(dir, "My App.app")
 				macOS := filepath.Join(path, "Contents", "MacOS")
 				if err := os.MkdirAll(macOS, 0o755); err != nil {

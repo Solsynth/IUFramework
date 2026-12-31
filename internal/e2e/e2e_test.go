@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/globalshortcut"
 	"src.solsynth.dev/islandui/iuf/internal/jsexpr"
 	"src.solsynth.dev/islandui/iuf/internal/wait"
 	"src.solsynth.dev/islandui/iuf/protocol"
@@ -2905,10 +2906,10 @@ func TestFindInPage(t *testing.T) {
 
 func TestGlobalShortcut(t *testing.T) {
 	pressed := make(chan struct{}, 1)
-	if err := iuf.GlobalShortcut.Register("Ctrl+Shift+K", func() { pressed <- struct{}{} }); err != nil {
+	if err := globalshortcut.GlobalShortcut.Register("Ctrl+Shift+K", func() { pressed <- struct{}{} }); err != nil {
 		t.Fatal(err)
 	}
-	defer iuf.GlobalShortcut.Unregister("Ctrl+Shift+K")
+	defer globalshortcut.GlobalShortcut.Unregister("Ctrl+Shift+K")
 	if !pressCtrlShiftK() {
 		t.Skip("no keyboard automation on this platform")
 	}
@@ -2930,7 +2931,7 @@ func TestGlobalShortcutPortal(t *testing.T) {
 	pressed := make(chan string, 8)
 	register := func(acc string) {
 		t.Helper()
-		if err := iuf.GlobalShortcut.Register(acc, func() { pressed <- acc }); err != nil {
+		if err := globalshortcut.GlobalShortcut.Register(acc, func() { pressed <- acc }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -2955,11 +2956,11 @@ func TestGlobalShortcutPortal(t *testing.T) {
 	}
 	// The desktop tells the keys it bound to a shortcut that asks.
 	keys := make(chan string, 8)
-	opts := iuf.GlobalShortcutOptions{Description: "Test the portal", OnKeys: func(k string) { keys <- k }}
-	if err := iuf.GlobalShortcut.RegisterWith("Ctrl+Shift+K", opts, func() { pressed <- "Ctrl+Shift+K" }); err != nil {
+	opts := globalshortcut.GlobalShortcutOptions{Description: "Test the portal", OnKeys: func(k string) { keys <- k }}
+	if err := globalshortcut.GlobalShortcut.RegisterWith("Ctrl+Shift+K", opts, func() { pressed <- "Ctrl+Shift+K" }); err != nil {
 		t.Fatal(err)
 	}
-	defer iuf.GlobalShortcut.UnregisterAll()
+	defer globalshortcut.GlobalShortcut.UnregisterAll()
 	expect("Ctrl+Shift+K", "Control_L", "Shift_L", "k")
 	select {
 	case k := <-keys:
@@ -2974,7 +2975,7 @@ func TestGlobalShortcutPortal(t *testing.T) {
 	expect("Alt+Shift+J", "Alt_L", "Shift_L", "j")
 	expect("Ctrl+Shift+K", "Control_L", "Shift_L", "k")
 
-	iuf.GlobalShortcut.Unregister("Ctrl+Shift+K")
+	globalshortcut.GlobalShortcut.Unregister("Ctrl+Shift+K")
 	expect("Alt+Shift+J", "Alt_L", "Shift_L", "j")
 	pressKeys("Control_L", "Shift_L", "k")
 	select {

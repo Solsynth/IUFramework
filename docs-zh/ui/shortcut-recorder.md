@@ -40,7 +40,7 @@ ui.ShortcutRecorder(app.keys["palette"]).
 
 ## 保存和使用
 
-`KeyShortcut.Accelerator` 将快捷键写成加速键字符串“Super+Shift+K”，`ui.ParseKeyShortcut` 可将其读回，以便保存在应用的设置中；菜单项的 `Accelerator` 和 `iuf.GlobalShortcut` 接受它，`ui.Shortcut` 则接受它的 `Mods` 和 `Key`：
+`KeyShortcut.Accelerator` 将快捷键写成加速键字符串“Super+Shift+K”，`ui.ParseKeyShortcut` 可将其读回，以便保存在应用的设置中；菜单项的 `Accelerator` 和 `globalshortcut.GlobalShortcut` 接受它，`ui.Shortcut` 则接受它的 `Mods` 和 `Key`：
 
 ```go
 saved, _ := ui.ParseKeyShortcut(settings.Launcher) // 没有快捷键时为 ""
@@ -50,10 +50,10 @@ ui.ShortcutRecorder(launcher).
 		// 系统会在窗口看到按键之前运行全局快捷键：暂停它，
 		// 以便用户能再次录制它。
 		if on {
-			iuf.GlobalShortcut.Unregister(settings.Launcher)
+			globalshortcut.GlobalShortcut.Unregister(settings.Launcher)
 		} else {
 			settings.Launcher = launcher.Peek().Accelerator()
-			iuf.GlobalShortcut.Register(settings.Launcher, showLauncher)
+			globalshortcut.GlobalShortcut.Register(settings.Launcher, showLauncher)
 		}
 	}).
 	Label("Show launcher")

@@ -17,7 +17,7 @@ import (
 // String writes it as a menu draws it, "⌘⇧K" on a Mac and "Ctrl+Shift+K"
 // elsewhere; Accelerator as an accelerator, "Super+Shift+K", which
 // ParseKeyShortcut reads back, to keep it in the app's settings, and
-// which an iuf.MenuItem's Accelerator and iuf.GlobalShortcut take.
+// which an iuf.MenuItem's Accelerator and globalshortcut.GlobalShortcut take.
 type KeyShortcut struct {
 	Mods Modifiers
 	Key  Key

@@ -732,7 +732,7 @@ iuf.App.WhenReady(func() {
 	})
 	panel.OnBlur(panel.Hide)
 
-	iuf.GlobalShortcut.Register("Alt+Shift+Space", func() {
+	globalshortcut.GlobalShortcut.Register("Alt+Shift+Space", func() {
 		if panel.IsVisible() {
 			panel.Hide()
 			return

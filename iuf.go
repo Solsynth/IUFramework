@@ -35,9 +35,11 @@
 // The rest of the package covers the desktop, for windows of both kinds: App
 // (the lifecycle, deep links, file associations, the Dock), Window and its
 // Page, NewMenu and NewTray, Dialog, NewNotification, Clipboard, Shell,
-// Screen, Theme, Power, GlobalShortcut and Updater. Package protocol serves
-// custom URL schemes with net/http handlers. The guides in the repository's docs
-// directory show how they fit together.
+// Screen, Theme, Power and Updater. Feature packages build on iuf for the
+// rest: iuf/nowplaying (what the app plays, where the system shows media)
+// and iuf/globalshortcut (system wide keyboard shortcuts). Package protocol
+// serves custom URL schemes with net/http handlers. The guides in the
+// repository's docs directory show how they fit together.
 //
 // # Threading
 //
@@ -77,7 +79,4 @@ func init() {
 
 // backend returns the platform backend, creating it on first use, unless
 // package apptest made it the fake one before (appbackend).
-func backend() platform.Backend {
-	appbackend.Once.Do(func() { appbackend.Backend = newBackend() })
-	return appbackend.Backend
-}
+func backend() platform.Backend { return appbackend.Get() }

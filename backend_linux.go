@@ -7,8 +7,6 @@ import (
 	"src.solsynth.dev/islandui/iuf/internal/platform"
 )
 
-func newBackend() platform.Backend { return linux.New() }
-
 func systemFileManager() platform.FileManager { return linux.FileManager{} }
 
 func linkContentRules() { linux.LinkContentRules() }
@@ -16,8 +14,6 @@ func linkContentRules() { linux.LinkContentRules() }
 func linkDownloadControls(progress platform.DownloadProgress) func(platform.Page, string, string, platform.DownloadAction) error {
 	return linux.LinkDownloadControls(progress)
 }
-
-func linkNowPlaying() { linux.LinkNowPlaying() }
 
 func linkNotificationImages() { linux.LinkNotificationImages() }
 

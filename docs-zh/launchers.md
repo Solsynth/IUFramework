@@ -81,7 +81,7 @@ func show() {
 ## 快捷键
 
 ```go
-err := iuf.GlobalShortcut.Register("Alt+Shift+Space", func() {
+err := globalshortcut.GlobalShortcut.Register("Alt+Shift+Space", func() {
 	if panel.IsVisible() {
 		panel.Hide()
 	} else {

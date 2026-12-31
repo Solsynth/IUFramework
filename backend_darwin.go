@@ -11,8 +11,6 @@ import (
 	"src.solsynth.dev/islandui/iuf/internal/platform"
 )
 
-func newBackend() platform.Backend { return darwin.New() }
-
 func systemFileManager() platform.FileManager { return darwin.FileManager{} }
 
 func enableNotificationSenders() { darwin.EnableNotificationSenders() }
@@ -31,8 +29,6 @@ func linkContentRules() { darwin.LinkContentRules() }
 func linkDownloadControls(progress platform.DownloadProgress) func(platform.Page, string, string, platform.DownloadAction) error {
 	return darwin.LinkDownloadControls(progress)
 }
-
-func linkNowPlaying() { darwin.LinkNowPlaying() }
 
 func linkMenuIcons() { darwin.LinkMenuIcons() }
 

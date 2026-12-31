@@ -80,13 +80,13 @@ podcast.SetPreservesPitch(true).SetSpeed(1.5).Play()
 
 ## 媒体键与“正在播放”
 
-`iuf.NowPlaying.Control` 让媒体键和系统的媒体控制（macOS 的控制中心、Windows 的音量浮出控件、Linux 上的 MPRIS 客户端）能够播放、暂停、停止和定位播放器，并在那里显示其状态；见 [正在播放](native.md#正在播放和媒体键)：
+`nowplaying.NowPlaying.Control`（包 `src.solsynth.dev/islandui/iuf/nowplaying`）让媒体键和系统的媒体控制（macOS 的控制中心、Windows 的音量浮出控件、Linux 上的 MPRIS 客户端）能够播放、暂停、停止和定位播放器，并在那里显示其状态；见 [正在播放](native.md#正在播放和媒体键)：
 
 ```go
-release := iuf.NowPlaying.Control(music)
-iuf.NowPlaying.Set(iuf.NowPlayingInfo{Title: "Spring", Artist: "Vivaldi", Commands: iuf.MediaNext})
+release := nowplaying.NowPlaying.Control(music)
+nowplaying.NowPlaying.Set(nowplaying.NowPlayingInfo{Title: "Spring", Artist: "Vivaldi", Commands: nowplaying.MediaNext})
 music.Play()
-iuf.NowPlaying.Sync() // after playing it from the app
+nowplaying.NowPlaying.Sync() // after playing it from the app
 ```
 
 ## 格式

@@ -242,21 +242,22 @@ foreground service and its required permissions, and on Android 13 and later
 requests `POST_NOTIFICATIONS` the first time playback metadata is published
 while an Activity is visible so the media notification appears in the shade.
 
+`nowplaying.NowPlaying` is package `src.solsynth.dev/islandui/iuf/nowplaying`.
 With an `*audio.Player`, connect the player once and publish the current track
 when playback starts:
 
 ```go
-release := iuf.NowPlaying.Control(player)
+release := nowplaying.NowPlaying.Control(player)
 off := backgroundaudio.OnEvent(func(e backgroundaudio.Event) {
     switch e.Kind {
     case backgroundaudio.Interrupted, backgroundaudio.FocusLost,
         backgroundaudio.FocusLostTransient, backgroundaudio.OutputRemoved:
         player.Pause()
-        iuf.NowPlaying.Sync()
+        nowplaying.NowPlaying.Sync()
     }
 })
 player.Play()
-iuf.NowPlaying.Set(iuf.NowPlayingInfo{
+nowplaying.NowPlaying.Set(nowplaying.NowPlayingInfo{
     Title: "Spring", Artist: "Vivaldi", Artwork: coverPNG,
 })
 ```

@@ -2,11 +2,6 @@
 
 package iuf
 
-import (
-	"src.solsynth.dev/islandui/iuf/internal/platform"
-	"src.solsynth.dev/islandui/iuf/internal/unsupported"
-)
-
-func newBackend() platform.Backend { return unsupported.New() }
+import "src.solsynth.dev/islandui/iuf/internal/platform"
 
 func systemFileManager() platform.FileManager { return nil }

@@ -23,6 +23,7 @@ import (
 	"strings"
 
 	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/globalshortcut"
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -365,7 +366,7 @@ func (l *launcher) ready() {
 	l.panel.OnBlur(l.panel.Hide)
 
 	for _, s := range shortcuts {
-		if err := iuf.GlobalShortcut.Register(s, l.toggle); err == nil {
+		if err := globalshortcut.GlobalShortcut.Register(s, l.toggle); err == nil {
 			l.shortcut = s
 			break
 		} else {

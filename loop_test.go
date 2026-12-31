@@ -16,9 +16,7 @@ func TestLoopInsideQueuedFunction(t *testing.T) {
 	done := make(chan struct{})
 	waited := make(chan bool, 1)
 	// Both at once, as when a test asks for the menu just as it opens.
-	loop.mu.Lock()
-	first := len(loop.queue) == 0
-	loop.queue = append(loop.queue, func() {
+	loop.enqueue(func() {
 		for deadline := time.Now().Add(wait.Guard); time.Now().Before(deadline); {
 			select {
 			case <-done:
@@ -30,10 +28,6 @@ func TestLoopInsideQueuedFunction(t *testing.T) {
 		}
 		waited <- false
 	}, func() { close(done) })
-	loop.mu.Unlock()
-	if first {
-		backend().Signal()
-	}
 	if !<-waited {
 		t.Fatal("the function queued behind one running a loop did not run")
 	}

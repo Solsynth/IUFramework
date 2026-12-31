@@ -7,8 +7,6 @@ import (
 	win "src.solsynth.dev/islandui/iuf/internal/windows"
 )
 
-func newBackend() platform.Backend { return win.New() }
-
 func systemFileManager() platform.FileManager { return win.FileManager{Post: postMain} }
 
 func linkContentRules() { win.LinkContentRules() }
@@ -16,8 +14,6 @@ func linkContentRules() { win.LinkContentRules() }
 func linkDownloadControls(progress platform.DownloadProgress) func(platform.Page, string, string, platform.DownloadAction) error {
 	return win.LinkDownloadControls(progress)
 }
-
-func linkNowPlaying() { win.LinkNowPlaying() }
 
 func linkNotificationImages() { win.LinkNotificationImages() }
 

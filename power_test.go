@@ -151,14 +151,8 @@ func TestClearBrowsingDataFake(t *testing.T) {
 // errLoopStopped instead of waiting forever for work the loop dropped,
 // as Session.ClearData and the dialogs do.
 func TestClearBrowsingDataAfterShutdown(t *testing.T) {
-	loop.mu.Lock()
-	loop.closed = true
-	loop.mu.Unlock()
-	defer func() {
-		loop.mu.Lock()
-		loop.closed = false
-		loop.mu.Unlock()
-	}()
+	loop.setClosed(true)
+	defer loop.setClosed(false)
 	done := make(chan error, 1)
 	go func() { done <- App.ClearBrowsingData() }()
 	if err := wait.For(t, "ClearBrowsingData to return", done); !errors.Is(err, errLoopStopped) {

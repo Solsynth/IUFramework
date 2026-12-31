@@ -8,6 +8,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/audio"
+	"src.solsynth.dev/islandui/iuf/nowplaying"
 	"src.solsynth.dev/islandui/iuf/plugins/backgroundaudio"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -23,7 +24,7 @@ func main() {
 	}
 	player := audio.NewSound(rate, 1, samples).NewPlayer().SetLoop(true)
 	defer player.Close()
-	defer iuf.NowPlaying.Control(player)()
+	defer nowplaying.NowPlaying.Control(player)()
 	backgroundaudio.OnEvent(func(e backgroundaudio.Event) {
 		log.Printf("audio: %+v", e)
 		switch e.Kind {
@@ -36,7 +37,7 @@ func main() {
 		default:
 			return
 		}
-		iuf.NowPlaying.Sync()
+		nowplaying.NowPlaying.Sync()
 	})
 	iuf.App.WhenReady(func() {
 		iuf.NewWindow(iuf.WindowOptions{Title: "Background Audio", Content: ui.View(func() {
@@ -44,11 +45,11 @@ func main() {
 				ui.Button("Play tone").OnClick(func() {
 					player.SetVolume(1)
 					player.Play()
-					iuf.NowPlaying.Set(iuf.NowPlayingInfo{Title: "Local tone", Artist: "IUF", Artwork: cover})
+					nowplaying.NowPlaying.Set(nowplaying.NowPlayingInfo{Title: "Local tone", Artist: "IUF", Artwork: cover})
 				})
 				ui.Button("Stop and clear").OnClick(func() {
 					player.Stop()
-					iuf.NowPlaying.Clear()
+					nowplaying.NowPlaying.Clear()
 				})
 			})
 		})})

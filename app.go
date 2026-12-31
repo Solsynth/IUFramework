@@ -10,8 +10,14 @@ import (
 	"sync"
 	"time"
 
+	"src.solsynth.dev/islandui/iuf/internal/hooks"
 	"src.solsynth.dev/islandui/iuf/internal/platform"
 )
+
+func init() {
+	hooks.RaiseApp = raiseApp
+	hooks.NeedsApp = needsApp
+}
 
 // ActivationPolicy controls how a macOS application appears in the Dock and
 // app switcher.
@@ -907,11 +913,48 @@ func (appHandler) PowerEvent(event string) {
 	}
 	Power.event(event)
 }
-func (appHandler) HotkeyPressed(id int)          { GlobalShortcut.pressed(id) }
+func (appHandler) HotkeyPressed(id int) {
+	if hooks.HotkeyPressed != nil {
+		hooks.HotkeyPressed(id)
+	}
+}
 func (appHandler) NotificationClicked(id string) { notificationClicked(id) }
 func (appHandler) NotificationAction(id, action string) {
 	notificationAction(id, action)
 }
 
 func (appHandler) NetworkChanged(s platform.NetworkStatus) { Network.changed(networkStatus(s)) }
-func (appHandler) HotkeyBound(id int, keys string)         { GlobalShortcut.bound(id, keys) }
+func (appHandler) HotkeyBound(id int, keys string) {
+	if hooks.HotkeyBound != nil {
+		hooks.HotkeyBound(id, keys)
+	}
+}
+
+// MediaCommand passes the media keys' and the system's media controls'
+// commands to iuf/nowplaying, once the app shows something there.
+func (appHandler) MediaCommand(cmd platform.MediaCommand, position time.Duration) {
+	if hooks.MediaCommand != nil {
+		hooks.MediaCommand(cmd, position)
+	}
+}
+
+// raiseApp brings the app to the front, as an MPRIS client raising the
+// player asks: the window that had the keyboard last shows and takes it,
+// or the first window when none had it yet. Flyouts and the pages of web
+// views are not raised; with no window left, the app is activated.
+func raiseApp() {
+	var w *Window
+	windows.Lock()
+	for _, x := range windows.list {
+		if x.flyout == nil && x.host == nil && x.native != nil && (w == nil || x.focusedAt > w.focusedAt) {
+			w = x
+		}
+	}
+	windows.Unlock()
+	if w == nil {
+		backend().App().Activate()
+		return
+	}
+	backgroundShow = false // the user asked for the window
+	w.show()
+}

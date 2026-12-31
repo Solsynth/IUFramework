@@ -102,7 +102,7 @@ func show() {
 ## The shortcut
 
 ```go
-err := iuf.GlobalShortcut.Register("Alt+Shift+Space", func() {
+err := globalshortcut.GlobalShortcut.Register("Alt+Shift+Space", func() {
 	if panel.IsVisible() {
 		panel.Hide()
 	} else {

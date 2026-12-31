@@ -56,9 +56,17 @@ framework safely. Read it before changing anything under `internal/`.
 ```
 .                       package iuf: the public API
 ├── app.go              lifecycle, quit sequence, Dock, paths (paths.go)
-├── window.go           Window: the native window, its options, state and events
+├── window.go           Window: its struct, the registry and NewWindow
+├── window_options.go   WindowOptions, WindowState and the other window types
+├── window_lifecycle.go Close, Show, Hide, focus, title, Destroy
+├── window_geometry.go  Bounds, Size, Position and the sizing limits
+├── window_style.go     flags, colors, vibrancy, progress bars, ThumbBar, menu
+├── window_events.go    OnClose, OnFocus, OnResize and the other event listeners
+├── window_handler.go   what the backend's window callbacks and navigation do
 ├── flyout.go           NewFlyout: windows owned by a parent, placed next to an anchor
-├── page.go             Page: the web page a window shows, its loading, Eval and events
+├── page.go             Page: its struct, options, theme, audio, capture state
+├── page_navigation.go  LoadURL, LoadFile, LoadHTML, Reload, zoom, DevTools, print, CapturePage
+├── page_script.go      Eval, call cancellation, the message queue to the page
 ├── content.go          Content: windows showing native UI instead of a page
 ├── webview.go          WebView: web pages in windows of native UI, under it
 ├── ipc.go              Bind/BindAs, method calls, Event[T], CallerWindow
@@ -72,7 +80,7 @@ framework safely. Read it before changing anything under `internal/`.
 ├── cookies.go          Cookies: the pages' cookies, checked, keyed by name, domain and path, filtered by CookieFilter
 ├── session.go          Session: website data stores chosen per page (PageOptions.Session), ClearData by kind
 ├── recent_docs.go jumplist.go: recent documents (Open Recent and the system's lists), the jump list
-├── dialog.go modules.go clipboard.go: shell, clipboard, screen, theme, tray, shortcuts, notifications
+├── dialog.go shell.go clipboard_module.go screen.go theme.go tray.go notifications.go clipboard.go: dialogs, shell, clipboard, screen, theme, tray, notifications
 ├── watch.go watch_scan.go: WatchFiles, and what a watch saw of its directory
 ├── document*.go        NewDocuments: documents, their saving, recovery copies, watches, menus
 ├── loop.go             main-thread queue: postMain / onMain / await
@@ -80,6 +88,7 @@ framework safely. Read it before changing anything under `internal/`.
 ├── single_instance.go  RequestSingleInstanceLock: a lock file, command lines over a Unix socket
 ├── dev.go signal_*.go  IsDev, the `iuf dev` ready signal, quitting on SIGINT/SIGTERM
 ├── backend_*.go        picks the backend per GOOS
+├── stubs_*.go          what a platform has no code for: browsers' twins and the no-ops elsewhere
 ├── apptest/            an app's own tests on internal/fake: Run for TestMain, Install for headless App.Run, dialogs answered, effects recorded
 ├── internal/
 │   ├── platform/       the contract every backend implements
@@ -163,6 +172,8 @@ framework safely. Read it before changing anything under `internal/`.
 │                       iuf-plugin.json: finding, loading and binding them
 ├── transfer/           immutable data items, representations, lazy providers and drag effects
 ├── netproxy/           the proxy of the system's settings, for Go's HTTP clients
+├── nowplaying/         NowPlaying: what an app plays, where the system shows media (MPNowPlayingInfoCenter, SMTC, MPRIS)
+├── globalshortcut/     GlobalShortcut: system wide keyboard shortcuts that work in the background
 ├── protocol/           custom schemes served by net/http handlers, FileServer
 ├── native/             the runtime of native modules: Go interfaces implemented in Swift, Kotlin, Rust or Zig
 ├── audio/              sound: players, the mixer, the output of each platform, WAV;
@@ -1122,7 +1133,7 @@ is packaged on Debian 12+, Ubuntu 24.04+, and Ubuntu 22.04 via
 
 ### Browsers (`internal/web`)
 
-With `GOOS=js GOARCH=wasm`, `backend_js.go` picks `internal/web`, which
+With `GOOS=js GOARCH=wasm`, `stubs_js.go` picks `internal/web`, which
 shows windows of native UI (`WindowOptions.Surface`) on a page; windows of
 web pages, menus, trays, notifications, global shortcuts and file dialogs
 report `errUnsupported` or do nothing, as the browser has nothing to stand
@@ -1136,8 +1147,8 @@ gained one field, `SurfaceNative.Canvas`.
   `channel.go`, `bridge.go` (what windows say to the bridge: its script,
   messages, `Eval`), `protocol.go` (custom schemes, the frontend's, their
   downloads), `typescript.go`, `updater.go` (and `relaunchNow`),
-  `single_instance.go`, `window_state.go` and `random.go` have twins
-  (`_js.go`) that keep their API and do nothing, or report that there is
+  `single_instance.go`, `window_state.go` and `random.go` have twins in
+`stubs_js.go` that keep their API and do nothing, or report that there is
   no page, without the packages they need: net/http, net, crypto,
   encoding/json, internal/tsgen with go/parser, internal/update. Package
   `protocol`'s handlers serve nothing there. `Bind` binds nothing, so nothing calls

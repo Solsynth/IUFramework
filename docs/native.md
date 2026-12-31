@@ -599,7 +599,7 @@ report it.
 
 ## Now Playing and media keys
 
-`iuf.NowPlaying` shows what the app plays where the system shows media:
+`nowplaying.NowPlaying` (package `src.solsynth.dev/islandui/iuf/nowplaying`) shows what the app plays where the system shows media:
 Now Playing in Control Center and the menu bar on macOS, the media
 controls of the volume flyout and the lock screen on Windows, and on Linux
 the MPRIS clients, as GNOME's and KDE's media controls and `playerctl`.
@@ -607,25 +607,25 @@ While it shows something, the media keys of keyboards and headsets, and
 those controls, send the app commands:
 
 ```go
-iuf.NowPlaying.Set(iuf.NowPlayingInfo{
+nowplaying.NowPlaying.Set(nowplaying.NowPlayingInfo{
 	Title: "Spring", Artist: "Vivaldi", Album: "The Four Seasons",
 	Artwork:  cover, // PNG or JPEG
 	Duration: 3*time.Minute + 20*time.Second,
-	Commands: iuf.MediaPlay | iuf.MediaPause | iuf.MediaNext | iuf.MediaPrevious | iuf.MediaSeek,
+	Commands: nowplaying.MediaPlay | nowplaying.MediaPause | nowplaying.MediaNext | nowplaying.MediaPrevious | nowplaying.MediaSeek,
 })
-iuf.NowPlaying.OnCommand(func(cmd iuf.MediaCommand, pos time.Duration) {
+nowplaying.NowPlaying.OnCommand(func(cmd nowplaying.MediaCommand, pos time.Duration) {
 	switch cmd {
-	case iuf.MediaPause:
+	case nowplaying.MediaPause:
 		player.Pause()
-		iuf.NowPlaying.SetPlayback(iuf.PlaybackPaused, pos) // where playback is
-	case iuf.MediaSeek:
+		nowplaying.NowPlaying.SetPlayback(nowplaying.PlaybackPaused, pos) // where playback is
+	case nowplaying.MediaSeek:
 		player.Seek(pos)
-		iuf.NowPlaying.SetPlayback(iuf.PlaybackPlaying, pos)
-	case iuf.MediaNext:
+		nowplaying.NowPlaying.SetPlayback(nowplaying.PlaybackPlaying, pos)
+	case nowplaying.MediaNext:
 		playNext() // and Set the next track's info
 	}
 })
-iuf.NowPlaying.Clear() // the app no longer shows in the controls
+nowplaying.NowPlaying.Clear() // the app no longer shows in the controls
 ```
 
 The system advances the position while the state is `PlaybackPlaying`, so
@@ -637,7 +637,7 @@ other commands where playback is as they come. An app playing a player of packag
 `Control` play, pause, stop and seek it, and show its state:
 
 ```go
-release := iuf.NowPlaying.Control(music) // an *audio.Player
+release := nowplaying.NowPlaying.Control(music) // an *audio.Player
 defer release()
 ```
 
@@ -650,7 +650,7 @@ over `Artist` when it names any: MPRIS clients list them, and macOS,
 Windows and browsers, which show one artist, show them joined with ", ".
 
 ```go
-iuf.NowPlaying.Set(iuf.NowPlayingInfo{
+nowplaying.NowPlaying.Set(nowplaying.NowPlayingInfo{
 	Title: "Get Lucky", Artists: []string{"Daft Punk", "Pharrell Williams", "Nile Rodgers"},
 })
 ```
@@ -1027,7 +1027,7 @@ Global shortcuts work while the app is in the background, for example to
 bring it to the front:
 
 ```go
-err := iuf.GlobalShortcut.Register("CmdOrCtrl+Shift+Space", func() {
+err := globalshortcut.GlobalShortcut.Register("CmdOrCtrl+Shift+Space", func() {
 	win.Show()
 	win.Focus()
 })
@@ -1056,7 +1056,7 @@ does nothing, or give it other keys. `RegisterWith` tells the desktop what
 the shortcut does, and tells the app the keys the shortcut got:
 
 ```go
-err := iuf.GlobalShortcut.RegisterWith("CmdOrCtrl+Alt+.", iuf.GlobalShortcutOptions{
+err := globalshortcut.GlobalShortcut.RegisterWith("CmdOrCtrl+Alt+.", globalshortcut.GlobalShortcutOptions{
 	ID:          "stop-all",
 	Description: "Stop all",
 	OnKeys: func(keys string) {
