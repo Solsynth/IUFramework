@@ -170,6 +170,108 @@ ui.Text(func() string {
 })
 ```
 
+## Queries and caching
+
+`ui.NewAsync` is per component: when the component goes, its value goes.
+An app that moves between pages wants fetched values to outlive one page,
+be shared by every view of the same data, and be invalidated by key when
+a mutation lands — TanStack Query's cache and Riverpod's container in
+one small piece. `ui.QueryCache` is that cache; `ui.Query` and
+`ui.InfiniteQuery` are its typed queries. Their `Watch` returns an
+ordinary `*Async`, so `Loading`, `Errored`, `IsPending`, `Refresh` and
+`RefreshCoalesced` work on it unchanged.
+
+Make one cache per app, with its policy: how long values stay fresh
+(`StaleTime`; zero revalidates on every mount, stale-while-revalidate),
+how long unused entries stay before the next cache use drops them (`GC`),
+retries for failed fetches (`Retry`, `RetryDelay`, `Retryable`), an
+optional clock for tests (`Now`) and a logger (`Log`). Queries are values
+defined once against the cache, named by a key family and the arguments
+that pick a member:
+
+```go
+cache := ui.NewQueryCache(ui.QueryCacheConfig{
+	StaleTime: 30 * time.Second,
+	GC:        5 * time.Minute,
+	Retry:     2,
+	Retryable: func(err error) bool { return !isClientError(err) },
+})
+
+// Key family "post"; Key("post", id) is one member, and
+// cache.Invalidate(ui.NewQueryKey("post")) invalidates all of them.
+var postQuery = ui.NewQuery(cache, ui.QueryOptions[string, Post]{
+	Name: "post",
+	Fetch: func(ctx context.Context, id string) (Post, error) { return api.GetPost(ctx, id) },
+})
+```
+
+`Watch` binds the current component to the entry and returns its `Async`:
+a fresh cached value lands at once (no `Loading` flash), a stale one
+lands and refreshes behind it with `IsPending` true, a missing one
+fetches, and a first failure lands for `Errored`. Concurrent watchers of
+one key share a single fetch.
+
+```go
+ui.Errored(func(err error, reset func()) {
+	ui.Text(err.Error())
+	ui.Button("Try again").OnClick(reset)
+}, func() {
+	ui.Loading(func() { ui.Text("Loading…") }, func() {
+		post := postQuery.Watch(id) // outside handlers, id is a captured value
+		ui.Text(post.Get().Title)
+		ui.Text(func() string {
+			if err := post.Err(); err != nil { // a failed refresh beside kept data
+				return "Couldn't refresh: " + err.Error()
+			}
+			return ""
+		})
+	})
+})
+```
+
+- `ui.Refresh(post)` (or `postQuery.Refresh(id)`) fetches again quietly,
+  keeping the value; a failed refresh keeps the value and reports through
+  `Err()`, never `Errored`.
+- `postQuery.Invalidate(id)` and `cache.Invalidate(ui.NewQueryKey("post"))`
+  mark entries stale and refetch the watched ones (prefix matching: a key
+  matches when the names are equal and the prefix's arguments lead the
+  key's). Call them after a mutation succeeds.
+- `postQuery.SetData(id, value)` writes the cache and resolves every
+  watcher at once: snapshot with `Peek`, write optimism, restore on
+  failure.
+- `cache.Close()` cancels in flight and drops everything; `cache.Clear()`
+  drops entries for a sign-out; `cache.Snapshot()` lists entries for a
+  debug view; `QueryCacheConfig.Log` receives fetch, hit, error,
+  invalidate and evict events.
+
+For cursor pagination, `ui.NewInfiniteQuery` stores the pages loaded so
+far and appends one with `LoadMore`. `InfinitePages` carries `Pages`,
+`Next`, `HasMore`, `LoadingMore` and `MoreErr`:
+
+```go
+var feed = ui.NewInfiniteQuery(cache, ui.InfiniteQueryOptions[string, string, network.TimelinePage]{
+	Name:  "timeline",
+	Fetch: func(ctx context.Context, mode string, cursor string) (network.TimelinePage, error) {
+		return api.ListTimeline(ctx, network.TimelineQuery{Cursor: cursor, Mode: mode})
+	},
+	Next: func(page network.TimelinePage) (string, bool) {
+		return page.NextCursor, page.NextCursor != ""
+	},
+})
+
+pages := feed.Watch("personalized")
+// near the end of the list:
+feed.LoadMore("personalized")
+// refresh: quiet, keeps the pages on screen; a failure reports through Err()
+```
+
+`LoadMore` does nothing while a first load, another `LoadMore` or a
+refresh is in flight, or when `HasMore` is false; its failure sets
+`MoreErr` on the cached value and keeps the pages. A refresh or
+`Invalidate` replaces the pages from the first one; if it fails the pages
+stay and `Err()` reports the failure, as a list that stays on screen
+while a refresh fails.
+
 ## Loading
 
 `ui.Loading(fallback, content)` makes `content`, and shows `fallback` in its
