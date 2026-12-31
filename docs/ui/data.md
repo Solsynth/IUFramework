@@ -209,7 +209,9 @@ var postQuery = ui.NewQuery(cache, ui.QueryOptions[string, Post]{
 a fresh cached value lands at once (no `Loading` flash), a stale one
 lands and refreshes behind it with `IsPending` true, a missing one
 fetches, and a first failure lands for `Errored`. Concurrent watchers of
-one key share a single fetch.
+one key share a single fetch. Read it through bindings, memos or a
+`Dynamic`'s body, as any async value: a plain `v := a.Get()` in the view's
+own body runs before the value lands and never reruns.
 
 ```go
 ui.Errored(func(err error, reset func()) {
