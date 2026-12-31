@@ -205,3 +205,30 @@ func TestHScrollHoverButtons(t *testing.T) {
 		t.Errorf("back click left scroll at x=%.1f, was %.1f", state.X(), before)
 	}
 }
+
+// A narrow frame lets a scroll container that goes on under the bottom inset
+// paint into it, as IUF's insets do, rather than clipping it at the safe area.
+func TestFrameExtendsScrollUnderBottomSafeArea(t *testing.T) {
+	red := s.RGB(220, 30, 30)
+	tt := ui.NewTester(func() {
+		iui.Frame(iui.FrameOptions{
+			Title: "Solar Network",
+			Wide:  func() bool { return false },
+			Content: func() {
+				ui.ScrollView().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
+					ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(2000), s.Background(red)))
+				})
+			},
+		})
+	}, 300, 600)
+	defer tt.Close()
+	tt.SetInsets(20, 0, 34, 0)
+	tt.Frame()
+	img := tt.Image()
+	b := img.Bounds()
+	// 10 DIPs above the window's bottom is inside the bottom inset: the
+	// scroll content shows there, not the frame's background.
+	if r, g, bl, _ := img.RGBAAt(b.Min.X+150, b.Min.Y+590).RGBA(); r>>8 < 200 || g>>8 > 80 || bl>>8 > 80 {
+		t.Errorf("bottom inset pixel = %d,%d,%d, want the scroll content's red", r>>8, g>>8, bl>>8)
+	}
+}

@@ -56,9 +56,23 @@ func Frame(o FrameOptions) ui.Element {
 		}
 		return o.Wide()
 	}
-	root := ui.Column().BaseStyle(s.Of(
-		s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip),
+	safe := ui.Current().SafeArea()
+	// The page panel keeps its top corners rounded while letting a scroll
+	// container that goes on under the bottom inset paint into it: the root
+	// and the panel clip there with ClipInset, expanded downwards by the
+	// inset instead of Overflow(Clip) cutting it off at the safe area.
+	root := ui.Column().Style(s.Of(
+		s.Width(s.Fill), s.Height(s.Fill),
 		s.Background(FrameBg), s.TextColor(BaseContent), s.Font(FontSans),
+		s.Dynamic(func() s.Attr {
+			if wide() || safe.Get().Bottom <= 0 {
+				return s.Overflow(s.Clip)
+			}
+			return s.Of(
+				s.Overflow(s.ClipX),
+				s.ClipInset(s.Inset{Bottom: -(safe.Get().Bottom + 0.01)}),
+			)
+		}),
 	))
 	root.Children(func() {
 		if hasWindowChrome {
@@ -86,12 +100,20 @@ func Frame(o FrameOptions) ui.Element {
 			})
 			panel := ui.Box().Style(s.Of(
 				s.Grow(1), s.MinWidth(0), s.Height(s.Fill),
-				s.Background(Base100), s.Overflow(s.Clip),
+				s.Background(Base100),
 				s.Dynamic(func() s.Attr {
 					if wide() {
-						return s.Radius(PageRadius, 0, 0, 0)
+						return s.Of(s.Radius(PageRadius, 0, 0, 0), s.Overflow(s.Clip))
 					}
-					return s.Radius(PageRadius, PageRadius, 0, 0)
+					edge := s.Radius(PageRadius, PageRadius, 0, 0)
+					b := safe.Get().Bottom
+					if b <= 0 {
+						return s.Of(edge, s.Overflow(s.Clip))
+					}
+					return s.Of(edge,
+						s.Overflow(s.ClipX),
+						s.ClipInset(s.Inset{Bottom: -(b + 0.01), Radius: PageRadius}),
+					)
 				}),
 				buttonMotion,
 			))
