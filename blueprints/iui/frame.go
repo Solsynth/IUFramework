@@ -47,6 +47,8 @@ type FrameOptions struct {
 
 // Frame is the Solian-style window frame: a custom title bar over an icon
 // rail beside a rounded page panel. The rail folds away when Wide is false.
+// On phones and in browsers there is no window chrome to sit under, so the
+// title bar is left out and the page fills the top edge.
 func Frame(o FrameOptions) ui.Element {
 	wide := func() bool {
 		if o.Wide == nil {
@@ -59,7 +61,9 @@ func Frame(o FrameOptions) ui.Element {
 		s.Background(FrameBg), s.TextColor(BaseContent), s.Font(FontSans),
 	))
 	root.Children(func() {
-		TitleBar(o.Title)
+		if hasWindowChrome {
+			TitleBar(o.Title)
+		}
 		body := ui.Row().Style(s.Of(
 			s.Direction(s.Horizontal), s.Width(s.Fill), s.Grow(1),
 			s.MinHeight(0), s.MinWidth(0), s.Align(s.Stretch),
