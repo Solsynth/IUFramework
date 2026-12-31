@@ -56,6 +56,7 @@ func SideNav(items []SideNavItem, onSelect func(item SideNavItem), opts ...SideN
 					)),
 					buttonMotion,
 				))
+				addRipple(row, RadiusControl, BaseContent, ripplePressed)
 				if onSelect != nil {
 					row.OnClick(func() { onSelect(it) })
 				}

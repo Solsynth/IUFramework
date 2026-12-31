@@ -147,6 +147,9 @@ func button(label string, icon Icon, o ButtonOptions) ui.Element {
 	if o.OnClick != nil {
 		el.OnClick(o.OnClick)
 	}
+	if !o.Disabled {
+		addRipple(el, RadiusCapsule, rippleInk(o.Kind), ripplePressed)
+	}
 	if !icon.empty() {
 		// An icon button's label is its accessible name and tooltip, not
 		// visible text.

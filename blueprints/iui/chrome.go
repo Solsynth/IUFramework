@@ -142,6 +142,7 @@ func AppBarNav(items []NavItem, onSelect func(item NavItem)) ui.Element {
 			tab := ui.ButtonBase().Style(s.Of(
 				navTabStyle, s.When(it.Active, navTabActiveStyle),
 			)).Label(it.Label)
+			addRipple(tab, RadiusControl, BaseContent, ripplePressed)
 			if onSelect != nil {
 				tab.OnClick(func() { onSelect(it) })
 			}
@@ -219,6 +220,7 @@ func AccountMenu(account *ui.Signal[*Account], items []AccountMenuItem, opts ...
 					buttonMotion,
 					s.Enter(s.Opacity(0), s.Scale(0.9)), s.Exit(s.Opacity(0), s.Scale(0.9)),
 				))
+				addRipple(trigger, RadiusControl, BaseContent, ripplePressed)
 				trigger.Children(func() {
 					UserAvatar(a.Name, a.Avatar, AvatarOptions{Size: AvatarSm})
 				})
@@ -247,6 +249,7 @@ func AccountMenu(account *ui.Signal[*Account], items []AccountMenuItem, opts ...
 					for _, item := range items {
 						it := item
 						row := parts.Item().Style(menuRowStyleFor(it.Tone)).Label(it.Label)
+						addRipple(row, RadiusControl, menuRowInk(it.Tone), ripplePressed)
 						if it.OnClick != nil {
 							row.OnClick(it.OnClick)
 						}
@@ -259,6 +262,7 @@ func AccountMenu(account *ui.Signal[*Account], items []AccountMenuItem, opts ...
 					}
 					parts.Separator().Style(s.Height(6))
 					signOut := parts.Item().Style(menuRowStyleFor(ToneDanger)).Label(o.SignOutLabel)
+					addRipple(signOut, RadiusControl, menuRowInk(ToneDanger), ripplePressed)
 					signOut.OnClick(func() {
 						if o.OnSignOut != nil {
 							o.OnSignOut()
@@ -276,6 +280,13 @@ func AccountMenu(account *ui.Signal[*Account], items []AccountMenuItem, opts ...
 		})
 	})
 	return root
+}
+
+func menuRowInk(t Tone) s.Color {
+	if t == ToneDanger {
+		return Error
+	}
+	return BaseContent
 }
 
 func menuRowStyleFor(t Tone) s.Attr {

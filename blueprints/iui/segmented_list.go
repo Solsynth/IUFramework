@@ -65,6 +65,9 @@ func SegmentedList(items []SegmentedListItem, opts ...SegmentedListOptions) ui.E
 				s.Disabled(s.Opacity(0.5)),
 				buttonMotion,
 			))
+			if !it.Disabled {
+				addRippleCorners(btn, tl, tr, br, bl, ink, ripplePressed)
+			}
 			if it.Disabled {
 				btn.Disabled(true)
 			}

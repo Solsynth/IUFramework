@@ -293,6 +293,7 @@ func HScroll(o HScrollOptions) ui.Element {
 							ExitEase:     EaseIn,
 						}),
 					))
+					addRipple(btn, 16, BaseContent, ripplePressed)
 					btn.OnClick(func() {
 						cur := st.X()
 						target := cur + dir*step

@@ -47,6 +47,7 @@ func CopyButton(value string, opts ...CopyOptions) ui.Element {
 		ChipStyle,
 		s.Justify(s.Center), s.TextColor(Dim), buttonMotion,
 	)).Label(title).Tooltip(title)
+	addRipple(el, RadiusCapsule, BaseContent, ripplePressed)
 	el.OnClick(func() {
 		if cancel != nil {
 			cancel()
@@ -114,6 +115,7 @@ func ThemeToggle(dark *ui.Signal[bool], opts ...ThemeToggleOptions) ui.Element {
 		buttonStyle(ButtonOptions{Kind: KindGhost, Size: SizeXSmall}),
 		s.Padding(6, 8),
 	)).Label(label).Tooltip(label)
+	addRipple(el, RadiusCapsule, BaseContent, ripplePressed)
 	el.Children(func() {
 		iconFunc(func() Icon {
 			if dark.Get() {
@@ -167,6 +169,7 @@ func LocaleSwitch(selected *ui.Signal[string], locales []LocaleOption, opts ...L
 		s.Hover(s.Background(FieldFillHover)),
 		buttonMotion,
 	))
+	addRipple(trigger, RadiusInput, BaseContent, ripplePressed)
 	trigger.Children(func() {
 		ui.Text(current).ContentTransition(ui.ContentTransition{
 			Animation: ui.Animation{Duration: 160 * time.Millisecond, Ease: EaseOut},
@@ -184,6 +187,7 @@ func LocaleSwitch(selected *ui.Signal[string], locales []LocaleOption, opts ...L
 		))
 		for _, l := range locales {
 			item := parts.RadioItem(selected, l.Value).Style(menuRowStyle).Label(l.Label)
+			addRipple(item, RadiusControl, BaseContent, ripplePressed)
 			item.Children(func() { ui.Text(l.Label) })
 		}
 	})

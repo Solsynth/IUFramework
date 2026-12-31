@@ -74,6 +74,7 @@ func StatusNotice(items *ui.Signal[[]Notice], dismiss func(id string), opts ...N
 							s.Hover(s.Background(Base300.Alpha(0.70)), s.TextColor(BaseContent)),
 							s.MarginTop(-2), s.MarginEnd(-6), buttonMotion,
 						)).Label(o.DismissLabel).Tooltip(o.DismissLabel)
+						addRipple(close, RadiusCapsule, BaseContent, ripplePressed)
 						if dismiss != nil {
 							id := n.ID
 							close.OnClick(func() { dismiss(id) })

@@ -253,6 +253,7 @@ func richTextToolbar(doc *richtext.Document, o RichTextEditorOptions) {
 				return s.Of(s.TextColor(Dim))
 			}),
 		))
+		addRipple(btn, 10, BaseContent, ripplePressed)
 		btn.OnClick(run)
 		btn.Children(func() {
 			if !icon.empty() {

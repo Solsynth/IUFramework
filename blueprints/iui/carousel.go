@@ -174,6 +174,7 @@ func Carousel(o CarouselOptions, count int, card func(i int) ui.Element) ui.Elem
 						s.Exit(s.Opacity(0), s.Scale(0.86)),
 						buttonMotion,
 					))
+					addRipple(btn, 20, MediaChromeFg, ripplePressed)
 					btn.OnClick(func() { step(dir) })
 					btn.Children(func() {
 						icon.Element(22).Style(s.TextColor(MediaChromeFg))

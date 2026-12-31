@@ -337,6 +337,7 @@ func SearchField(query *ui.Signal[string], opts ...SearchOptions) *SearchElement
 				buttonMotion,
 				s.Enter(s.Opacity(0), s.Scale(0.8)), s.Exit(s.Opacity(0), s.Scale(0.8)),
 			)).Label(o.ClearLabel).Tooltip(o.ClearLabel)
+			addRipple(clear, RadiusCapsule, BaseContent, ripplePressed)
 			clear.OnClick(func() {
 				query.Set("")
 				in.Focus()

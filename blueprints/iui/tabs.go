@@ -108,6 +108,7 @@ func SegmentedTabs(selected *ui.Signal[string], tabs []Tab, opts ...TabBoxOption
 				s.Checked(s.Background(s.Transparent), s.TextColor(RailActiveInk)),
 				buttonMotion,
 			)).Label(t.Label)
+			addRipple(tab, RadiusCapsule, BaseContent, ripplePressed)
 			tab.Children(func() {
 				ui.Text(t.Label)
 			})
@@ -191,6 +192,7 @@ func TabBox(selected *ui.Signal[string], tabs []Tab, opts ...TabBoxOptions) ui.E
 						ui.Animate(pill),
 					))
 				})
+				addRipple(tab, RadiusCapsule, BaseContent, ripplePressed)
 				ui.Text(t.Label).Style(s.ZIndex(1))
 			})
 		}

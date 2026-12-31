@@ -84,6 +84,7 @@ func Dialog(open *ui.Signal[bool], o DialogOptions, body func()) {
 						s.Align(s.Center), s.Justify(s.Center),
 						s.Hover(s.Background(PillBg)),
 					))
+					addRipple(closeBtn, 16, BaseContent, ripplePressed)
 					closeBtn.OnClick(dismiss)
 					closeBtn.Children(func() {
 						CloseIcon.Element(18).Style(s.TextColor(BaseContent))

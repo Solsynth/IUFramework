@@ -165,6 +165,7 @@ func railItem(it RailItem, onSelect func(RailItem)) ui.Element {
 			s.When(it.Active, s.Background(RailActiveBg), s.TextColor(RailActiveInk)),
 			buttonMotion,
 		))
+	addRipple(el, RadiusCapsule, BaseContent, ripplePressed)
 	if onSelect != nil {
 		el.OnClick(func() { onSelect(it) })
 	}
@@ -249,6 +250,7 @@ func BottomNav(items []RailItem, onSelect func(RailItem), opts ...BottomNavOptio
 				s.When(it.Active, s.Background(RailActiveBg), s.TextColor(RailActiveInk)),
 				buttonMotion,
 			))
+			addRipple(tab, RadiusCapsule, BaseContent, ripplePressed)
 			if onSelect != nil {
 				tab.OnClick(func() { onSelect(it) })
 			}
@@ -274,6 +276,7 @@ func Fab(label string, icon Icon, onClick func()) ui.Element {
 		s.Pressed(s.Y(1)),
 		buttonMotion,
 	))
+	addRipple(btn, 24, FabInk, ripplePressed)
 	if onClick != nil {
 		btn.OnClick(onClick)
 	}
@@ -302,6 +305,9 @@ func PillButton(label string, icon Icon, opts ...ButtonOptions) ui.Element {
 	))
 	if o.Disabled {
 		el.Disabled(true)
+	}
+	if !o.Disabled {
+		addRipple(el, RadiusCapsule, BaseContent, ripplePressed)
 	}
 	if o.OnClick != nil {
 		el.OnClick(o.OnClick)

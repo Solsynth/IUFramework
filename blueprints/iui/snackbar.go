@@ -85,6 +85,7 @@ func Snackbar(opts ...SnackbarOptions) {
 					s.Hover(s.Background(actionHover)),
 					buttonMotion,
 				))
+				addRipple(btn, 10, actionColor, ripplePressed)
 				btn.Children(func() { ui.Text(t.Action) })
 			}
 		})

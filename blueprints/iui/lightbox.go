@@ -453,6 +453,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 										s.Exit(s.Opacity(0), s.Scale(0.86)),
 										buttonMotion,
 									))
+									addRipple(btn, 22, MediaChromeFg, ripplePressed)
 									btn.OnClick(onClick)
 									btn.Children(func() {
 										icon.Element(26).Style(s.TextColor(MediaChromeFg))
@@ -484,6 +485,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 								s.Pressed(s.Background(s.RGBA(54, 54, 62, 0.94))),
 								buttonMotion,
 							))
+							addRipple(closeBtn, 21, MediaChromeFg, ripplePressed)
 							closeBtn.OnClick(closeView)
 							closeBtn.Children(func() {
 								CloseIcon.Element(21).Style(s.TextColor(MediaChromeFg))
@@ -527,6 +529,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 										s.Pressed(s.Background(s.RGBA(255, 255, 255, 0.24))),
 										buttonMotion,
 									))
+									addRipple(btn, 19, MediaChromeFg, ripplePressed)
 									btn.OnClick(onClick)
 									btn.Children(func() {
 										icon.Element(20).Style(s.TextColor(MediaChromeFg))
