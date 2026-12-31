@@ -15,6 +15,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/internal/wait"
+	iufwatch "src.solsynth.dev/islandui/iuf/watch"
 )
 
 func TestFileWatchPluginPages(t *testing.T) {
@@ -63,7 +64,7 @@ func TestFileWatch(t *testing.T) {
 	dir := t.TempDir()
 	ctx, cancel := context.WithTimeout(context.Background(), wait.Guard)
 	defer cancel()
-	w, err := iuf.WatchFiles(ctx, dir, iuf.FileWatchOptions{Recursive: true, Debounce: 10 * time.Millisecond})
+	w, err := iufwatch.WatchFiles(ctx, dir, iufwatch.FileWatchOptions{Recursive: true, Debounce: 10 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,8 +76,8 @@ func TestFileWatch(t *testing.T) {
 			t.Error("watch cleanup timed out")
 		}
 	}()
-	var pending []iuf.FileEvent
-	next := func() iuf.FileEvent {
+	var pending []iufwatch.FileEvent
+	next := func() iufwatch.FileEvent {
 		t.Helper()
 		for len(pending) == 0 {
 			batch, err := w.Next(ctx)
@@ -89,7 +90,7 @@ func TestFileWatch(t *testing.T) {
 		pending = pending[1:]
 		return e
 	}
-	wait := func(op iuf.FileOp, path string) {
+	wait := func(op iufwatch.FileOp, path string) {
 		t.Helper()
 		for {
 			if e := next(); e.Op == op && e.Path == path {
@@ -101,46 +102,46 @@ func TestFileWatch(t *testing.T) {
 	if err := os.WriteFile(file, []byte("hello"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	wait(iuf.FileCreate, "a")
+	wait(iufwatch.FileCreate, "a")
 	if err := os.WriteFile(file, []byte("updated"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	wait(iuf.FileWrite, "a")
+	wait(iufwatch.FileWrite, "a")
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
 	}
-	wait(iuf.FileRemove, "a")
+	wait(iufwatch.FileRemove, "a")
 	if err := os.Mkdir(filepath.Join(dir, "child"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "child", "nested"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	wait(iuf.FileCreate, "child/nested")
+	wait(iufwatch.FileCreate, "child/nested")
 	// Directories in the tree can be renamed while it is watched, which
 	// Windows refuses while a handle is open on a directory beneath.
 	if err := os.MkdirAll(filepath.Join(dir, "child", "deeper", "deepest"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	wait(iuf.FileCreate, "child/deeper/deepest")
+	wait(iufwatch.FileCreate, "child/deeper/deepest")
 	if err := os.Rename(filepath.Join(dir, "child"), filepath.Join(dir, "moved")); err != nil {
 		t.Fatal(err)
 	}
-	if e := next(); e != (iuf.FileEvent{Op: iuf.FileRename, OldPath: "child", Path: "moved", IsDir: true}) {
+	if e := next(); e != (iufwatch.FileEvent{Op: iufwatch.FileRename, OldPath: "child", Path: "moved", IsDir: true}) {
 		t.Fatalf("event %+v", e)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "moved", "deeper", "deepest", "file"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	wait(iuf.FileCreate, "moved/deeper/deepest/file")
+	wait(iufwatch.FileCreate, "moved/deeper/deepest/file")
 	if err := os.RemoveAll(filepath.Join(dir, "moved")); err != nil {
 		t.Fatal(err)
 	}
-	wait(iuf.FileRemove, "moved")
+	wait(iufwatch.FileRemove, "moved")
 	if err := os.WriteFile(filepath.Join(dir, "last"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	wait(iuf.FileCreate, "last")
+	wait(iufwatch.FileCreate, "last")
 	// Permissions alone are not a write.
 	if err := os.Chmod(filepath.Join(dir, "last"), 0400); err != nil {
 		t.Fatal(err)
@@ -162,12 +163,12 @@ func TestFileWatchFile(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), wait.Guard)
 	defer cancel()
-	w, err := iuf.WatchFiles(ctx, file, iuf.FileWatchOptions{Debounce: 10 * time.Millisecond})
+	w, err := iufwatch.WatchFiles(ctx, file, iufwatch.FileWatchOptions{Debounce: 10 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer w.Close()
-	next := func(want iuf.FileEvent) {
+	next := func(want iufwatch.FileEvent) {
 		t.Helper()
 		batch, err := w.Next(ctx)
 		if err != nil {
@@ -184,22 +185,22 @@ func TestFileWatchFile(t *testing.T) {
 		}
 	}
 	write(file, "bb")
-	next(iuf.FileEvent{Op: iuf.FileWrite, Path: "."})
+	next(iufwatch.FileEvent{Op: iufwatch.FileWrite, Path: "."})
 	write(filepath.Join(dir, "sibling"), "x")
 	write(file+".tmp", "ccc")
 	if err := os.Rename(file+".tmp", file); err != nil {
 		t.Fatal(err)
 	}
-	next(iuf.FileEvent{Op: iuf.FileWrite, Path: "."})
+	next(iufwatch.FileEvent{Op: iufwatch.FileWrite, Path: "."})
 	// The replacement is watched in its turn.
 	write(file, "dddd")
-	next(iuf.FileEvent{Op: iuf.FileWrite, Path: "."})
+	next(iufwatch.FileEvent{Op: iufwatch.FileWrite, Path: "."})
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
 	}
-	next(iuf.FileEvent{Op: iuf.FileRemove, Path: "."})
+	next(iufwatch.FileEvent{Op: iufwatch.FileRemove, Path: "."})
 	write(file, "e")
-	next(iuf.FileEvent{Op: iuf.FileCreate, Path: "."})
+	next(iufwatch.FileEvent{Op: iufwatch.FileCreate, Path: "."})
 }
 
 // A file of a watched directory saved atomically, as editors and apps
@@ -214,7 +215,7 @@ func TestFileWatchAtomicSave(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), wait.Guard)
 	defer cancel()
-	w, err := iuf.WatchFiles(ctx, dir, iuf.FileWatchOptions{
+	w, err := iufwatch.WatchFiles(ctx, dir, iufwatch.FileWatchOptions{
 		Recursive: true,
 		Debounce:  10 * time.Millisecond,
 		Ignore:    func(p string, isDir bool) bool { return strings.HasPrefix(path.Base(p), ".") },
@@ -244,7 +245,7 @@ func TestFileWatchAtomicSave(t *testing.T) {
 				if e.Path != "note.md" {
 					continue
 				}
-				if e.Op != iuf.FileWrite {
+				if e.Op != iufwatch.FileWrite {
 					t.Fatalf("a save came as %+v", e)
 				}
 				return
@@ -278,7 +279,7 @@ func TestFileWatchManyFiles(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), wait.Guard)
 	defer cancel()
-	w, err := iuf.WatchFiles(ctx, dir, iuf.FileWatchOptions{})
+	w, err := iufwatch.WatchFiles(ctx, dir, iufwatch.FileWatchOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +293,7 @@ func TestFileWatchManyFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, e := range batch {
-			if e.Op == iuf.FileWrite && e.Path == "file-00000" {
+			if e.Op == iufwatch.FileWrite && e.Path == "file-00000" {
 				return
 			}
 		}

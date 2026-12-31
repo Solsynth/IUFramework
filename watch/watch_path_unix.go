@@ -1,6 +1,6 @@
 //go:build !windows
 
-package iuf
+package watch
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"os"
 )
 
-func fileWatchOpenRoot(path string) (*os.Root, error) { return os.OpenRoot(path) }
+func OpenRoot(path string) (*os.Root, error) { return os.OpenRoot(path) }
 
 // fileWatchInaccessible reports whether err says a file can't be looked
 // at.

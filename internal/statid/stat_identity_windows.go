@@ -1,6 +1,6 @@
 //go:build windows
 
-package iuf
+package statid
 
 import (
 	"io/fs"

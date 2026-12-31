@@ -81,7 +81,6 @@ framework safely. Read it before changing anything under `internal/`.
 ├── session.go          Session: website data stores chosen per page (PageOptions.Session), ClearData by kind
 ├── recent_docs.go jumplist.go: recent documents (Open Recent and the system's lists), the jump list
 ├── dialog.go shell.go clipboard_module.go screen.go theme.go tray.go notifications.go clipboard.go: dialogs, shell, clipboard, screen, theme, tray, notifications
-├── watch.go watch_scan.go: WatchFiles, and what a watch saw of its directory
 ├── document*.go        NewDocuments: documents, their saving, recovery copies, watches, menus
 ├── loop.go             main-thread queue: postMain / onMain / await
 ├── events.go           listener lists and the Preventable event types
@@ -172,6 +171,7 @@ framework safely. Read it before changing anything under `internal/`.
 │                       iuf-plugin.json: finding, loading and binding them
 ├── transfer/           immutable data items, representations, lazy providers and drag effects
 ├── netproxy/           the proxy of the system's settings, for Go's HTTP clients
+├── watch/              WatchFiles: file watches, and what a watch saw of its directory
 ├── nowplaying/         NowPlaying: what an app plays, where the system shows media (MPNowPlayingInfoCenter, SMTC, MPRIS)
 ├── globalshortcut/     GlobalShortcut: system wide keyboard shortcuts that work in the background
 ├── protocol/           custom schemes served by net/http handlers, FileServer
@@ -300,7 +300,7 @@ Main-thread-only fields are marked as such in comments (for example
 `Window.native`, `Window.trusted`). Fields shared with other goroutines are
 guarded by a mutex or atomic.
 
-File watches (`watch.go`) don't use the main thread: each runs on a
+File watches (`watch/`) don't use the main thread: each runs on a
 goroutine of its own, and the backend's watcher on another (see
 [Watching files](#watching-files-watchgo)).
 
@@ -2179,7 +2179,7 @@ build` like iuf-runtime and released with the same version.
   cells and confines database files to the Go-configured directory.
   Connections belong to their page and close on navigation or app quit.
   Go and native UI apps can also open connections directly.
-- **watch** gives pages `iuf.WatchFiles` watches of the directories and
+- **watch** gives pages `watch.WatchFiles` watches of the directories and
   files the app names, by their names (`Roots`, or `Resolve` for those
   granted while it runs). `Watch` streams a part per batch through a
   channel for as long as the watch lasts, and returns how it ended, a code
@@ -3484,9 +3484,9 @@ mixer or the output is needed for it, so a tool that generates effects has no
 app to run: an hour at 48 kHz in stereo is 691 MB, which is why `WriteWAV`
 takes an `io.Writer` and converts 8 KB at a time.
 
-## Watching files (`watch.go`)
+## Watching files (`watch/`)
 
-`WatchFiles` keeps what it saw of its directory (`watch_scan.go`): for
+`WatchFiles` keeps what it saw of its directory (`watch/watch_scan.go`): for
 every file and directory, by path, a `fileWatchEntry` of 40 bytes without
 pointers (the identity `os.SameFile` compares, size, modification time and
 mode) rather than its `os.FileInfo`, whose `syscall.Stat_t` the collector

@@ -1,4 +1,4 @@
-package iuf
+package watch
 
 import (
 	"context"
@@ -9,6 +9,9 @@ import (
 	"sync"
 	"time"
 
+	"src.solsynth.dev/islandui/iuf/internal/appbackend"
+	"src.solsynth.dev/islandui/iuf/internal/hooks"
+	"src.solsynth.dev/islandui/iuf/internal/mainloop"
 	"src.solsynth.dev/islandui/iuf/internal/platform"
 )
 
@@ -184,7 +187,7 @@ var fileWatches = struct {
 // It can be called from any goroutine, and on the main thread once the app
 // runs. The app stops its watches when it quits.
 func WatchFiles(ctx context.Context, path string, opts FileWatchOptions) (*FileWatcher, error) {
-	needsApp("WatchFiles")
+	hooks.NeedsApp("WatchFiles")
 	if ctx == nil {
 		return nil, errors.New("iuf: nil watch context")
 	}
@@ -231,13 +234,13 @@ func WatchFiles(ctx context.Context, path string, opts FileWatchOptions) (*FileW
 	if fileWatches.stopped {
 		fileWatches.Unlock()
 		cancel()
-		return nil, errLoopStopped
+		return nil, mainloop.ErrStopped
 	}
 	fileWatches.active[w] = true
 	fileWatches.Unlock()
 	if opts.Poll {
 		w.native, w.polling = pollFileWatch{}, true
-	} else if w.native, err = backend().NewFileWatch(w.notice); errors.Is(err, platform.ErrUnsupported) && opts.PollInterval > 0 && !opts.HintsOnly {
+	} else if w.native, err = appbackend.Get().NewFileWatch(w.notice); errors.Is(err, platform.ErrUnsupported) && opts.PollInterval > 0 && !opts.HintsOnly {
 		w.native, w.polling, err = pollFileWatch{}, true, nil
 	}
 	if err != nil {
@@ -249,7 +252,7 @@ func WatchFiles(ctx context.Context, path string, opts FileWatchOptions) (*FileW
 	}
 	ready := make(chan error, 1)
 	go w.run(ready)
-	if err := await(ready); err != nil {
+	if err := mainloop.Await(ready); err != nil {
 		return nil, err
 	}
 	return w, nil
@@ -361,11 +364,11 @@ func (w *FileWatcher) next(ctx context.Context) fileResult {
 		}
 		w.mu.Unlock()
 		if found {
-			deliver(waiter, fileResult{err: ctx.Err()})
+			mainloop.Deliver(waiter, fileResult{err: ctx.Err()})
 		}
 	})
 	defer stop()
-	return await(waiter)
+	return mainloop.Await(waiter)
 }
 
 // take tells the goroutine of the watch that a batch was taken.
@@ -412,7 +415,7 @@ func (w *FileWatcher) stop(err error, discard bool) {
 		err = io.EOF
 	}
 	for _, waiter := range waiters {
-		deliver(waiter, fileResult{err: err})
+		mainloop.Deliver(waiter, fileResult{err: err})
 	}
 	w.cancel()
 }
@@ -438,7 +441,7 @@ func (w *FileWatcher) emit(events []FileEvent, gone fileWatchGone) {
 	waiter := w.waiters[0]
 	w.waiters = w.waiters[1:]
 	w.mu.Unlock()
-	deliver(waiter, fileResult{events: events, gone: gone})
+	mainloop.Deliver(waiter, fileResult{events: events, gone: gone})
 }
 
 // waiting reports whether a batch waits for Next.
@@ -448,7 +451,7 @@ func (w *FileWatcher) waiting() bool {
 	return w.batch != nil
 }
 
-func stopFileWatches() {
+func StopAll() {
 	fileWatches.Lock()
 	fileWatches.stopped = true
 	all := make([]*FileWatcher, 0, len(fileWatches.active))
@@ -486,11 +489,11 @@ func (w *FileWatcher) run(ready chan error) {
 	events, err := scan.start()
 	if err != nil {
 		terminal = err
-		deliver(ready, err)
+		mainloop.Deliver(ready, err)
 		return
 	}
 	w.emit(events, fileWatchGone{})
-	deliver(ready, nil)
+	mainloop.Deliver(ready, nil)
 	var timer *time.Timer
 	var timerC <-chan time.Time
 	var first time.Time

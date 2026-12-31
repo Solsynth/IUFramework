@@ -1,4 +1,4 @@
-package iuf
+package watch
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"src.solsynth.dev/islandui/iuf/internal/platform"
+	"src.solsynth.dev/islandui/iuf/internal/statid"
 )
 
 // fileWatchLooker is what the goroutine of a watch looks with: the
@@ -93,24 +94,24 @@ func (s *fileWatchHints) start() ([]FileEvent, error) {
 	if err != nil {
 		return nil, err
 	}
-	info = StatIdentity(info)
+	info = statid.Identity(info)
 	s.dir = s.w.root
 	if !info.IsDir() {
 		s.file = true
 		s.dir, s.name = filepath.Dir(s.w.root), filepath.Base(s.w.root)
 	}
-	if s.root, err = fileWatchOpenRoot(s.dir); err != nil {
+	if s.root, err = OpenRoot(s.dir); err != nil {
 		return nil, err
 	}
 	if s.identity, err = s.root.Stat("."); err != nil {
 		return nil, err
 	}
-	s.identity = StatIdentity(s.identity)
+	s.identity = statid.Identity(s.identity)
 	if s.file {
 		if info, err = os.Lstat(s.dir); err != nil {
 			return nil, err
 		}
-		info = StatIdentity(info)
+		info = statid.Identity(info)
 	}
 	if !os.SameFile(info, s.identity) {
 		return nil, &os.PathError{Op: "watch", Path: s.dir, Err: errWatchRootChanged}
@@ -142,7 +143,7 @@ func (s *fileWatchHints) watchParent() error {
 	if err != nil {
 		return err
 	}
-	return s.add("..", StatIdentity(info))
+	return s.add("..", statid.Identity(info))
 }
 
 // Hints watch no file.
@@ -150,7 +151,7 @@ func (s *fileWatchHints) removedFile() fileWatchGone { return fileWatchGone{} }
 
 func (s *fileWatchHints) gone() bool {
 	info, err := os.Lstat(s.dir)
-	return errors.Is(err, fs.ErrNotExist) || err == nil && (!info.IsDir() || !os.SameFile(StatIdentity(info), s.identity))
+	return errors.Is(err, fs.ErrNotExist) || err == nil && (!info.IsDir() || !os.SameFile(statid.Identity(info), s.identity))
 }
 
 func (s *fileWatchHints) goneEvents() []FileEvent {
@@ -205,7 +206,7 @@ func (s *fileWatchHints) enrollTree(dir *os.Root, name, p string, want os.FileIn
 		}
 		return err
 	}
-	info = StatIdentity(info)
+	info = statid.Identity(info)
 	if want != nil && !os.SameFile(want, info) {
 		return nil
 	}
@@ -264,7 +265,7 @@ func (s *fileWatchHints) enroll(p string, info os.FileInfo, again bool) error {
 	// Gone or replaced, or a directory above it was, by a file or a
 	// symlink out of the root, through which it can't be looked at.
 	checked, statErr := s.root.Lstat(filepath.FromSlash(p))
-	if statErr != nil || !os.SameFile(StatIdentity(checked), info) || fileWatchInaccessible(err) {
+	if statErr != nil || !os.SameFile(statid.Identity(checked), info) || fileWatchInaccessible(err) {
 		if p == "." {
 			return &os.PathError{Op: "watch", Path: s.dir, Err: errWatchRootChanged}
 		}
@@ -410,7 +411,7 @@ func (s *fileWatchHints) update() ([]FileEvent, error) {
 	if err != nil {
 		return nil, err
 	}
-	if info = StatIdentity(info); !info.IsDir() || !os.SameFile(info, s.identity) {
+	if info = statid.Identity(info); !info.IsDir() || !os.SameFile(info, s.identity) {
 		return nil, &os.PathError{Op: "watch", Path: s.dir, Err: errWatchRootChanged}
 	}
 	if err := s.watchParent(); err != nil {
@@ -493,7 +494,7 @@ func (s *fileWatchHints) update() ([]FileEvent, error) {
 			if err != nil || !info.IsDir() {
 				continue // gone, or not a directory: watched through its directory
 			}
-			if err := s.enrollTree(s.root, filepath.FromSlash(p), p, StatIdentity(info), nil); err != nil {
+			if err := s.enrollTree(s.root, filepath.FromSlash(p), p, statid.Identity(info), nil); err != nil {
 				return nil, err
 			}
 		}

@@ -1,6 +1,6 @@
 //go:build darwin && !ios
 
-package iuf
+package watch
 
 // defaultWatchMaxEntries is how many files and directories a watch keeps a
 // snapshot of when FileWatchOptions.MaxEntries is zero. macOS watches a

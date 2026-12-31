@@ -908,13 +908,13 @@ case errors.Is(err, iuf.ErrSecretNotFound):
 
 ## Watching files
 
-`iuf.WatchFiles` watches a file or a directory, and with `Recursive` the
+`watch.WatchFiles` (package `src.solsynth.dev/islandui/iuf/watch`) watches a file or a directory, and with `Recursive` the
 directories in it, for changes. It returns once everything is watched, and
 `Next` waits for the next changes and returns them in a batch; use it on a
 goroutine of its own:
 
 ```go
-w, err := iuf.WatchFiles(ctx, dir, iuf.FileWatchOptions{
+w, err := watch.WatchFiles(ctx, dir, watch.FileWatchOptions{
 	Recursive: true,
 	Ignore: func(p string, isDir bool) bool {
 		return isDir && (path.Base(p) == "node_modules" || path.Base(p) == ".git")
@@ -939,7 +939,7 @@ go func() {
 
 An event's `Path` is relative to what is watched (`w.Root()`, its path
 with symlinks resolved) and separated by slashes, `.` for itself, and `Op`
-is `iuf.FileCreate`, `FileWrite`, `FileRemove` or `FileRename`, with
+is `watch.FileCreate`, `FileWrite`, `FileRemove` or `FileRename`, with
 `OldPath` where a rename moved from. What is already there is not
 reported. Changes wait for 50 ms of quiet (`Debounce`, right away when
 negative) before they are reported, and never more than 500 ms
@@ -970,7 +970,7 @@ replaced, the last batch has a `FileRemove` of `.`, and `Next` then returns
 `Close`, or canceling the context given to `WatchFiles`, stops the watch:
 `Next` returns `io.EOF`, and `Done` is closed once it has released its
 handles. The app stops its watches when it quits. A watch stops with
-`iuf.ErrWatchLimit` when its directory has more than `MaxEntries` files
+`watch.ErrWatchLimit` when its directory has more than `MaxEntries` files
 and directories: 65536 on macOS, where one FSEvents stream covers the
 whole tree, and 8192 elsewhere, where a backend may take a handle per
 entry. The [watch plugin](plugins/watch.md) gives
@@ -978,14 +978,14 @@ pages watches of the directories and files an app chooses, and says how
 each platform watches.
 
 `HintsOnly` trades all of that precision for cost. The watch keeps no
-snapshot and stats no file: it reports only `iuf.FileHint` events, each
+snapshot and stats no file: it reports only `watch.FileHint` events, each
 naming a directory in or under which the system said something changed,
 and `.` after the system lost changes. Which file changed, how, and whether
 it was renamed are never known. It suits a dev reloader, which rebuilds on
 any change:
 
 ```go
-w, err := iuf.WatchFiles(ctx, dir, iuf.FileWatchOptions{
+w, err := watch.WatchFiles(ctx, dir, watch.FileWatchOptions{
 	Recursive: true,
 	HintsOnly: true, // only "something under this directory changed"
 	Ignore: func(p string, isDir bool) bool {
@@ -1015,7 +1015,7 @@ same events as a watch the system tells. A `HintsOnly` watch doesn't
 poll: with nothing to compare with, it could only hint at everything.
 
 ```go
-w, err := iuf.WatchFiles(ctx, dir, iuf.FileWatchOptions{
+w, err := watch.WatchFiles(ctx, dir, watch.FileWatchOptions{
 	Recursive:    true,
 	PollInterval: 2 * time.Second, // where the system cannot watch
 })

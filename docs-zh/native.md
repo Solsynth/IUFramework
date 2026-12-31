@@ -523,10 +523,10 @@ case errors.Is(err, iuf.ErrSecretNotFound):
 
 ## 监视文件
 
-`iuf.WatchFiles` 监视一个文件或目录，加上 `Recursive` 还会监视目录中的子目录，以发现变化。等到所有内容都进入监视后它才返回；`Next` 等待下一批变化，并把它们作为一批返回，应放在单独的 goroutine 上使用：
+`watch.WatchFiles`（包 `src.solsynth.dev/islandui/iuf/watch`）监视一个文件或目录，加上 `Recursive` 还会监视目录中的子目录，以发现变化。等到所有内容都进入监视后它才返回；`Next` 等待下一批变化，并把它们作为一批返回，应放在单独的 goroutine 上使用：
 
 ```go
-w, err := iuf.WatchFiles(ctx, dir, iuf.FileWatchOptions{
+w, err := watch.WatchFiles(ctx, dir, watch.FileWatchOptions{
 	Recursive: true,
 	Ignore: func(p string, isDir bool) bool {
 		return isDir && (path.Base(p) == "node_modules" || path.Base(p) == ".git")
@@ -549,18 +549,18 @@ go func() {
 }()
 ```
 
-事件的 `Path` 相对于被监视的内容（`w.Root()`，即解析符号链接后的路径），用斜杠分隔，自身为 `.`；`Op` 是 `iuf.FileCreate`、`FileWrite`、`FileRemove` 或 `FileRename`，重命名时会用 `OldPath` 给出原位置。已经存在的内容不会被报告。变化要等到 50 毫秒没有动静（`Debounce`，为负数时立即）后才报告，最长不超过 500 毫秒（`MaxDelay`）。监视会把这次看到的内容和上次看到的作比较，因此事件只说明差异，而不是造成差异的每一步：应把它们当作需要重新读取文件的提示。写入指的是文件大小或修改时间变了，或系统说该文件被写入过，或原路径上的文件被另一个文件替换（编辑器和原子保存就是这样做的：临时文件重命名覆盖原文件）；权限和其他元数据（索引器和杀毒软件会改动它们）不会被报告，目录被写入也不会——目录的变化体现为其中条目的变化。
+事件的 `Path` 相对于被监视的内容（`w.Root()`，即解析符号链接后的路径），用斜杠分隔，自身为 `.`；`Op` 是 `watch.FileCreate`、`FileWrite`、`FileRemove` 或 `FileRename`，重命名时会用 `OldPath` 给出原位置。已经存在的内容不会被报告。变化要等到 50 毫秒没有动静（`Debounce`，为负数时立即）后才报告，最长不超过 500 毫秒（`MaxDelay`）。监视会把这次看到的内容和上次看到的作比较，因此事件只说明差异，而不是造成差异的每一步：应把它们当作需要重新读取文件的提示。写入指的是文件大小或修改时间变了，或系统说该文件被写入过，或原路径上的文件被另一个文件替换（编辑器和原子保存就是这样做的：临时文件重命名覆盖原文件）；权限和其他元数据（索引器和杀毒软件会改动它们）不会被报告，目录被写入也不会——目录的变化体现为其中条目的变化。
 
 在 `Next` 取走上一批之前，监视不会再次查看：当应用繁忙时，期间发生的变化会进入下一批，因此什么也不会丢失，什么也不会堆积。监视无法查看的内容，例如没有权限的目录，会被略过，而不是结束监视。`Ignore` 按路径略过文件和目录：它忽略的目录永远不会被打开，也不计入 `MaxEntries`。
 
 文件是通过其所在目录来监视的，这是 [fsnotify](https://github.com/fsnotify/fsnotify) 推荐的做法：文件被替换（如编辑器保存时）表现为对 `.` 的写入，被移除表现为移除，再次出现表现为创建。目录本身（或文件所在的目录）被移除、重命名或替换后，最后一批事件中会有针对 `.` 的 `FileRemove`，随后 `Next` 返回 `io.EOF`。
 
-调用 `Close` 或取消传给 `WatchFiles` 的上下文都会停止监视：`Next` 返回 `io.EOF`，监视释放完句柄后，`Done` 关闭。应用退出时会停止所有监视。目录中的文件和目录超过 `MaxEntries` 时，监视会以 `iuf.ErrWatchLimit` 停止：macOS 上为 65536，因为一个 FSEvents 流覆盖整棵树；其他地方为 8192，因为那里的后端可能为每个条目占用一个句柄。[监视插件](plugins/watch.md)为页面提供对应用所选择的目录和文件的监视，并说明每个平台如何监视。
+调用 `Close` 或取消传给 `WatchFiles` 的上下文都会停止监视：`Next` 返回 `io.EOF`，监视释放完句柄后，`Done` 关闭。应用退出时会停止所有监视。目录中的文件和目录超过 `MaxEntries` 时，监视会以 `watch.ErrWatchLimit` 停止：macOS 上为 65536，因为一个 FSEvents 流覆盖整棵树；其他地方为 8192，因为那里的后端可能为每个条目占用一个句柄。[监视插件](plugins/watch.md)为页面提供对应用所选择的目录和文件的监视，并说明每个平台如何监视。
 
-`HintsOnly` 用上述全部精确性来换取更低的开销。监视不保留快照，也不 stat 任何文件：它只报告 `iuf.FileHint` 事件，每个事件只给出一个目录，系统报告该目录中或目录下有内容变化，系统漏掉变化后则给出 `.`。哪个文件变了、怎么变的、是否被重命名，永远不得而知。它适合开发时的重载器——只要有变化就重新构建：
+`HintsOnly` 用上述全部精确性来换取更低的开销。监视不保留快照，也不 stat 任何文件：它只报告 `watch.FileHint` 事件，每个事件只给出一个目录，系统报告该目录中或目录下有内容变化，系统漏掉变化后则给出 `.`。哪个文件变了、怎么变的、是否被重命名，永远不得而知。它适合开发时的重载器——只要有变化就重新构建：
 
 ```go
-w, err := iuf.WatchFiles(ctx, dir, iuf.FileWatchOptions{
+w, err := watch.WatchFiles(ctx, dir, watch.FileWatchOptions{
 	Recursive: true,
 	HintsOnly: true, // only "something under this directory changed"
 	Ignore: func(p string, isDir bool) bool {
@@ -574,7 +574,7 @@ w, err := iuf.WatchFiles(ctx, dir, iuf.FileWatchOptions{
 系统无法告诉监视哪些内容变了时，监视可以自己查看。`PollInterval` 让监视在系统没有文件监视功能的地方（浏览器、其他架构上的 Linux）轮询，而不是以 `errors.ErrUnsupported` 失败；`Poll` 让它在任何情况下都轮询，用于网络共享上的目录，系统不会报告其他机器在那里做的修改。轮询每隔 `PollInterval`（使用 `Poll` 时默认一秒）列出并 stat 监视覆盖的内容，报告的事件与系统通知的监视相同。`HintsOnly` 监视不轮询：没有可比较的内容，它只能提示一切都变了。
 
 ```go
-w, err := iuf.WatchFiles(ctx, dir, iuf.FileWatchOptions{
+w, err := watch.WatchFiles(ctx, dir, watch.FileWatchOptions{
 	Recursive:    true,
 	PollInterval: 2 * time.Second, // where the system cannot watch
 })

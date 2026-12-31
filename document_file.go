@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"time"
 	"unicode/utf8"
+
+	"src.solsynth.dev/islandui/iuf/watch"
 )
 
 // fileStamp tells whether a file changed: its modification time and size
@@ -19,15 +21,13 @@ type fileStamp struct {
 	ModTime int64 `json:"modTime"` // Unix nanoseconds
 	Size    int64 `json:"size"`
 	// file is the file's identity, by which a document finds the file
-	// where another app renamed it (findRenamed). It says nothing of the
-	// content, so same ignores it, and recovery doesn't keep it.
-	file fileWatchGone
+	// where another app renamed it (watch.FindRenamed). It says nothing of
+	// the content, so same ignores it, and recovery doesn't keep it.
+	file watch.Gone
 }
 
 func stampOf(info os.FileInfo) fileStamp {
-	id, ok := fileWatchIdentity(StatIdentity(info))
-	id.typ = info.Mode().Type()
-	return fileStamp{ModTime: info.ModTime().UnixNano(), Size: info.Size(), file: fileWatchGone{id, ok}}
+	return fileStamp{ModTime: info.ModTime().UnixNano(), Size: info.Size(), file: watch.Identify(info)}
 }
 
 // same reports whether s and t stamp the same content.

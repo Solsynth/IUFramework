@@ -2,11 +2,11 @@ package iuf
 
 import (
 	"context"
-	"os"
 	"path/filepath"
-	"slices"
 	"sync"
 	"time"
+
+	"src.solsynth.dev/islandui/iuf/watch"
 )
 
 // Documents notice what other apps do to their files: one WatchFiles per
@@ -70,7 +70,7 @@ func (b *docBase) watch() {
 // watchDocumentFile follows the changes of the file at path until ctx is
 // done, or its directory goes away.
 func watchDocumentFile(ctx context.Context, path string) {
-	w, err := WatchFiles(ctx, path, FileWatchOptions{Debounce: 100 * time.Millisecond})
+	w, err := watch.WatchFiles(ctx, path, watch.FileWatchOptions{Debounce: 100 * time.Millisecond})
 	if err != nil {
 		// The file may have gone before the watch started, renamed after
 		// the document read it: nothing would look for it until a focus.
@@ -85,8 +85,8 @@ func watchDocumentFile(ctx context.Context, path string) {
 		go b.checkDisk()
 	}
 	for {
-		r := w.next(ctx)
-		if r.err != nil {
+		r := w.NextResult(ctx)
+		if r.Err != nil {
 			return
 		}
 		// The file that went away, by what it was when the watch last saw
@@ -97,8 +97,8 @@ func watchDocumentFile(ctx context.Context, path string) {
 		// focused), can be renamed before the watch ever saw it.
 		docs := documentsAt(path)
 		moved := ""
-		if r.events[len(r.events)-1].Op == FileRemove {
-			ids := []fileWatchGone{r.gone}
+		if r.Events[len(r.Events)-1].Op == watch.FileRemove {
+			ids := []watch.Gone{r.Gone}
 			for _, b := range docs {
 				// A document in conflict read a file another replaced,
 				// whose identity a new file may have taken since.
@@ -108,7 +108,7 @@ func watchDocumentFile(ctx context.Context, path string) {
 				}
 				b.mu.Unlock()
 			}
-			moved = findRenamed(filepath.Dir(w.Root()), ids)
+			moved = watch.FindRenamed(filepath.Dir(w.Root()), ids)
 		}
 		for _, b := range docs {
 			if moved != "" {
@@ -121,33 +121,6 @@ func watchDocumentFile(ctx context.Context, path string) {
 			return // moved watches the new path
 		}
 	}
-}
-
-// findRenamed returns the path of the file in dir that one of ids
-// identifies, the first of ids that one does, or "".
-func findRenamed(dir string, ids []fileWatchGone) string {
-	if !slices.ContainsFunc(ids, func(id fileWatchGone) bool { return id.ok }) {
-		return ""
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return ""
-	}
-	found, at := "", len(ids)
-	for _, entry := range entries {
-		info, err := entry.Info()
-		if err != nil {
-			continue
-		}
-		id := fileWatchEntryOf(info).id
-		for i, want := range ids[:at] {
-			if want.ok && want.id == id {
-				found, at = filepath.Join(dir, entry.Name()), i
-				break
-			}
-		}
-	}
-	return found
 }
 
 // documentsAt returns the open documents of the file at path.
@@ -191,7 +164,7 @@ func (b *docBase) checkDisk() {
 	case !exists:
 		moved := ""
 		if !wasDeleted && !conflict {
-			moved = findRenamed(filepath.Dir(path), []fileWatchGone{known.file})
+			moved = watch.FindRenamed(filepath.Dir(path), []watch.Gone{known.file})
 		}
 		b.mu.Lock()
 		// The watch followed the file while this looked.

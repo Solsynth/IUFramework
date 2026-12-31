@@ -11,6 +11,10 @@ type mainLoop struct{}
 
 var loop mainLoop
 
+// errLoopStopped is what a call returns when the event loop has shut down
+// and the work it asked for will never run.
+var errLoopStopped = mainloop.ErrStopped
+
 // post schedules fn on the main thread. It reports false when the event
 // loop has already shut down and fn will never run.
 func (mainLoop) post(fn func()) bool { return mainloop.Post(fn) }

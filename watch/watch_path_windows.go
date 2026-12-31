@@ -1,4 +1,4 @@
-package iuf
+package watch
 
 import (
 	"errors"
@@ -12,7 +12,7 @@ import (
 // Root.OpenRoot shares deletion, so retain that anchored handle instead and
 // release the temporary parent before returning. A drive's root has no
 // parent, and can't be renamed anyway.
-func fileWatchOpenRoot(path string) (*os.Root, error) {
+func OpenRoot(path string) (*os.Root, error) {
 	if filepath.Dir(path) == path {
 		return os.OpenRoot(path)
 	}

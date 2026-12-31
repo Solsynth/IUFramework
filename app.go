@@ -12,6 +12,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf/internal/hooks"
 	"src.solsynth.dev/islandui/iuf/internal/platform"
+	"src.solsynth.dev/islandui/iuf/watch"
 )
 
 func init() {
@@ -358,7 +359,7 @@ func (a *Application) finish() {
 	a.finished.Do(func() {
 		a.ended = true
 		stopNativeCalls()
-		stopFileWatches()
+		watch.StopAll()
 		clipboardStopped = true
 		backend().Clipboard().Close()
 		saveWindowStates()

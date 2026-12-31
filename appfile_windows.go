@@ -5,6 +5,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"src.solsynth.dev/islandui/iuf/watch"
 )
 
 // readShared reads the file at path through openShared, which shares its
@@ -25,13 +27,13 @@ func readShared(path string) ([]byte, error) {
 // (os.Root.Rename), which replace a file that others hold open sharing its
 // deletion, as readShared does. os.Rename's MoveFileEx is refused while
 // any handle to the file is open, whatever it shares. The root comes from
-// fileWatchOpenRoot, which shares the directory's deletion.
+// watch.OpenRoot, which shares the directory's deletion.
 func renameOver(from, to string) error {
 	dir := filepath.Dir(to)
 	if filepath.Dir(from) != dir {
 		return os.Rename(from, to)
 	}
-	root, err := fileWatchOpenRoot(dir)
+	root, err := watch.OpenRoot(dir)
 	if err != nil {
 		return err
 	}

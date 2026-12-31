@@ -1,6 +1,6 @@
 //go:build !android
 
-package iuf
+package watch
 
 import (
 	"os"

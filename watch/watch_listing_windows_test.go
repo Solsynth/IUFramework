@@ -1,4 +1,4 @@
-package iuf
+package watch
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"src.solsynth.dev/islandui/iuf/internal/appbackend"
 	"testing"
 	"time"
 
@@ -18,7 +19,7 @@ func fileWatchTestScan(tb testing.TB, dir string) *fileWatchScan {
 	tb.Helper()
 	fb.FileWatchSubtree = true
 	tb.Cleanup(func() { fb.FileWatchSubtree = false })
-	native, err := backend().NewFileWatch(func(platform.FileWatchNotice) {})
+	native, err := appbackend.Get().NewFileWatch(func(platform.FileWatchNotice) {})
 	if err != nil {
 		tb.Fatal(err)
 	}

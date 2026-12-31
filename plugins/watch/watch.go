@@ -1,6 +1,6 @@
 // Package watch is the watch plugin of IUF: it lets pages watch for
 // changes to the files and directories the app names (see
-// @iuf-plugins/watch). Go code and native UI call iuf.WatchFiles
+// @iuf-plugins/watch). Go code and native UI call iufwatch.WatchFiles
 // directly.
 package watch
 
@@ -22,6 +22,7 @@ import (
 	"unicode/utf8"
 
 	"src.solsynth.dev/islandui/iuf"
+	iufwatch "src.solsynth.dev/islandui/iuf/watch"
 )
 
 // Root is a directory, or a file, pages may watch.
@@ -33,7 +34,7 @@ type Root struct {
 	Recursive bool
 	// Ignore, when set, is asked about every file and directory a watch
 	// of the root finds, by its path relative to the root, separated by
-	// slashes, as iuf.FileWatchOptions.Ignore is.
+	// slashes, as iufwatch.FileWatchOptions.Ignore is.
 	Ignore func(path string, isDir bool) bool
 }
 
@@ -74,7 +75,7 @@ type Options struct {
 var Plugin = New(Options{})
 
 type watcher interface {
-	Next(context.Context) ([]iuf.FileEvent, error)
+	Next(context.Context) ([]iufwatch.FileEvent, error)
 	Close() error
 	Root() string
 }
@@ -90,7 +91,7 @@ type active struct {
 type service struct {
 	opts       Options
 	identities map[string]os.FileInfo
-	factory    func(context.Context, string, iuf.FileWatchOptions) (watcher, error)
+	factory    func(context.Context, string, iufwatch.FileWatchOptions) (watcher, error)
 	mu         sync.Mutex
 	active     map[*active]bool
 }
@@ -107,8 +108,8 @@ func New(opts Options) iuf.Plugin {
 	if opts.MaxWatches == 0 {
 		opts.MaxWatches = 128
 	}
-	s := &service{opts: opts, identities: make(map[string]os.FileInfo), active: make(map[*active]bool), factory: func(ctx context.Context, path string, o iuf.FileWatchOptions) (watcher, error) {
-		return iuf.WatchFiles(ctx, path, o)
+	s := &service{opts: opts, identities: make(map[string]os.FileInfo), active: make(map[*active]bool), factory: func(ctx context.Context, path string, o iufwatch.FileWatchOptions) (watcher, error) {
+		return iufwatch.WatchFiles(ctx, path, o)
 	}}
 	return iuf.Plugin{Name: "watch", Service: s, Setup: s.setup}
 }
@@ -234,8 +235,8 @@ type request struct {
 // part is what Go streams: "ready" once everything is watched, then
 // "events", a part per batch.
 type part struct {
-	Type   string          `json:"type"`
-	Events []iuf.FileEvent `json:"events,omitzero"`
+	Type   string               `json:"type"`
+	Events []iufwatch.FileEvent `json:"events,omitzero"`
 }
 
 // outcome is how a watch ended, the result of Watch: the code of what
@@ -264,7 +265,7 @@ func codeFor(err error) failure {
 		return f
 	}
 	switch {
-	case errors.Is(err, iuf.ErrWatchLimit):
+	case errors.Is(err, iufwatch.ErrWatchLimit):
 		return errLimit
 	case errors.Is(err, errors.ErrUnsupported):
 		return errUnsupported
@@ -372,7 +373,7 @@ func (s *service) watch(ctx context.Context, page any, req request, send func(pa
 		delete(s.active, entry)
 		s.mu.Unlock()
 	}()
-	opts := iuf.FileWatchOptions{Recursive: req.Recursive, Debounce: time.Duration(req.DebounceMS) * time.Millisecond}
+	opts := iufwatch.FileWatchOptions{Recursive: req.Recursive, Debounce: time.Duration(req.DebounceMS) * time.Millisecond}
 	if ignore := root.Ignore; ignore != nil {
 		opts.Ignore = func(p string, isDir bool) bool { return ignore(path.Join(req.Path, p), isDir) }
 	}

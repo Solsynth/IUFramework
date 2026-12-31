@@ -5,10 +5,15 @@
 package mainloop
 
 import (
+	"errors"
 	"sync"
 
 	"src.solsynth.dev/islandui/iuf/internal/appbackend"
 )
+
+// ErrStopped is what a call returns when the event loop has shut down and
+// the work it asked for will never run.
+var ErrStopped = errors.New("iuf: the event loop has stopped")
 
 // queue is the FIFO of functions waiting to run on the main thread. The
 // backend drains it (AppHandler.Dispatch) whenever it has been signaled.

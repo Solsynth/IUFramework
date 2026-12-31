@@ -1,6 +1,10 @@
 package iuf
 
-import "io/fs"
+import (
+	"io/fs"
+
+	"src.solsynth.dev/islandui/iuf/internal/statid"
+)
 
 // StatIdentity returns info with its identity fixed as it is now, for
 // comparing with os.SameFile later.
@@ -12,9 +16,4 @@ import "io/fs"
 // the one after, and a file replaced as editors save is taken for the one
 // before. Where identities of stats taken apart are compared, as the file
 // watches do, pass them here first.
-func StatIdentity(info fs.FileInfo) fs.FileInfo {
-	if info != nil {
-		statIdentity(info)
-	}
-	return info
-}
+func StatIdentity(info fs.FileInfo) fs.FileInfo { return statid.Identity(info) }

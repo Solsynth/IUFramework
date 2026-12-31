@@ -1,4 +1,4 @@
-package iuf
+package watch
 
 import (
 	"context"
@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 
 	"src.solsynth.dev/islandui/iuf/internal/platform"
+	"src.solsynth.dev/islandui/iuf/internal/statid"
 )
 
 // fileWatchScan keeps what a watch saw of its tree, and which entries the
@@ -83,9 +84,9 @@ func (e fileWatchEntry) isDir() bool { return e.mode.IsDir() }
 var fileWatchUnknown atomic.Uint64
 
 // fileWatchEntryOf returns what the scan keeps of info, a stat taken now:
-// its identity is read now (StatIdentity), not when it is compared.
+// its identity is read now (statid.Identity), not when it is compared.
 func fileWatchEntryOf(info os.FileInfo) fileWatchEntry {
-	id, ok := fileWatchIdentity(StatIdentity(info))
+	id, ok := fileWatchIdentity(statid.Identity(info))
 	if !ok {
 		id = fileWatchID{volume: ^uint64(0), index: fileWatchUnknown.Add(1)}
 	}
@@ -135,14 +136,14 @@ func (s *fileWatchScan) start() ([]FileEvent, error) {
 	if err != nil {
 		return nil, err
 	}
-	info = StatIdentity(info)
+	info = statid.Identity(info)
 	s.dir = s.w.root
 	if !info.IsDir() {
 		// A file is watched through its directory, which names it.
 		s.file = true
 		s.dir, s.name = filepath.Dir(s.w.root), filepath.Base(s.w.root)
 	}
-	if s.root, err = fileWatchOpenRoot(s.dir); err != nil {
+	if s.root, err = OpenRoot(s.dir); err != nil {
 		return nil, err
 	}
 	// The identity through the handle, as Windows loads that of a path
@@ -150,12 +151,12 @@ func (s *fileWatchScan) start() ([]FileEvent, error) {
 	if s.identity, err = s.root.Stat("."); err != nil {
 		return nil, err
 	}
-	s.identity = StatIdentity(s.identity)
+	s.identity = statid.Identity(s.identity)
 	if s.file {
 		if info, err = os.Lstat(s.dir); err != nil {
 			return nil, err
 		}
-		info = StatIdentity(info)
+		info = statid.Identity(info)
 	}
 	if !os.SameFile(info, s.identity) {
 		return nil, &os.PathError{Op: "watch", Path: s.dir, Err: errWatchRootChanged}
@@ -196,7 +197,7 @@ func (s *fileWatchScan) watchParent() error {
 	if err != nil {
 		return err
 	}
-	return s.add("..", StatIdentity(info))
+	return s.add("..", statid.Identity(info))
 }
 
 // gone reports whether the watched directory, or the directory of the
@@ -205,7 +206,7 @@ func (s *fileWatchScan) removedFile() fileWatchGone { return s.removed }
 
 func (s *fileWatchScan) gone() bool {
 	info, err := os.Lstat(s.dir)
-	return errors.Is(err, fs.ErrNotExist) || err == nil && (!info.IsDir() || !os.SameFile(StatIdentity(info), s.identity))
+	return errors.Is(err, fs.ErrNotExist) || err == nil && (!info.IsDir() || !os.SameFile(statid.Identity(info), s.identity))
 }
 
 // goneEvents are the last events of a watch whose directory went away.
@@ -404,7 +405,7 @@ func (s *fileWatchScan) update() ([]FileEvent, error) {
 	if err != nil {
 		return nil, err
 	}
-	if info = StatIdentity(info); !info.IsDir() || !os.SameFile(info, s.identity) {
+	if info = statid.Identity(info); !info.IsDir() || !os.SameFile(info, s.identity) {
 		return nil, &os.PathError{Op: "watch", Path: s.dir, Err: errWatchRootChanged}
 	}
 	if err = s.watchParent(); err != nil {

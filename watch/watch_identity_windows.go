@@ -1,4 +1,4 @@
-package iuf
+package watch
 
 import (
 	"os"
@@ -26,7 +26,7 @@ func rememberFileStatType(t reflect.Type) { fileStatFields.typ.Store(&t) }
 
 // fileWatchIdentity returns the identity os.SameFile compares, the volume
 // and file index of the os package's fileStat, once it holds them: its
-// path is empty when they were read from a handle or by StatIdentity.
+// path is empty when they were read from a handle or by statid.Identity.
 // Another FileInfo, or one whose ID is still to be read, has none.
 func fileWatchIdentity(info os.FileInfo) (fileWatchID, bool) {
 	v := reflect.ValueOf(info)

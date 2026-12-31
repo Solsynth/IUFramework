@@ -1,6 +1,6 @@
 # 文件监视
 
-watch 插件让页面监听应用授权的目录和文件的变化，例如编辑器中打开的项目。Go 代码和原生 UI 无需通过插件，可以直接调用 `iuf.WatchFiles`（见[监视文件](../native.md#监视文件)），插件底层也使用这个 API。
+watch 插件让页面监听应用授权的目录和文件的变化，例如编辑器中打开的项目。Go 代码和原生 UI 无需通过插件，可以直接调用 `watch.WatchFiles`（`src.solsynth.dev/islandui/iuf/watch`）（见[监视文件](../native.md#监视文件)），插件底层也使用这个 API。
 
 ## 设置
 
@@ -31,7 +31,7 @@ bun add @iuf-plugins/watch
 
 页面通过名称而非路径指定监视根，因此无法监视授权范围之外的内容。名称由小写字母、数字和短横线组成，并以字母开头。路径必须是绝对路径，且在 `iuf.Use` 运行时指向现有目录或文件，否则会 panic；`iuf.Use` 会解析路径中的符号链接，例如 macOS 的 `/tmp`。未配置监视根的 `watch.Plugin` 不允许页面监视任何内容。
 
-`Recursive` 允许页面监视子目录及其内容；未设置时，只能监视根目录本身及其直接包含的文件。`Ignore` 按相对于根的路径排除文件和目录，与 `iuf.FileWatchOptions.Ignore` 相同：被排除的目录（如 `node_modules`）不会被打开，也不计入监视条目上限（`MaxEntries`：8192，macOS 上为 65536）。
+`Recursive` 允许页面监视子目录及其内容；未设置时，只能监视根目录本身及其直接包含的文件。`Ignore` 按相对于根的路径排除文件和目录，与 `watch.FileWatchOptions.Ignore` 相同：被排除的目录（如 `node_modules`）不会被打开，也不计入监视条目上限（`MaxEntries`：8192，macOS 上为 65536）。
 
 ```go
 "project": {Path: projectDir, Recursive: true, Ignore: func(p string, isDir bool) bool {

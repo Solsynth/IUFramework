@@ -2,7 +2,7 @@
 
 The watch plugin lets pages follow changes to the directories and files
 the app lets them watch, such as a project open in an editor. Go code and
-native UI don't need it: they call `iuf.WatchFiles` directly (see
+native UI don't need it: they call `watch.WatchFiles` (`src.solsynth.dev/islandui/iuf/watch`) directly (see
 [Watching files](../native.md#watching-files)), which the plugin uses too.
 
 ## Set up
@@ -43,7 +43,7 @@ nothing.
 `Recursive` lets pages watch the directories in the directory too, and
 what is in them; without it they can watch the directory itself and the
 files in it. `Ignore` leaves out files and directories, by their path
-relative to the root, as `iuf.FileWatchOptions.Ignore` does: a directory
+relative to the root, as `watch.FileWatchOptions.Ignore` does: a directory
 it ignores, as `node_modules`, is never opened, and doesn't count in the
 entries a watch may cover (`MaxEntries`: 8192, or 65536 on macOS).
 

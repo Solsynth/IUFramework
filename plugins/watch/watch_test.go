@@ -11,18 +11,18 @@ import (
 	"testing"
 	"time"
 
-	"src.solsynth.dev/islandui/iuf"
+	iufwatch "src.solsynth.dev/islandui/iuf/watch"
 )
 
 type fakeWatcher struct {
 	root    string
 	once    sync.Once
 	closed  chan struct{}
-	batches [][]iuf.FileEvent
+	batches [][]iufwatch.FileEvent
 	err     error
 }
 
-func (w *fakeWatcher) Next(context.Context) ([]iuf.FileEvent, error) {
+func (w *fakeWatcher) Next(context.Context) ([]iufwatch.FileEvent, error) {
 	if len(w.batches) > 0 {
 		b := w.batches[0]
 		w.batches = w.batches[1:]
@@ -75,14 +75,14 @@ func collect(s *service, ctx context.Context, page any, req request) []result {
 
 type result struct {
 	Type          string
-	Events        []iuf.FileEvent
+	Events        []iufwatch.FileEvent
 	Code, Message string
 }
 
 func TestStreamReadyAndCleanup(t *testing.T) {
 	s, dir, page := pluginFixture(t, Options{})
-	w := &fakeWatcher{root: dir, closed: make(chan struct{}), batches: [][]iuf.FileEvent{{{Op: iuf.FileCreate, Path: "a"}, {Op: iuf.FileWrite, Path: "b"}}}}
-	s.factory = func(_ context.Context, path string, o iuf.FileWatchOptions) (watcher, error) {
+	w := &fakeWatcher{root: dir, closed: make(chan struct{}), batches: [][]iufwatch.FileEvent{{{Op: iufwatch.FileCreate, Path: "a"}, {Op: iufwatch.FileWrite, Path: "b"}}}}
+	s.factory = func(_ context.Context, path string, o iufwatch.FileWatchOptions) (watcher, error) {
 		if path != dir || o.Debounce != -time.Millisecond {
 			t.Fatalf("watch %s %+v", path, o)
 		}
@@ -102,15 +102,15 @@ func TestStreamReadyAndCleanup(t *testing.T) {
 
 func TestStreamSanitizesFailures(t *testing.T) {
 	s, _, page := pluginFixture(t, Options{})
-	s.factory = func(context.Context, string, iuf.FileWatchOptions) (watcher, error) {
+	s.factory = func(context.Context, string, iufwatch.FileWatchOptions) (watcher, error) {
 		return nil, &os.PathError{Op: "watch", Path: "/secret/private", Err: errors.New("secret")}
 	}
 	parts := collect(s, context.Background(), page, request{Root: "project"})
 	if len(parts) != 1 || parts[0].Type != "error" || parts[0].Code != "io" || strings.Contains(parts[0].Message, "secret") {
 		t.Fatalf("parts %+v", parts)
 	}
-	s.factory = func(context.Context, string, iuf.FileWatchOptions) (watcher, error) {
-		return nil, iuf.ErrWatchLimit
+	s.factory = func(context.Context, string, iufwatch.FileWatchOptions) (watcher, error) {
+		return nil, iufwatch.ErrWatchLimit
 	}
 	if parts := collect(s, context.Background(), page, request{Root: "project"}); parts[0].Code != "limit" {
 		t.Fatalf("parts %+v", parts)
@@ -125,7 +125,7 @@ func TestPermissionsAndQuota(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "file"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	s.factory = func(context.Context, string, iuf.FileWatchOptions) (watcher, error) {
+	s.factory = func(context.Context, string, iufwatch.FileWatchOptions) (watcher, error) {
 		t.Fatal("unauthorized factory call")
 		return nil, nil
 	}
@@ -137,7 +137,7 @@ func TestPermissionsAndQuota(t *testing.T) {
 		}
 	}
 	block := make(chan struct{})
-	s.factory = func(_ context.Context, path string, _ iuf.FileWatchOptions) (watcher, error) {
+	s.factory = func(_ context.Context, path string, _ iufwatch.FileWatchOptions) (watcher, error) {
 		return &fakeWatcher{root: path, closed: make(chan struct{}), err: errors.New("blocked")}, nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -188,7 +188,7 @@ func TestPaths(t *testing.T) {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	var watched []string
-	s.factory = func(_ context.Context, path string, _ iuf.FileWatchOptions) (watcher, error) {
+	s.factory = func(_ context.Context, path string, _ iufwatch.FileWatchOptions) (watcher, error) {
 		watched = append(watched, path)
 		return &fakeWatcher{root: path, closed: make(chan struct{})}, nil
 	}
@@ -210,7 +210,7 @@ func TestPaths(t *testing.T) {
 	// What Ignore is asked is relative to the root.
 	var asked string
 	s.opts.Roots["project"] = Root{Path: dir, Recursive: true, Ignore: func(p string, isDir bool) bool { asked = p; return false }}
-	s.factory = func(_ context.Context, path string, o iuf.FileWatchOptions) (watcher, error) {
+	s.factory = func(_ context.Context, path string, o iufwatch.FileWatchOptions) (watcher, error) {
 		o.Ignore("c", true)
 		return &fakeWatcher{root: path, closed: make(chan struct{})}, nil
 	}
@@ -239,7 +239,7 @@ func TestAllowAndResolve(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(picked, "secret"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	s.factory = func(_ context.Context, path string, _ iuf.FileWatchOptions) (watcher, error) {
+	s.factory = func(_ context.Context, path string, _ iufwatch.FileWatchOptions) (watcher, error) {
 		return &fakeWatcher{root: path, closed: make(chan struct{})}, nil
 	}
 	if parts := collect(s, context.Background(), page, request{Root: "picked", Recursive: true}); parts[0].Type != "ready" {
@@ -340,7 +340,7 @@ func TestFileRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, _, page := pluginFixture(t, Options{Roots: map[string]Root{"settings": {Path: file}}})
-	s.factory = func(_ context.Context, path string, _ iuf.FileWatchOptions) (watcher, error) {
+	s.factory = func(_ context.Context, path string, _ iufwatch.FileWatchOptions) (watcher, error) {
 		return &fakeWatcher{root: path, closed: make(chan struct{})}, nil
 	}
 	if err := os.WriteFile(file+".tmp", []byte("{}"), 0600); err != nil {
@@ -368,7 +368,7 @@ func TestFileRoot(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(file, "child"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	s.factory = func(context.Context, string, iuf.FileWatchOptions) (watcher, error) {
+	s.factory = func(context.Context, string, iufwatch.FileWatchOptions) (watcher, error) {
 		t.Fatal("a file root replaced by a directory reached the watcher")
 		return nil, nil
 	}

@@ -15,8 +15,6 @@ import (
 	"src.solsynth.dev/islandui/iuf/internal/surface"
 )
 
-var errLoopStopped = errors.New("iuf: the event loop has stopped")
-
 // ShellModule integrates with the desktop environment.
 type ShellModule struct{}
 

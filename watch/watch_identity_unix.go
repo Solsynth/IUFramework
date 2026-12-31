@@ -1,6 +1,6 @@
 //go:build !windows && !plan9
 
-package iuf
+package watch
 
 import (
 	"os"

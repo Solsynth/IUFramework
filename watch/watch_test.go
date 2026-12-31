@@ -1,6 +1,6 @@
 //go:build !js
 
-package iuf
+package watch
 
 import (
 	"context"
@@ -20,10 +20,22 @@ import (
 	"testing"
 	"time"
 
+	"src.solsynth.dev/islandui/iuf/internal/appbackend"
 	"src.solsynth.dev/islandui/iuf/internal/fake"
+	"src.solsynth.dev/islandui/iuf/internal/hooks"
 	"src.solsynth.dev/islandui/iuf/internal/platform"
+	"src.solsynth.dev/islandui/iuf/internal/statid"
 	"src.solsynth.dev/islandui/iuf/internal/wait"
 )
+
+// fb is the fake backend the tests run on.
+var fb = fake.New()
+
+func init() {
+	appbackend.Once.Do(func() { appbackend.Backend = fb })
+	// The tests watch files without an app running.
+	hooks.NeedsApp = func(string) {}
+}
 
 // fileWatchTestNotice reports notice for the target at path, found by
 // path: on Windows the root's parent is enrolled before the root, so IDs
@@ -863,7 +875,7 @@ func fileWatchTestInfos(t testing.TB, dir string) []os.FileInfo {
 		if err != nil {
 			t.Fatal(err)
 		}
-		infos = append(infos, StatIdentity(info))
+		infos = append(infos, statid.Identity(info))
 	}
 	if err := os.Rename(filepath.Join(dir, "a"), filepath.Join(dir, "a2")); err != nil {
 		t.Fatal(err)
@@ -877,7 +889,7 @@ func fileWatchTestInfos(t testing.TB, dir string) []os.FileInfo {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return append(infos, StatIdentity(info))
+	return append(infos, statid.Identity(info))
 }
 
 // The identity rename pairing looks up is what os.SameFile compares.
@@ -1543,7 +1555,7 @@ func BenchmarkFileWatchScan(b *testing.B) {
 	fb.FileWatchNoFiles = true
 	defer func() { fb.FileWatchNoFiles = false }()
 	start := func(b *testing.B) (*fileWatchScan, func()) {
-		native, err := backend().NewFileWatch(func(platform.FileWatchNotice) {})
+		native, err := appbackend.Get().NewFileWatch(func(platform.FileWatchNotice) {})
 		if err != nil {
 			b.Fatal(err)
 		}
