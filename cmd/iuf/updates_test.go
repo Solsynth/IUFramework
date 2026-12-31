@@ -243,7 +243,7 @@ func TestPostQuantumUpdateKeys(t *testing.T) {
 	if got := updateTags(c); !slices.Equal(got, []string{updatesTag, updatesPQTag}) {
 		t.Errorf("tags = %v", got)
 	}
-	if flags := updateFlags(c, "linux-amd64"); !strings.Contains(flags, "iuf.packageUpdateKeys=ml-dsa-44:"+mlPub+",slh-dsa-sha2-128f:"+slhPub) {
+	if flags := updateFlags(c, "linux-amd64"); !strings.Contains(flags, "internal/core.packageUpdateKeys=ml-dsa-44:"+mlPub+",slh-dsa-sha2-128f:"+slhPub) {
 		t.Errorf("flags = %s", flags)
 	}
 

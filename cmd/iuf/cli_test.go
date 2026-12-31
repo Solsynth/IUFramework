@@ -469,15 +469,15 @@ func main() {
 func TestPackageFlags(t *testing.T) {
 	c := &Config{Name: "Bob's App", Version: "1.0.0", Identifier: "com.example.bob", URLSchemes: []string{"bob", "bob-dev"}}
 	got := packageFlags(c, "")
-	want := ` -X "src.solsynth.dev/islandui/iuf.packageName=Bob's App" -X src.solsynth.dev/islandui/iuf.packageVersion=1.0.0` +
-		` -X src.solsynth.dev/islandui/iuf.packageIdentifier=com.example.bob -X src.solsynth.dev/islandui/iuf.packageURLSchemes=bob,bob-dev`
+	want := ` -X "src.solsynth.dev/islandui/iuf/internal/core.packageName=Bob's App" -X src.solsynth.dev/islandui/iuf/internal/core.packageVersion=1.0.0` +
+		` -X src.solsynth.dev/islandui/iuf/internal/core.packageIdentifier=com.example.bob -X src.solsynth.dev/islandui/iuf/internal/core.packageURLSchemes=bob,bob-dev`
 	if got != want {
 		t.Errorf("packageFlags =\n%s\nwant\n%s", got, want)
 	}
 	// Linux builds know the name of their desktop entry, the development
 	// app its own.
 	for want, c := range map[string]*Config{"bob-s-app": c, "bob-s-app-dev": devConfig(c), "bob": {Name: "Bob's App", Slug: "bob"}} {
-		if got := packageFlags(c, "linux"); !strings.Contains(got+" ", "iuf.packageSlug="+want+" ") {
+		if got := packageFlags(c, "linux"); !strings.Contains(got+" ", "internal/core.packageSlug="+want+" ") {
 			t.Errorf("packageFlags on Linux =\n%s\nwant the slug %s", got, want)
 		}
 	}

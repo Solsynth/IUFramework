@@ -172,14 +172,14 @@ func updateFlags(c *Config, target string) string {
 	if c.Updates == nil {
 		return ""
 	}
-	flags := " -X " + ldflagsQuote("src.solsynth.dev/islandui/iuf.packageUpdateFeed="+c.updateFeed(target)) +
-		" -X src.solsynth.dev/islandui/iuf.packageUpdateKey=" + c.Updates.PublicKey +
-		" -X src.solsynth.dev/islandui/iuf.packageUpdateTarget=" + target
+	flags := " -X " + ldflagsQuote("src.solsynth.dev/islandui/iuf/internal/core.packageUpdateFeed="+c.updateFeed(target)) +
+		" -X src.solsynth.dev/islandui/iuf/internal/core.packageUpdateKey=" + c.Updates.PublicKey +
+		" -X src.solsynth.dev/islandui/iuf/internal/core.packageUpdateTarget=" + target
 	if len(c.Updates.PublicKeys) > 0 {
-		flags += " -X " + ldflagsQuote("src.solsynth.dev/islandui/iuf.packageUpdateKeys="+pq.FormatKeys(c.Updates.PublicKeys))
+		flags += " -X " + ldflagsQuote("src.solsynth.dev/islandui/iuf/internal/core.packageUpdateKeys="+pq.FormatKeys(c.Updates.PublicKeys))
 	}
 	if goarch, ok := strings.CutPrefix(target, "linux-"); ok && appImageArch[goarch] != "" && c.Linux.builds("appimage") {
-		flags += " -X src.solsynth.dev/islandui/iuf.packageAppImage=1"
+		flags += " -X src.solsynth.dev/islandui/iuf/internal/core.packageAppImage=1"
 	}
 	return flags
 }

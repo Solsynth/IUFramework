@@ -343,25 +343,25 @@ func TestWebLDFlags(t *testing.T) {
 		},
 	}
 	prod := webLDFlags(c, false)
-	wantProd := `-s -w -X "src.solsynth.dev/islandui/iuf.packageName=Bob's Web App"` +
-		` -X src.solsynth.dev/islandui/iuf.packageVersion=2.3.4` +
-		` -X src.solsynth.dev/islandui/iuf.packageIdentifier=com.example.webmeta` +
-		` -X src.solsynth.dev/islandui/iuf.packageURLSchemes=webmeta` +
-		` -X src.solsynth.dev/islandui/iuf.packageFileExtensions=txt` +
-		` -X src.solsynth.dev/islandui/iuf.production=1`
+	wantProd := `-s -w -X "src.solsynth.dev/islandui/iuf/internal/core.packageName=Bob's Web App"` +
+		` -X src.solsynth.dev/islandui/iuf/internal/core.packageVersion=2.3.4` +
+		` -X src.solsynth.dev/islandui/iuf/internal/core.packageIdentifier=com.example.webmeta` +
+		` -X src.solsynth.dev/islandui/iuf/internal/core.packageURLSchemes=webmeta` +
+		` -X src.solsynth.dev/islandui/iuf/internal/core.packageFileExtensions=txt` +
+		` -X src.solsynth.dev/islandui/iuf/internal/core.production=1`
 	if prod != wantProd {
 		t.Errorf("webLDFlags(false) =\n%s\nwant\n%s", prod, wantProd)
 	}
 	dev := webLDFlags(c, true)
-	if strings.Contains(dev, "iuf.production=1") {
+	if strings.Contains(dev, "internal/core.production=1") {
 		t.Errorf("webLDFlags(true) sets production=1: %s", dev)
 	}
 	if !strings.Contains(dev, `packageName=Bob's Web App`) || !strings.Contains(dev, "packageVersion=2.3.4") {
 		t.Errorf("webLDFlags(true) lacks package metadata: %s", dev)
 	}
-	t.Setenv("IUF_LDFLAGS", "-X src.solsynth.dev/islandui/iuf.packageVersion=override")
+	t.Setenv("IUF_LDFLAGS", "-X src.solsynth.dev/islandui/iuf/internal/core.packageVersion=override")
 	withExtra := webLDFlags(c, false)
-	if !strings.HasSuffix(withExtra, " -X src.solsynth.dev/islandui/iuf.packageVersion=override") {
+	if !strings.HasSuffix(withExtra, " -X src.solsynth.dev/islandui/iuf/internal/core.packageVersion=override") {
 		t.Errorf("IUF_LDFLAGS did not come last: %s", withExtra)
 	}
 }

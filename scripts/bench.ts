@@ -254,7 +254,7 @@ async function measureApps(
     for (const app of apps) {
       if (!existsSync(join("examples", app))) continue;
       const bin = join(dir, goos === "windows" ? app + ".exe" : app);
-      const ldflags = "-s -w -X src.solsynth.dev/islandui/iuf.production=1" + (goos === "windows" ? " -H=windowsgui" : "");
+      const ldflags = "-s -w -X src.solsynth.dev/islandui/iuf/internal/core.production=1" + (goos === "windows" ? " -H=windowsgui" : "");
       output(["go", "build", "-trimpath", "-tags", "iuf_noinspector", "-ldflags", ldflags, "-o", bin, "./examples/" + app]);
       size[app] = { bytes: (await stat(bin)).size };
       bins.push(bin);

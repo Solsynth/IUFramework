@@ -216,7 +216,7 @@ func build(root, bin, f string) (string, error) {
 	var cmd *exec.Cmd
 	if f == "iuf" {
 		cmd = exec.Command("go", "build", "-trimpath", "-tags", "iuf_noinspector",
-			"-ldflags", "-s -w -X src.solsynth.dev/islandui/iuf.production=1", "-o", path, "./benchmarks/iuf")
+			"-ldflags", "-s -w -X src.solsynth.dev/islandui/iuf/internal/core.production=1", "-o", path, "./benchmarks/iuf")
 		cmd.Dir = root
 	} else {
 		cmd = exec.Command("cargo", "build", "--release", "--locked")

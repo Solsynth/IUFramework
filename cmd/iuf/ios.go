@@ -109,7 +109,7 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
 	lib := filepath.Join(work, "libapp.a")
 	ldflags := "-s -w" + packageFlags(dc, "ios")
 	if !opts.debug {
-		ldflags += " -X src.solsynth.dev/islandui/iuf.production=1"
+		ldflags += " -X src.solsynth.dev/islandui/iuf/internal/core.production=1"
 	}
 	ldflags += extraLDFlags()
 	flags := []string{"-trimpath", "-buildmode=c-archive", "-ldflags", ldflags}

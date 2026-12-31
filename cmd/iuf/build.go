@@ -288,7 +288,7 @@ func buildPlatform(c *Config, goos, goarch string, opts buildOptions) ([]string,
 	}
 	ldflags := "-s -w" + packageFlags(c, goos) + updateFlags(c, target)
 	if !opts.debug {
-		ldflags += " -X src.solsynth.dev/islandui/iuf.production=1"
+		ldflags += " -X src.solsynth.dev/islandui/iuf/internal/core.production=1"
 	}
 	if goos == "windows" {
 		// A GUI app, not a console one.
@@ -675,7 +675,7 @@ func packageFlags(c *Config, platform string) string {
 		{"packageFileExtensions", strings.Join(c.fileExtensions(platform), ",")},
 	} {
 		if v[1] != "" {
-			b.WriteString(" -X " + ldflagsQuote("src.solsynth.dev/islandui/iuf."+v[0]+"="+v[1]))
+			b.WriteString(" -X " + ldflagsQuote("src.solsynth.dev/islandui/iuf/internal/core."+v[0]+"="+v[1]))
 		}
 	}
 	return b.String()

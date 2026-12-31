@@ -202,7 +202,7 @@ func (t *androidToolchain) buildGo(ctx context.Context, c, dc *Config, tk *task,
 	}
 	ldflags := "-s -w" + packageFlags(dc, "android")
 	if !opts.debug {
-		ldflags += " -X src.solsynth.dev/islandui/iuf.production=1"
+		ldflags += " -X src.solsynth.dev/islandui/iuf/internal/core.production=1"
 	}
 	ldflags += " -X " + ldflagsQuote("runtime.godebugDefault="+androidGodebugDefault(ctx, c, env, buildFlags))
 	ldflags += extraLDFlags()

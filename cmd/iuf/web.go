@@ -141,7 +141,7 @@ func webIcon(c *Config) ([]byte, error) {
 func webLDFlags(c *Config, debug bool) string {
 	ldflags := "-s -w" + packageFlags(c, "js")
 	if !debug {
-		ldflags += " -X src.solsynth.dev/islandui/iuf.production=1"
+		ldflags += " -X src.solsynth.dev/islandui/iuf/internal/core.production=1"
 	}
 	return ldflags + extraLDFlags()
 }

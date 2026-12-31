@@ -72,7 +72,7 @@ type generator struct {
 // imports that type instead of declaring one, which their JSON methods
 // would leave unknown.
 var runtimeTypes = map[string]string{
-	"src.solsynth.dev/islandui/iuf.ThemePreferences": "ThemePreferences",
+	"src.solsynth.dev/islandui/iuf/internal/core.ThemePreferences": "ThemePreferences",
 }
 
 // runtimeSentinel reserves imported and built-in type names in

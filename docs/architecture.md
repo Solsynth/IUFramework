@@ -54,7 +54,8 @@ framework safely. Read it before changing anything under `internal/`.
 ## Repository layout
 
 ```
-.                       package iuf: the public API
+.                       package iuf: the public API — aliases.go re-exports internal/core, doc.go documents it
+├── internal/core/      the implementation of package iuf: every file listed next as the root's, up to the feature packages
 ├── app.go              lifecycle, quit sequence, Dock, paths (paths.go)
 ├── window.go           Window: its struct, the registry and NewWindow
 ├── window_options.go   WindowOptions, WindowState and the other window types
@@ -7349,8 +7350,8 @@ To check a change, build both apps as the benchmarks do, before and
 after, on each platform it touches:
 
 ```sh
-go build -trimpath -tags iuf_noinspector -ldflags "-s -w -X src.solsynth.dev/islandui/iuf.production=1" -o /tmp/counter-native ./examples/counter-native
-GOOS=windows go build -trimpath -tags iuf_noinspector -ldflags "-s -w -H=windowsgui -X src.solsynth.dev/islandui/iuf.production=1" -o /tmp/hello.exe ./examples/hello
+go build -trimpath -tags iuf_noinspector -ldflags "-s -w -X src.solsynth.dev/islandui/iuf/internal/core.production=1" -o /tmp/counter-native ./examples/counter-native
+GOOS=windows go build -trimpath -tags iuf_noinspector -ldflags "-s -w -H=windowsgui -X src.solsynth.dev/islandui/iuf/internal/core.production=1" -o /tmp/hello.exe ./examples/hello
 ```
 
 When an app grows, `go tool nm -size -sort size` on a build without `-s
