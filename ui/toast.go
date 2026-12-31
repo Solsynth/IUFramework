@@ -103,8 +103,9 @@ type toastEntry struct {
 	left   time.Duration
 	since  time.Time
 	cancel func()
-	// focused says the focus is on one of its buttons.
+	// focused and hovered say the focus or pointer is in this toast.
 	focused bool
+	hovered bool
 }
 
 func (c *Context) toaster() *toaster {
@@ -254,7 +255,10 @@ func (t ToastParts) button() Element {
 
 // custom makes a toast of ToastViewportBase.
 func (ts *toaster) custom(t *toastEntry) {
-	root := Column().Role(RoleStatus).Label(t.Title)
+	root := Column().Role(RoleStatus).Label(t.Title).OnHover(func(in bool) {
+		t.hovered = in
+		ts.timers()
+	})
 	root.OnKey(func(k KeyEvent) bool {
 		if k.Key == KeyEscape && k.Mods == 0 {
 			ts.close(t)
@@ -357,9 +361,9 @@ func (ts *toaster) timers() {
 	e := ts.c.e
 	now := e.clock()
 	list := ts.list.Peek()
-	// The focus in the toast it closed, as it went, no longer counts:
-	// in another, it does.
-	paused := ts.hover || slices.ContainsFunc(list, func(en *toastEntry) bool { return en.focused })
+	// The focus or pointer in the toast it closed, as it went, no longer
+	// counts: in another, it does.
+	paused := ts.hover || slices.ContainsFunc(list, func(en *toastEntry) bool { return en.focused || en.hovered })
 	for _, en := range list {
 		if en.left < 0 {
 			continue
