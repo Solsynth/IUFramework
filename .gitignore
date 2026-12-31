@@ -12,6 +12,12 @@ packages/cli/npm/*/bin/
 iuf.ts
 benchmarks/*/target/
 benchmarks/dashboard/*/target
+# Native module build assets (SwiftPM, Cargo, Gradle, Zig).
+.build/
+**/rust/target/
+**/kotlin/build/
+**/kotlin/.gradle/
+zig-out/
 
 # What Zig 0.16 fetches into the packages of native libraries.
 zig-pkg/
