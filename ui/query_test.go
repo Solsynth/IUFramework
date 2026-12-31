@@ -76,6 +76,23 @@ func landQ(t *testing.T, tt *Tester, c *qCall, r qReply) {
 	tt.Frame()
 }
 
+// landArgs answers n concurrent fetches by their argument, whatever order
+// they arrive in.
+func landArgs(t *testing.T, tt *Tester, f *qFetcher, n int, replies map[string]qReply) {
+	t.Helper()
+	calls := make([]*qCall, 0, n)
+	for range n {
+		c := f.next(t)
+		if _, ok := replies[c.arg]; !ok {
+			t.Fatalf("unexpected fetch of %q", c.arg)
+		}
+		calls = append(calls, c)
+	}
+	for _, c := range calls {
+		landQ(t, tt, c, replies[c.arg])
+	}
+}
+
 func TestQueryCacheHitSkipsLoadingAndFetch(t *testing.T) {
 	f := newQFetcher()
 	cache := NewQueryCache(QueryCacheConfig{StaleTime: NeverStale})
@@ -242,10 +259,7 @@ func TestQueryCacheInvalidateByPrefix(t *testing.T) {
 	}, 200, 200)
 	defer tt.Close()
 	// Two keys watched: two fetches.
-	first := f.next(t)
-	second := f.next(t)
-	landQ(t, tt, first, qReply{v: "p1"})
-	landQ(t, tt, second, qReply{v: "p2"})
+	landArgs(t, tt, f, 2, map[string]qReply{"1": {v: "p1"}, "2": {v: "p2"}})
 	if !tt.HasText("a p1") || !tt.HasText("b p2") {
 		t.Fatalf("texts %q after first load", tt.Texts())
 	}
@@ -254,11 +268,8 @@ func TestQueryCacheInvalidateByPrefix(t *testing.T) {
 	// Invalidate the whole post family: both seen keys refetch, nothing else.
 	cache.Invalidate(NewQueryKey("post"))
 	tt.Frame()
-	c1 := f.next(t)
-	c2 := f.next(t)
+	landArgs(t, tt, f, 2, map[string]qReply{"1": {v: "p1b"}, "2": {v: "p2b"}})
 	f.none(t)
-	landQ(t, tt, c1, qReply{v: "p1b"})
-	landQ(t, tt, c2, qReply{v: "p2b"})
 	if !tt.HasText("a p1b") || !tt.HasText("b p2b") {
 		t.Fatalf("texts %q after family invalidation", tt.Texts())
 	}
@@ -266,8 +277,11 @@ func TestQueryCacheInvalidateByPrefix(t *testing.T) {
 	// A narrower prefix touches only the matching key.
 	cache.Invalidate(NewQueryKey("post", "1"))
 	tt.Frame()
-	c1 = f.next(t)
+	c1 := f.next(t)
 	f.none(t)
+	if c1.arg != "1" {
+		t.Fatalf("invalidating post/1 fetched %q, want 1", c1.arg)
+	}
 	landQ(t, tt, c1, qReply{v: "p1c"})
 	if !tt.HasText("a p1c") || !tt.HasText("b p2b") {
 		t.Fatalf("texts %q after key invalidation", tt.Texts())
@@ -342,15 +356,14 @@ func TestQueryCacheSetDataSupersedesFetch(t *testing.T) {
 	defer tt.Close()
 	inFlight := f.next(t)
 	q.SetData("en", "optimistic")
-	tt.Frame()
-	if !tt.HasText("optimistic") {
-		t.Fatalf("texts %q after SetData", tt.Texts())
-	}
 	if v, ok := q.Peek("en"); !ok || v != "optimistic" {
 		t.Fatalf("Peek = %q, %v, want optimistic", v, ok)
 	}
-	// The fetch that was in flight lands late and is dropped.
-	landQ(t, tt, inFlight, qReply{v: "stale answer"})
+	// SetData cancels the fetch in flight; its dropped result posts once
+	// and must not replace the optimistic value.
+	wait.For(t, "the superseded fetch canceled", inFlight.ctx.Done())
+	wait.Until(t, "the canceled fetch posted", tt.h.pending)
+	tt.Frame()
 	if !tt.HasText("optimistic") || tt.HasText("stale answer") {
 		t.Fatalf("texts %q, want SetData to win", tt.Texts())
 	}
@@ -591,8 +604,11 @@ func TestQueryCacheRefreshCancelsInFlight(t *testing.T) {
 	tt.Frame()
 	second := f.next(t)
 	wait.For(t, "the superseded fetch canceled", first.ctx.Done())
-	landQ(t, tt, second, qReply{v: "two"})
-	if !tt.HasText("two") {
-		t.Fatalf("texts %q, want the refreshed value", tt.Texts())
-	}
+	// The canceled fetch posts its dropped result too, so frame until the
+	// refreshed one is in, whichever post lands first.
+	second.reply <- qReply{v: "two"}
+	wait.Until(t, "the refreshed value", func() bool {
+		tt.Frame()
+		return tt.HasText("two")
+	})
 }
