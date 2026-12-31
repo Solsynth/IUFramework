@@ -69,7 +69,7 @@ panel.OnBlur(panel.Hide) // the user went elsewhere
 
 ```go
 func show() {
-	d := iuf.Screen.DisplayNearestPoint(iuf.Screen.CursorScreenPoint())
+	d := screen.Screen.DisplayNearestPoint(screen.Screen.CursorScreenPoint())
 	w, h := panel.Size()
 	panel.SetPosition(d.WorkArea.X+(d.WorkArea.Width-w)/2, d.WorkArea.Y+(d.WorkArea.Height-h)/3)
 	app.query = ""

@@ -1,14 +1,47 @@
 //go:build !js
 
-package iuf
+package network
 
 import (
 	"encoding/json/v2"
+	"os"
 	"testing"
 
+	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/internal/appbackend"
+	"src.solsynth.dev/islandui/iuf/internal/fake"
+	"src.solsynth.dev/islandui/iuf/internal/mainloop"
 	"src.solsynth.dev/islandui/iuf/internal/platform"
 	"src.solsynth.dev/islandui/iuf/internal/wait"
 )
+
+// fb is the fake backend the tests run the app on.
+var fb *fake.Backend
+
+func TestMain(m *testing.M) {
+	fb = fake.New()
+	appbackend.Once.Do(func() { appbackend.Backend = fb })
+	iuf.App.SetName("IUFTest")
+	// Keep running when tests close their windows.
+	iuf.App.OnWindowAllClosed(func() {})
+	iuf.App.WhenReady(func() {
+		go func() { os.Exit(m.Run()) }()
+	})
+	if err := iuf.App.Run(); err != nil {
+		os.Stderr.WriteString(err.Error() + "\n")
+		os.Exit(1)
+	}
+}
+
+// onMain runs fn on the main thread and waits for it to return.
+func onMain(fn func()) { iuf.RunOnMain(fn) }
+
+// onMainValue is onMain for functions returning a value.
+func onMainValue[T any](fn func() T) T {
+	var v T
+	onMain(func() { v = fn() })
+	return v
+}
 
 func TestNetwork(t *testing.T) {
 	set := func(online, metered bool) {
@@ -28,7 +61,7 @@ func TestNetwork(t *testing.T) {
 	mainOK := true
 	off := Network.OnChanged(func(s NetworkStatus) {
 		got = append(got, s)
-		mainOK = mainOK && isMainThread()
+		mainOK = mainOK && mainloop.IsMainThread()
 	})
 	defer off()
 	wait.Until(t, "the backend asked to watch the network", func() bool { return onMainValue(func() bool { return fb.WatchingNetwork }) })

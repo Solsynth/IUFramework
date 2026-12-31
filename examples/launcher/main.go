@@ -24,6 +24,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/globalshortcut"
+	"src.solsynth.dev/islandui/iuf/screen"
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -221,7 +222,7 @@ func (l *launcher) icon(app iuf.InstalledApp) *ui.Bitmap {
 		return b
 	}
 	scale := 1.0
-	for _, d := range iuf.Screen.Displays() {
+	for _, d := range screen.Screen.Displays() {
 		scale = max(scale, d.ScaleFactor)
 	}
 	var bitmap *ui.Bitmap
@@ -322,7 +323,7 @@ func (l *launcher) load() {
 // show shows the panel on the display with the pointer, a third of the way
 // down, with an empty query.
 func (l *launcher) show() {
-	d := iuf.Screen.DisplayNearestPoint(iuf.Screen.CursorScreenPoint())
+	d := screen.Screen.DisplayNearestPoint(screen.Screen.CursorScreenPoint())
 	w, h := l.panel.Size()
 	l.panel.SetPosition(d.WorkArea.X+(d.WorkArea.Width-w)/2, d.WorkArea.Y+(d.WorkArea.Height-h)/3)
 	l.query.Set("")

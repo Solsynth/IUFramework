@@ -1,10 +1,14 @@
-package iuf
+// Package secrets keeps small secrets, such as access tokens and API keys, in the system's credential store: use Secrets.
+package secrets
 
 import (
 	"errors"
 	"fmt"
 	"strings"
 
+	"src.solsynth.dev/islandui/iuf/internal/appbackend"
+	"src.solsynth.dev/islandui/iuf/internal/hooks"
+	"src.solsynth.dev/islandui/iuf/internal/mainloop"
 	"src.solsynth.dev/islandui/iuf/internal/platform"
 )
 
@@ -178,7 +182,7 @@ func (s SecretsModule) Prompt(reason string) SecretsModule {
 // serviceName returns the store's service, after checking it.
 func (s SecretsModule) serviceName() (string, error) {
 	if s.service == "" {
-		return appID(), nil
+		return hooks.SecretsAppID(), nil
 	}
 	return s.service, checkSecretName("service", s.service)
 }
@@ -218,7 +222,7 @@ func (s SecretsModule) Set(key string, value []byte, options ...SecretOptions) e
 	default:
 		return fmt.Errorf("iuf: secret %q: unknown SecretPresence %d", key, o.Presence)
 	}
-	return offMain(func() error { return wrapSecretErr(backend().Secrets().SetSecret(service, key, value, o)) })
+	return mainloop.OffMain(func() error { return wrapSecretErr(appbackend.Get().Secrets().SetSecret(service, key, value, o)) })
 }
 
 // Get returns the secret stored under key, or ErrSecretNotFound. For a
@@ -238,8 +242,8 @@ func (s SecretsModule) Get(key string) ([]byte, error) {
 		v   []byte
 		err error
 	}
-	r := offMain(func() result {
-		v, err := backend().Secrets().Secret(service, key, s.prompt)
+	r := mainloop.OffMain(func() result {
+		v, err := appbackend.Get().Secrets().Secret(service, key, s.prompt)
 		return result{v, wrapSecretErr(err)}
 	})
 	return r.v, r.err
@@ -252,7 +256,7 @@ func (s SecretsModule) Delete(key string) error {
 	if err != nil {
 		return err
 	}
-	return offMain(func() error { return wrapSecretErr(backend().Secrets().DeleteSecret(service, key)) })
+	return mainloop.OffMain(func() error { return wrapSecretErr(appbackend.Get().Secrets().DeleteSecret(service, key)) })
 }
 
 // check checks key and returns the service.
@@ -284,18 +288,4 @@ func wrapSecretErr(err error) error {
 		return err
 	}
 	return fmt.Errorf("iuf: secrets: %w", err)
-}
-
-// offMain runs fn, which may block for long, e.g. while the system asks
-// the user something, without blocking the event loop: on the main thread
-// of a running app fn runs on another goroutine while await handles
-// native events. Elsewhere, before Run and after the loop stopped, it
-// runs fn directly.
-func offMain[T any](fn func() T) T {
-	if !isMainThread() || !App.initialized || loop.stopped() {
-		return fn()
-	}
-	ch := make(chan T, 1)
-	go func() { deliver(ch, fn()) }()
-	return await(ch)
 }

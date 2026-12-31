@@ -10,6 +10,7 @@ import (
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/internal/wait"
 	win "src.solsynth.dev/islandui/iuf/internal/windows"
+	"src.solsynth.dev/islandui/iuf/screen"
 	"src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -34,7 +35,7 @@ func nativeFrameRevealed(w *iuf.Window) (revealed bool) {
 }
 
 func TestContentWindowUncloaksBeforeBecomingChild(t *testing.T) {
-	work := iuf.Screen.PrimaryDisplay().WorkArea
+	work := screen.Screen.PrimaryDisplay().WorkArea
 	x, y := work.X+40, work.Y+40
 	parent := newWindow(t, iuf.WindowOptions{
 		X: x, Y: y, Width: 440, Height: 240, Frameless: true, AlwaysOnTop: true,

@@ -14,10 +14,10 @@ img, err := screencapture.Capture(ctx, screencapture.Source{}, screencapture.Opt
 
 ## 来源
 
-零值 `Source` 表示主显示器。`DisplaySource` 接受 `iuf.Screen.Displays` 中某个显示器的 ID，`WindowSource` 接受 `screencapture.Windows` 中某个窗口的 ID。`Windows` 列出屏幕上所有应用的窗口，最前面的排在最先，并带有标题、所属应用和位置：
+零值 `Source` 表示主显示器。`DisplaySource` 接受 `screen.Screen.Displays` 中某个显示器的 ID，`WindowSource` 接受 `screencapture.Windows` 中某个窗口的 ID。`Windows` 列出屏幕上所有应用的窗口，最前面的排在最先，并带有标题、所属应用和位置：
 
 ```go
-for _, d := range iuf.Screen.Displays() {
+for _, d := range screen.Screen.Displays() {
 	img, err := screencapture.Capture(ctx, screencapture.DisplaySource(d.ID), screencapture.Options{})
 	// ...
 }
@@ -79,7 +79,7 @@ Linux 每次捕获都在门户的对话框中询问：取消对话框会以 `scr
 | --- | --- | --- | --- |
 | 接口 | ScreenCaptureKit | Windows.Graphics.Capture | xdg-desktop-portal、PipeWire |
 | 最低版本 | macOS 12.3 | Windows 10 1903 | ScreenCast 门户 |
-| 显示器 | 按 `iuf.Display.ID` | 按 `iuf.Display.ID` | 用户选择 |
+| 显示器 | 按 `screen.Display.ID` | 按 `screen.Display.ID` | 用户选择 |
 | 窗口 | `Windows` | `Windows` | 用户选择 |
 | 询问 | 每个应用一次 | 从不 | 每次 |
 | `HideCursor` | 支持 | Windows 10 2004 | 门户支持时 |

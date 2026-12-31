@@ -1,7 +1,7 @@
 // Package preferences keeps small values of an app between its runs, as
 // UserDefaults and SharedPreferences do, on every platform: a JSON file in
 // the app's data directory, replaced whole, or in browsers the page's
-// localStorage, safe from any goroutine. For secrets use iuf.Secrets.
+// localStorage, safe from any goroutine. For secrets use secrets.Secrets.
 //
 //	var theme string
 //	preferences.Get("theme", &theme)

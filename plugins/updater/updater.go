@@ -45,6 +45,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/plugins/updater/internal/frontend"
+	"src.solsynth.dev/islandui/iuf/power"
 )
 
 // Options configure the plugin.
@@ -358,7 +359,7 @@ func (u *updater) start() {
 	u.running = true
 	u.mu.Unlock()
 	// Timers stop while the computer sleeps: check what is due on waking.
-	iuf.Power.OnResume(func() { go u.schedule() })
+	power.Power.OnResume(func() { go u.schedule() })
 	u.schedule()
 }
 

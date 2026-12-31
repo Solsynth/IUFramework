@@ -173,30 +173,6 @@ func sharedLink(raw string) string {
 	return s
 }
 
-// BatteryStatus is the state of a device's battery.
-type BatteryStatus struct {
-	// Level is from 0 to 1, or negative where it is not known, as on
-	// computers.
-	Level float64
-	// Charging is true while it is plugged in.
-	Charging bool
-	// LowPower is true in the system's low power mode: do less in the
-	// background, and animate less.
-	LowPower bool
-}
-
-// Battery tells the state of the battery, on phones and tablets.
-func (p *PowerModule) Battery() BatteryStatus {
-	needsApp("Power.Battery")
-	return onMainValue(func() BatteryStatus {
-		if d, ok := device(); ok {
-			b := d.Battery()
-			return BatteryStatus{Level: b.Level, Charging: b.Charging, LowPower: b.LowPower}
-		}
-		return BatteryStatus{Level: -1}
-	})
-}
-
 // BarItem is a button at the end of a window's navigation bar (Window.Push),
 // the system's own.
 type BarItem struct {

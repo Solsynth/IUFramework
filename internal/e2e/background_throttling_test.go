@@ -14,6 +14,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/internal/wait"
+	"src.solsynth.dev/islandui/iuf/screen"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 
@@ -133,7 +134,7 @@ func TestBackgroundThrottling(t *testing.T) {
 				}
 			}
 		}}, state{"covered", func(t *testing.T, ws []*iuf.Window) func() {
-			d := iuf.Screen.PrimaryDisplay()
+			d := screen.Screen.PrimaryDisplay()
 			cover := iuf.NewWindow(iuf.WindowOptions{Title: "Cover", Frameless: true,
 				X: d.Bounds.X, Y: d.Bounds.Y, Width: d.Bounds.Width, Height: d.Bounds.Height, AlwaysOnTop: true,
 				Content: ui.View(func() { ui.Text("Cover") })})

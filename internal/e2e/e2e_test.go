@@ -36,7 +36,9 @@ import (
 	"src.solsynth.dev/islandui/iuf/globalshortcut"
 	"src.solsynth.dev/islandui/iuf/internal/jsexpr"
 	"src.solsynth.dev/islandui/iuf/internal/wait"
+	"src.solsynth.dev/islandui/iuf/power"
 	"src.solsynth.dev/islandui/iuf/protocol"
+	"src.solsynth.dev/islandui/iuf/screen"
 	"src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -375,7 +377,7 @@ func beforeRun(source iuf.ThemeSource) {
 	fmt.Println("locale:", iuf.App.Locale() != "")
 	// Asked before the first window, which may then show native UI.
 	fmt.Println("webview:", iuf.WebViewAvailable())
-	iuf.Power.IsOnBattery()
+	power.Power.IsOnBattery()
 	styled := gtkCSSBeforeRun()
 	for _, c := range beforeRunCalls {
 		func() {
@@ -1496,7 +1498,7 @@ func TestRestoreMaximizedCaptionless(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("IUF fits the client area of maximized windows without a caption on Windows only")
 	}
-	for i, d := range iuf.Screen.Displays() {
+	for i, d := range screen.Screen.Displays() {
 		w := newWindow(t, iuf.WindowOptions{TitleBarStyle: iuf.TitleBarHidden, Content: ui.View(func() {
 			ui.Text("Maximized")
 		})})
@@ -2027,7 +2029,7 @@ func TestWindowOnEveryDisplay(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("Windows puts displays of different scales in one space of DIPs")
 	}
-	displays := iuf.Screen.Displays()
+	displays := screen.Screen.Displays()
 	for i, a := range displays {
 		for j, b := range displays[i+1:] {
 			p, q := a.Bounds, b.Bounds
@@ -2036,7 +2038,7 @@ func TestWindowOnEveryDisplay(t *testing.T) {
 			}
 		}
 	}
-	at := func(d iuf.Display, dx, dy int) iuf.Rectangle {
+	at := func(d screen.Display, dx, dy int) iuf.Rectangle {
 		return iuf.Rectangle{X: d.WorkArea.X + dx, Y: d.WorkArea.Y + dy, Width: min(400, d.WorkArea.Width-2*dx), Height: min(300, d.WorkArea.Height-2*dy)}
 	}
 	for i, d := range displays {
@@ -2045,7 +2047,7 @@ func TestWindowOnEveryDisplay(t *testing.T) {
 		if b := w.Bounds(); b != want {
 			t.Errorf("a window created on display %d (scale %v): bounds %+v, want %+v", i, d.ScaleFactor, b, want)
 		}
-		if on := iuf.Screen.DisplayMatching(w.Bounds()); on.ID != d.ID {
+		if on := screen.Screen.DisplayMatching(w.Bounds()); on.ID != d.ID {
 			t.Errorf("a window created on display %d is on display %+v", i, on)
 		}
 		for j, e := range displays {
@@ -2165,7 +2167,7 @@ func TestMaximizedAtTheWorkArea(t *testing.T) {
 		t.Skip("maximizing needs a window manager, which Xvfb lacks")
 	}
 	var work iuf.Rectangle
-	for _, d := range iuf.Screen.Displays() {
+	for _, d := range screen.Screen.Displays() {
 		if d.Primary {
 			work = d.WorkArea
 		}
@@ -2581,10 +2583,10 @@ func TestOpenAtLogin(t *testing.T) {
 }
 
 func TestPower(t *testing.T) {
-	off := iuf.Power.OnSuspend(func() {})
+	off := power.Power.OnSuspend(func() {})
 	defer off()
 	const reason = "IUF e2e keeps the display on"
-	release := iuf.Power.KeepAwake(reason, true)
+	release := power.Power.KeepAwake(reason, true)
 	assertions := func() string {
 		out, _ := exec.Command("pmset", "-g", "assertions").Output()
 		return string(out)
@@ -2599,13 +2601,13 @@ func TestPower(t *testing.T) {
 	// KeepRunning keeps App Nap off, and the computer free to sleep: no
 	// assertion keeps it awake.
 	const running = "IUF e2e keeps running"
-	release = iuf.Power.KeepRunning(running)
+	release = power.Power.KeepRunning(running)
 	if runtime.GOOS == "darwin" && strings.Contains(assertions(), running) {
 		t.Error("KeepRunning keeps the computer awake")
 	}
 	release()
-	t.Logf("on battery: %v, idle: %v", iuf.Power.IsOnBattery(), iuf.Power.IdleTime())
-	if idle := iuf.Power.IdleTime(); idle < 0 || runtime.GOOS == "darwin" && idle == 0 {
+	t.Logf("on battery: %v, idle: %v", power.Power.IsOnBattery(), power.Power.IdleTime())
+	if idle := power.Power.IdleTime(); idle < 0 || runtime.GOOS == "darwin" && idle == 0 {
 		t.Errorf("idle time = %v", idle)
 	}
 }
@@ -3125,7 +3127,7 @@ func TestMenuAndClipboard(t *testing.T) {
 	if got := iuf.Clipboard.ReadText(); got != "iuf clipboard ✓" {
 		t.Errorf("clipboard = %q", got)
 	}
-	if ds := iuf.Screen.Displays(); len(ds) == 0 || ds[0].Bounds.Width == 0 {
+	if ds := screen.Screen.Displays(); len(ds) == 0 || ds[0].Bounds.Width == 0 {
 		t.Errorf("displays = %+v", ds)
 	}
 }
@@ -3660,7 +3662,7 @@ func TestFirstClick(t *testing.T) {
 // deviceScale returns the device pixels per DIP of the display w shows on.
 func deviceScale(w *iuf.Window) float64 {
 	b := w.Bounds()
-	return iuf.Screen.DisplayNearestPoint(iuf.Point{X: b.X + b.Width/2, Y: b.Y + b.Height/2}).ScaleFactor
+	return screen.Screen.DisplayNearestPoint(iuf.Point{X: b.X + b.Width/2, Y: b.Y + b.Height/2}).ScaleFactor
 }
 
 // TestContentWindowTextSelection drags across independently laid-out

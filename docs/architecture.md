@@ -80,7 +80,7 @@ framework safely. Read it before changing anything under `internal/`.
 ├── cookies.go          Cookies: the pages' cookies, checked, keyed by name, domain and path, filtered by CookieFilter
 ├── session.go          Session: website data stores chosen per page (PageOptions.Session), ClearData by kind
 ├── recent_docs.go jumplist.go: recent documents (Open Recent and the system's lists), the jump list
-├── dialog.go shell.go clipboard_module.go screen.go theme.go tray.go notifications.go clipboard.go: dialogs, shell, clipboard, screen, theme, tray, notifications
+├── dialog.go shell.go clipboard_module.go theme.go tray.go notifications.go clipboard.go: dialogs, shell, clipboard, theme, tray, notifications
 ├── document*.go        NewDocuments: documents, their saving, recovery copies, watches, menus
 ├── loop.go             main-thread queue: postMain / onMain / await
 ├── events.go           listener lists and the Preventable event types
@@ -172,6 +172,10 @@ framework safely. Read it before changing anything under `internal/`.
 ├── transfer/           immutable data items, representations, lazy providers and drag effects
 ├── netproxy/           the proxy of the system's settings, for Go's HTTP clients
 ├── watch/              WatchFiles: file watches, and what a watch saw of its directory
+├── screen/             Screen: connected displays
+├── network/            Network: whether the computer is online, metered
+├── power/              Power: suspend, resume, lock screen, keeping the computer awake, battery
+├── secrets/            Secrets: small secrets in the system's credential store
 ├── nowplaying/         NowPlaying: what an app plays, where the system shows media (MPNowPlayingInfoCenter, SMTC, MPRIS)
 ├── globalshortcut/     GlobalShortcut: system wide keyboard shortcuts that work in the background
 ├── protocol/           custom schemes served by net/http handlers, FileServer

@@ -24,12 +24,12 @@ and shows what it took.
 ## Sources
 
 The zero `Source` is the main display. `DisplaySource` takes the ID of
-one of `iuf.Screen.Displays`, and `WindowSource` the ID of one of
+one of `screen.Screen.Displays`, and `WindowSource` the ID of one of
 `screencapture.Windows`, the windows of every app on the screen, front
 first, with their titles, their apps and where they are:
 
 ```go
-for _, d := range iuf.Screen.Displays() {
+for _, d := range screen.Screen.Displays() {
 	img, err := screencapture.Capture(ctx, screencapture.DisplaySource(d.ID), screencapture.Options{})
 	// ...
 }
@@ -118,7 +118,7 @@ come through PipeWire.
 | --- | --- | --- | --- |
 | API | ScreenCaptureKit | Windows.Graphics.Capture | xdg-desktop-portal, PipeWire |
 | Since | macOS 12.3 | Windows 10, 1903 | the ScreenCast portal |
-| Displays | by `iuf.Display.ID` | by `iuf.Display.ID` | the user picks |
+| Displays | by `screen.Display.ID` | by `screen.Display.ID` | the user picks |
 | Windows | `Windows` | `Windows` | the user picks |
 | Asks | once for the app | never | each time |
 | `HideCursor` | yes | Windows 10, 2004 | if the portal can |

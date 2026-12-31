@@ -179,7 +179,7 @@ win.Focus()             // Blur, IsFocused
 inner := max(win.CornerRadius()-8, 0) // a card 8 DIPs in from the edges
 ```
 
-尺寸和位置以窗口的 DIP 计，无论其页面（`Page.SetZoomFactor`）或其[原生 UI](ui/windows.md#10-尚未提供)的缩放如何：在 1.25 的缩放下，1000 DIP 的页面区域显示页面的 800 个 CSS 像素，或视图的 800 个 DIP。`Bounds`、`ContentBounds`、`Size`、`ContentSize` 和 `Position` 会读回这些值；[`iuf.Screen`](native.md#显示器) 告诉你显示器的位置。`Bounds` 是整个窗口的边界，包括标题栏和边框（在 Linux X11 上是窗口管理器的框架），`ContentBounds` 则是页面或原生 UI 显示的区域（在菜单栏下方）的边界。在 Wayland 下的 Linux 上，合成器决定窗口去向，并忽略应用设置的位置，其装饰也不属于 `Bounds`。
+尺寸和位置以窗口的 DIP 计，无论其页面（`Page.SetZoomFactor`）或其[原生 UI](ui/windows.md#10-尚未提供)的缩放如何：在 1.25 的缩放下，1000 DIP 的页面区域显示页面的 800 个 CSS 像素，或视图的 800 个 DIP。`Bounds`、`ContentBounds`、`Size`、`ContentSize` 和 `Position` 会读回这些值；[`screen.Screen`](native.md#显示器) 告诉你显示器的位置。`Bounds` 是整个窗口的边界，包括标题栏和边框（在 Linux X11 上是窗口管理器的框架），`ContentBounds` 则是页面或原生 UI 显示的区域（在菜单栏下方）的边界。在 Wayland 下的 Linux 上，合成器决定窗口去向，并忽略应用设置的位置，其装饰也不属于 `Bounds`。
 
 其他属性：
 
@@ -440,7 +440,7 @@ iuf.App.WhenReady(func() {
 			return
 		}
 		// On the display with the pointer, a third of the way down.
-		d := iuf.Screen.DisplayNearestPoint(iuf.Screen.CursorScreenPoint())
+		d := screen.Screen.DisplayNearestPoint(screen.Screen.CursorScreenPoint())
 		width, height := panel.Size()
 		panel.SetPosition(d.WorkArea.X+(d.WorkArea.Width-width)/2, d.WorkArea.Y+(d.WorkArea.Height-height)/3)
 		panel.Show()

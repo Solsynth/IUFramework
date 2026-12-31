@@ -460,19 +460,19 @@ The program may itself forward the request to a running instance and quit.
 
 ## Displays
 
-`iuf.Screen` describes the connected displays, in device-independent
+`screen.Screen` (package `src.solsynth.dev/islandui/iuf/screen`) describes the connected displays, in device-independent
 pixels with the origin at the top-left corner of the primary display:
 
 ```go
-primary := iuf.Screen.PrimaryDisplay()
+primary := screen.Screen.PrimaryDisplay()
 fmt.Println(primary.Bounds, primary.WorkArea, primary.ScaleFactor)
 
-for _, d := range iuf.Screen.Displays() { /* ... */ }
+for _, d := range screen.Screen.Displays() { /* ... */ }
 
-cursor := iuf.Screen.CursorScreenPoint()
-d := iuf.Screen.DisplayNearestPoint(cursor)
+cursor := screen.Screen.CursorScreenPoint()
+d := screen.Screen.DisplayNearestPoint(cursor)
 
-iuf.Screen.OnDisplaysChanged(func() { /* rearrange windows */ })
+screen.Screen.OnDisplaysChanged(func() { /* rearrange windows */ })
 ```
 
 `WorkArea` leaves out the menu bar, the Dock and taskbars.
@@ -547,22 +547,24 @@ is that same JSON, and the generated client types it with iuf-runtime's
 
 ## Power
 
+`power.Power` is package `src.solsynth.dev/islandui/iuf/power`.
+
 ```go
 // Keep the computer awake during a long task, and the display on with true.
-release := iuf.Power.KeepAwake("Exporting the video", false)
+release := power.Power.KeepAwake("Exporting the video", false)
 defer release()
 
 // Keep the app at full speed while none of its windows shows.
-stop := iuf.Power.KeepRunning("Serving the phones")
+stop := power.Power.KeepRunning("Serving the phones")
 defer stop()
 
-iuf.Power.OnSuspend(func() { pauseSync() })
-iuf.Power.OnResume(func() { resumeSync() })
-iuf.Power.OnLockScreen(func() { hideSecrets() })
-iuf.Power.OnUnlockScreen(func() { /* ... */ })
+power.Power.OnSuspend(func() { pauseSync() })
+power.Power.OnResume(func() { resumeSync() })
+power.Power.OnLockScreen(func() { hideSecrets() })
+power.Power.OnUnlockScreen(func() { /* ... */ })
 
-onBattery := iuf.Power.IsOnBattery()
-idle := iuf.Power.IdleTime() // since the last keyboard or mouse input
+onBattery := power.Power.IsOnBattery()
+idle := power.Power.IdleTime() // since the last keyboard or mouse input
 ```
 
 The reason given to `KeepAwake` shows where the system lists what keeps it
@@ -661,17 +663,17 @@ the keyboard last shows, if hidden, and takes the keyboard.
 
 ## Network
 
-`iuf.Network` tells whether the computer is online and whether the
+`network.Network` (package `src.solsynth.dev/islandui/iuf/network`) tells whether the computer is online and whether the
 connection is metered — a phone hotspot or a plan that counts the data,
 where an app should hold off on large downloads:
 
 ```go
-status := iuf.Network.Status()
+status := network.Network.Status()
 if status.Online && !status.Metered {
 	syncNow()
 }
 
-iuf.Network.OnChanged(func(s iuf.NetworkStatus) {
+network.Network.OnChanged(func(s network.NetworkStatus) {
 	log.Printf("online: %v, metered: %v", s.Online, s.Metered)
 })
 ```
@@ -700,10 +702,10 @@ receives it:
 ```go
 // Connectivity is pushed to every window when the connection changes, as
 // {online, metered}.
-var Connectivity = iuf.NewEvent[iuf.NetworkStatus]("connectivity")
+var Connectivity = iuf.NewEvent[network.NetworkStatus]("connectivity")
 
 func init() {
-	iuf.Network.OnChanged(func(s iuf.NetworkStatus) { Connectivity.Broadcast(s) })
+	network.Network.OnChanged(func(s network.NetworkStatus) { Connectivity.Broadcast(s) })
 }
 ```
 
@@ -759,23 +761,23 @@ browser makes Go's requests, through its own proxy.
 
 ## Secrets
 
-`iuf.Secrets` keeps small secrets, such as access tokens and API keys, in
+`secrets.Secrets` (package `src.solsynth.dev/islandui/iuf/secrets`) keeps small secrets, such as access tokens and API keys, in
 the system's credential store, which encrypts them for the user, unlike a
 file in the user data directory: the login Keychain on macOS, the Secret
 Service on Linux (GNOME Keyring, KWallet, KeePassXC…, through libsecret)
 and the Credential Manager on Windows.
 
 ```go
-if err := iuf.Secrets.Set("github-token", []byte(token)); err != nil {
+if err := secrets.Secrets.Set("github-token", []byte(token)); err != nil {
 	log.Println(err)
 }
 
-token, err := iuf.Secrets.Get("github-token")
-if errors.Is(err, iuf.ErrSecretNotFound) {
+token, err := secrets.Secrets.Get("github-token")
+if errors.Is(err, secrets.ErrSecretNotFound) {
 	// Ask the user to sign in.
 }
 
-iuf.Secrets.Delete("github-token") // on sign out; nil when there is none
+secrets.Secrets.Delete("github-token") // on sign out; nil when there is none
 ```
 
 A secret may be at most `iuf.MaxSecretSize` (2560) bytes, the most the
@@ -806,7 +808,7 @@ the service the app passed it:
 
 ```go
 // keytar.getPassword("MyApp", "refresh-token") in the Electron app
-token, err := iuf.Secrets.Service("MyApp").Get("refresh-token")
+token, err := secrets.Secrets.Service("MyApp").Get("refresh-token")
 ```
 
 Secrets protect against other users and stolen disks, not against other
@@ -819,22 +821,22 @@ across rebuilds; apps signed ad hoc, as without one, with `-sign -` or with
 
 ### Secrets for this device and its user
 
-`Set` takes `iuf.SecretOptions` to keep a secret off backups and other
+`Set` takes `secrets.SecretOptions` to keep a secret off backups and other
 devices, and to have the system release it only once the user confirmed
 it's them, with Face ID, Touch ID, a fingerprint or the device's passcode:
 
 ```go
-err := iuf.Secrets.Set("signing-key", key, iuf.SecretOptions{
-	Presence: iuf.SecretPresenceBiometry, // or SecretPresenceUser: biometry or the passcode
+err := secrets.Secrets.Set("signing-key", key, secrets.SecretOptions{
+	Presence: secrets.SecretPresenceBiometry, // or SecretPresenceUser: biometry or the passcode
 })
 
-key, err := iuf.Secrets.Prompt("Sign the release").Get("signing-key")
+key, err := secrets.Secrets.Prompt("Sign the release").Get("signing-key")
 switch {
-case errors.Is(err, iuf.ErrSecretCanceled):
+case errors.Is(err, secrets.ErrSecretCanceled):
 	// The user dismissed the prompt: offer to try again.
-case errors.Is(err, iuf.ErrSecretInvalidated):
+case errors.Is(err, secrets.ErrSecretInvalidated):
 	// Fingers or faces changed since it was stored: no one can read it.
-	iuf.Secrets.Delete("signing-key") // and sign in again another way
+	secrets.Secrets.Delete("signing-key") // and sign in again another way
 }
 ```
 
@@ -897,11 +899,11 @@ a session bus or a Secret Service on it, as on servers and minimal
 desktops. An app can then fall back, e.g. ask for the secret each time:
 
 ```go
-token, err := iuf.Secrets.Get("github-token")
+token, err := secrets.Secrets.Get("github-token")
 switch {
 case errors.Is(err, errors.ErrUnsupported):
 	// No credential store: ask the user, keep it in memory.
-case errors.Is(err, iuf.ErrSecretNotFound):
+case errors.Is(err, secrets.ErrSecretNotFound):
 	// Ask the user to sign in.
 }
 ```

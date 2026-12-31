@@ -214,7 +214,7 @@ for any Apple ID, free, under Settings > Accounts > Manage Certificates.
 Its signature stays the same from build to build, so macOS keeps what the
 user allowed the development app, such as Accessibility, Screen Recording
 or the camera, and "Always Allow" for the Keychain items it reads through
-[`iuf.Secrets`](native.md#secrets). Without one, iuf dev signs ad hoc and
+[`secrets.Secrets`](native.md#secrets). Without one, iuf dev signs ad hoc and
 says so: ad hoc signatures change with every build, and macOS takes each
 one for another app. `-sign` uses another identity, which a provisioning
 profile needs, and `-sign -` signs ad hoc.

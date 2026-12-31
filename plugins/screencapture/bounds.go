@@ -10,7 +10,7 @@ import (
 )
 
 // windowBounds returns where a window whose frame is r, in the screen's
-// pixels, is on Windows in the coordinates of iuf.Display: through the
+// pixels, is on Windows in the coordinates of screen.Display: through the
 // backend's own conversion of its windows' bounds, in the scale of the
 // display of displays the window is the most on, at fallback DPI
 // without displays.

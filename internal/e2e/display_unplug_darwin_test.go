@@ -10,6 +10,7 @@ import (
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/internal/darwin"
 	"src.solsynth.dev/islandui/iuf/internal/wait"
+	"src.solsynth.dev/islandui/iuf/screen"
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -17,7 +18,7 @@ import (
 // plugDisplay plugs in a virtual display (darwin.TestAddVirtualDisplay),
 // unplugged as the test ends unless the test does it (the returned
 // function), and returns it as package iuf has it.
-func plugDisplay(t *testing.T) (iuf.Display, func()) {
+func plugDisplay(t *testing.T) (screen.Display, func()) {
 	t.Helper()
 	var (
 		id     uint32
@@ -35,9 +36,9 @@ func plugDisplay(t *testing.T) (iuf.Display, func()) {
 		}
 	}
 	t.Cleanup(done)
-	var display iuf.Display
+	var display screen.Display
 	eventually(t, "the virtual display plugged in", func() bool {
-		for _, d := range iuf.Screen.Displays() {
+		for _, d := range screen.Screen.Displays() {
 			if d.ID == int64(id) {
 				display = d
 				return true
@@ -78,10 +79,10 @@ func TestFramesGoOnAfterDisplayUnplugged(t *testing.T) {
 		t.Helper()
 		framesGoOn(t, w, &frames, what)
 	}
-	moveTo := func(d iuf.Display) {
+	moveTo := func(d screen.Display) {
 		t.Helper()
 		w.SetPosition(d.Bounds.X+100, d.Bounds.Y+100)
-		eventually(t, "the window on "+d.Label, func() bool { return iuf.Screen.DisplayMatching(w.Bounds()).ID == d.ID })
+		eventually(t, "the window on "+d.Label, func() bool { return screen.Screen.DisplayMatching(w.Bounds()).ID == d.ID })
 	}
 
 	for i := range 2 {
@@ -90,7 +91,7 @@ func TestFramesGoOnAfterDisplayUnplugged(t *testing.T) {
 		framesGoOn("on the virtual display")
 		unplug()
 		eventually(t, "the window off the unplugged display", func() bool {
-			return iuf.Screen.DisplayMatching(w.Bounds()).ID != display.ID
+			return screen.Screen.DisplayMatching(w.Bounds()).ID != display.ID
 		})
 		framesGoOn("after the display was unplugged, time " + string(rune('1'+i)))
 	}

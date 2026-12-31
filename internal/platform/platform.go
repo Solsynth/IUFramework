@@ -1767,7 +1767,7 @@ var ErrSecretCanceled = errors.New("iuf: secret: the user canceled")
 var ErrSecretInvalidated = errors.New("iuf: secret: no longer readable on this device")
 
 // SecretPresence is who must confirm they are there for a secret to be
-// read (iuf.SecretPresence).
+// read (secrets.SecretPresence).
 type SecretPresence int
 
 const (
@@ -1779,7 +1779,7 @@ const (
 	SecretPresenceBiometry
 )
 
-// SecretOptions is how a secret is stored (iuf.SecretOptions). The core
+// SecretOptions is how a secret is stored (secrets.SecretOptions). The core
 // sets ThisDeviceOnly with a presence.
 type SecretOptions struct {
 	ThisDeviceOnly bool

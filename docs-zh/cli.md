@@ -113,7 +113,7 @@ iuf dev [flags] [dir]
 
 开发版应用命名为 `<name> Dev`，标识符为 `<identifier>.dev`，使它的数据、偏好设置和单实例锁与已安装的应用分开。在 macOS 上，它是 `.iuf/dev` 中的真正应用包；在 Windows 上，它的可执行文件带有 `iuf build` 嵌入的图标、清单和版本信息。
 
-在 macOS 上，iuf dev 用用户钥匙串中的 Apple Development 身份为开发版应用签名，就像 Xcode 为 Debug 构建签名一样：有多个身份时，使用 `macos.signingIdentity` 所属团队的那个。Xcode 可以在“设置”>“帐户”>“管理证书”中为任何 Apple ID 免费创建一个身份。这个签名在每次构建之间保持不变，所以 macOS 会保留用户给开发版应用的授权，例如辅助功能、屏幕录制或摄像头，以及通过 [`iuf.Secrets`](native.md#机密) 读取的钥匙串项目的“始终允许”。没有这样的身份时，iuf dev 会改用临时签名，并说明这一点：临时签名每次构建都会改变，macOS 会把每一个都当成不同的应用。`-sign` 可以指定另一个身份，使用描述文件时需要它；`-sign -` 则使用临时签名。
+在 macOS 上，iuf dev 用用户钥匙串中的 Apple Development 身份为开发版应用签名，就像 Xcode 为 Debug 构建签名一样：有多个身份时，使用 `macos.signingIdentity` 所属团队的那个。Xcode 可以在“设置”>“帐户”>“管理证书”中为任何 Apple ID 免费创建一个身份。这个签名在每次构建之间保持不变，所以 macOS 会保留用户给开发版应用的授权，例如辅助功能、屏幕录制或摄像头，以及通过 [`secrets.Secrets`](native.md#机密) 读取的钥匙串项目的“始终允许”。没有这样的身份时，iuf dev 会改用临时签名，并说明这一点：临时签名每次构建都会改变，macOS 会把每一个都当成不同的应用。`-sign` 可以指定另一个身份，使用描述文件时需要它；`-sign -` 则使用临时签名。
 
 使用 `-web` 时，iuf dev 改为开发[浏览器中的原生 UI](ui/browsers.md)应用：它把应用编译成 WebAssembly，在 `http://localhost:5174`（或下一个空闲端口）上提供并打开它，并在 Go 代码变化时重新构建，每次重新构建都会重新加载页面。编译失败时，页面会继续运行上一次的构建，并在页面上显示失败原因，直到修复后编译成功。`o` 再次打开页面。
 

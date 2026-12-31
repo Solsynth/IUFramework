@@ -10,6 +10,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/internal/wait"
+	"src.solsynth.dev/islandui/iuf/screen"
 	"src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -51,7 +52,7 @@ func scrollbarHeight(t *testing.T, w *iuf.Window) float64 {
 // content as it changes, within the limits, wraps text at the maximum
 // width, and takes the page's zoom into account.
 func TestFlyoutFitContent(t *testing.T) {
-	work := iuf.Screen.PrimaryDisplay().WorkArea
+	work := screen.Screen.PrimaryDisplay().WorkArea
 	parent := newWindow(t, iuf.WindowOptions{Width: 300, Height: 200, X: work.X + 100, Y: work.Y + 100})
 	fl := iuf.NewFlyout(iuf.FlyoutOptions{
 		Parent:     parent,
@@ -103,7 +104,7 @@ func TestFlyoutFitContent(t *testing.T) {
 // follows the content as it changes, within the limits, and draws the
 // content at the size the flyout took.
 func TestFlyoutFitNativeContent(t *testing.T) {
-	work := iuf.Screen.PrimaryDisplay().WorkArea
+	work := screen.Screen.PrimaryDisplay().WorkArea
 	parent := newWindow(t, iuf.WindowOptions{Width: 300, Height: 200, X: work.X + 100, Y: work.Y + 100})
 	w, h := ui.NewSignal[int32](120), ui.NewSignal[int32](80)
 	fl := iuf.NewFlyout(iuf.FlyoutOptions{
@@ -161,7 +162,7 @@ func TestFlyoutFitNativeContent(t *testing.T) {
 // takes, before its first Show and after it hid again: a hidden window
 // draws no frames, so nothing measured the content before it showed.
 func TestFlyoutFitNativeContentHidden(t *testing.T) {
-	work := iuf.Screen.PrimaryDisplay().WorkArea
+	work := screen.Screen.PrimaryDisplay().WorkArea
 	parent := newWindow(t, iuf.WindowOptions{Width: 300, Height: 200, X: work.X + 100, Y: work.Y + 100})
 	w, h := ui.NewSignal[int32](120), ui.NewSignal[int32](80)
 	fl := iuf.NewFlyout(iuf.FlyoutOptions{

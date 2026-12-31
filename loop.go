@@ -65,3 +65,7 @@ func await[T any](ch <-chan T) T { return mainloop.Await(ch) }
 // deliver sends v on a buffered channel consumed by await and wakes the main
 // thread in case it is waiting.
 func deliver[T any](ch chan<- T, v T) { mainloop.Deliver(ch, v) }
+
+// offMain runs fn, which may block for long, off the main thread of a
+// running app: see internal/mainloop.OffMain.
+func offMain[T any](fn func() T) T { return mainloop.OffMain(fn) }

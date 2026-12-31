@@ -37,11 +37,6 @@ func TestDeviceOnDesktop(t *testing.T) {
 		}
 	}
 
-	// A computer does not know its battery.
-	if b := Power.Battery(); b.Level != -1 || b.Charging || b.LowPower {
-		t.Errorf("Battery = %+v, want level -1", b)
-	}
-
 	// A window without a navigation bar takes no buttons.
 	w, _ := testWindow(t, WindowOptions{})
 	SetBarItems(w, BarItem{Title: "Probe"})

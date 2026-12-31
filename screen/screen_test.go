@@ -1,13 +1,44 @@
 //go:build !js
 
-package iuf
+package screen
 
 import (
+	"os"
 	"testing"
 
+	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/internal/appbackend"
 	"src.solsynth.dev/islandui/iuf/internal/fake"
 	"src.solsynth.dev/islandui/iuf/internal/platform"
 )
+
+// fb is the fake backend the tests run the app on.
+var fb *fake.Backend
+
+func TestMain(m *testing.M) {
+	fb = fake.New()
+	appbackend.Once.Do(func() { appbackend.Backend = fb })
+	iuf.App.SetName("IUFTest")
+	// Keep running when tests close their windows.
+	iuf.App.OnWindowAllClosed(func() {})
+	iuf.App.WhenReady(func() {
+		go func() { os.Exit(m.Run()) }()
+	})
+	if err := iuf.App.Run(); err != nil {
+		os.Stderr.WriteString(err.Error() + "\n")
+		os.Exit(1)
+	}
+}
+
+// onMain runs fn on the main thread and waits for it to return.
+func onMain(fn func()) { iuf.RunOnMain(fn) }
+
+// onMainValue is onMain for functions returning a value.
+func onMainValue[T any](fn func() T) T {
+	var v T
+	onMain(func() { v = fn() })
+	return v
+}
 
 // setDisplays gives the app the displays d until the test is over.
 func setDisplays(t *testing.T, d ...platform.Display) {
@@ -38,8 +69,8 @@ func TestScreenDisplays(t *testing.T) {
 	if got := Screen.PrimaryDisplay(); got.ID != 1 || got.Label != "Left" {
 		t.Fatalf("primary = %+v", got)
 	}
-	if got := ds[0]; got.Bounds != (Rectangle{Width: 1440, Height: 900}) ||
-		got.WorkArea != (Rectangle{Y: 25, Width: 1440, Height: 875}) ||
+	if got := ds[0]; got.Bounds != (iuf.Rectangle{Width: 1440, Height: 900}) ||
+		got.WorkArea != (iuf.Rectangle{Y: 25, Width: 1440, Height: 875}) ||
 		got.ScaleFactor != 2 || !got.Primary {
 		t.Fatalf("the primary display = %+v", got)
 	}
@@ -50,7 +81,7 @@ func TestScreenDisplays(t *testing.T) {
 		t.Fatalf("primary without one marked = %+v", got)
 	}
 
-	if got := Screen.CursorScreenPoint(); got != (Point{X: 10, Y: 20}) {
+	if got := Screen.CursorScreenPoint(); got != (iuf.Point{X: 10, Y: 20}) {
 		t.Fatalf("the mouse is at %+v", got)
 	}
 }
@@ -63,15 +94,15 @@ func TestScreenDisplayNearestPoint(t *testing.T) {
 		testDisplay(2, "Right", 1000, 0, 1000, 800, false),
 	)
 	for _, tc := range []struct {
-		p    Point
+		p    iuf.Point
 		want int64
 	}{
-		{Point{X: -50, Y: 400}, 1},  // left of the left one
-		{Point{X: 1500, Y: 400}, 2}, // right of the right one
-		{Point{X: 999, Y: 400}, 1},  // on the left one
-		{Point{X: 1001, Y: 400}, 2}, // on the right one
-		{Point{X: 1100, Y: -10}, 2}, // above the right one
-		{Point{X: 1000, Y: 400}, 1}, // on both edges: the first of them
+		{iuf.Point{X: -50, Y: 400}, 1},  // left of the left one
+		{iuf.Point{X: 1500, Y: 400}, 2}, // right of the right one
+		{iuf.Point{X: 999, Y: 400}, 1},  // on the left one
+		{iuf.Point{X: 1001, Y: 400}, 2}, // on the right one
+		{iuf.Point{X: 1100, Y: -10}, 2}, // above the right one
+		{iuf.Point{X: 1000, Y: 400}, 1}, // on both edges: the first of them
 	} {
 		if got := Screen.DisplayNearestPoint(tc.p); got.ID != tc.want {
 			t.Errorf("the display nearest %+v is %d, want %d", tc.p, got.ID, tc.want)
@@ -83,10 +114,10 @@ func TestScreenDisplayNearestPoint(t *testing.T) {
 		testDisplay(1, "Top", 0, 0, 1000, 500, true),
 		testDisplay(2, "Bottom", 0, 900, 1000, 500, false),
 	)
-	if got := Screen.DisplayNearestPoint(Point{X: 500, Y: 750}); got.ID != 2 {
+	if got := Screen.DisplayNearestPoint(iuf.Point{X: 500, Y: 750}); got.ID != 2 {
 		t.Errorf("a point 150 above the bottom display is nearest %d", got.ID)
 	}
-	if got := Screen.DisplayNearestPoint(Point{X: 500, Y: 300}); got.ID != 1 {
+	if got := Screen.DisplayNearestPoint(iuf.Point{X: 500, Y: 300}); got.ID != 1 {
 		t.Errorf("a point on the top display is nearest %d", got.ID)
 	}
 }
@@ -99,13 +130,13 @@ func TestScreenDisplayMatching(t *testing.T) {
 		testDisplay(2, "Right", 1000, 0, 1000, 800, false),
 	)
 	for _, tc := range []struct {
-		r    Rectangle
+		r    iuf.Rectangle
 		want int64
 	}{
-		{Rectangle{X: 900, Width: 200, Height: 100}, 1},  // equal overlap: the first of them
-		{Rectangle{X: 1100, Width: 200, Height: 100}, 2}, // on the right
-		{Rectangle{X: 600, Width: 1000, Height: 800}, 2}, // overlaps both, more of the right
-		{Rectangle{X: -900, Width: 100, Height: 100}, 1}, // overlaps neither: the first of them
+		{iuf.Rectangle{X: 900, Width: 200, Height: 100}, 1},  // equal overlap: the first of them
+		{iuf.Rectangle{X: 1100, Width: 200, Height: 100}, 2}, // on the right
+		{iuf.Rectangle{X: 600, Width: 1000, Height: 800}, 2}, // overlaps both, more of the right
+		{iuf.Rectangle{X: -900, Width: 100, Height: 100}, 1}, // overlaps neither: the first of them
 	} {
 		if got := Screen.DisplayMatching(tc.r); got.ID != tc.want {
 			t.Errorf("the display matching %+v is %d, want %d", tc.r, got.ID, tc.want)

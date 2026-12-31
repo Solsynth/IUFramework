@@ -11,6 +11,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf"
 	win "src.solsynth.dev/islandui/iuf/internal/windows"
+	"src.solsynth.dev/islandui/iuf/screen"
 	"src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -207,7 +208,7 @@ func firstFrameRevealed(w *iuf.Window) bool {
 // first frame until DWM composed it: uncloaked at once, it showed black for
 // a refresh or more, as the frame reached DWM after the window (#1591).
 func TestShownFlyoutCloakedUntilComposed(t *testing.T) {
-	work := iuf.Screen.PrimaryDisplay().WorkArea
+	work := screen.Screen.PrimaryDisplay().WorkArea
 	parent := newWindow(t, iuf.WindowOptions{Width: 300, Height: 200, X: work.X + 100, Y: work.Y + 100})
 	var fl *iuf.Window
 	var release func()

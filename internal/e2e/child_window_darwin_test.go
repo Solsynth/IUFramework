@@ -11,6 +11,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/internal/darwin"
+	"src.solsynth.dev/islandui/iuf/screen"
 )
 
 // inFrontOf reports whether a shows in front of b.
@@ -48,7 +49,7 @@ func childWindowsOrigin(t *testing.T) iuf.Point {
 	if p, ok := pointFromEnv(t, "IUF_E2E_ORIGIN"); ok {
 		return p
 	}
-	work := iuf.Screen.PrimaryDisplay().WorkArea
+	work := screen.Screen.PrimaryDisplay().WorkArea
 	return iuf.Point{X: work.X + 80, Y: work.Y + 80}
 }
 
@@ -137,7 +138,7 @@ func TestChildWindowHidesWithParent(t *testing.T) {
 // one the child goes, else near the top-left of the work area of a display
 // that is not the parent's.
 func TestChildWindowOnAnotherDisplay(t *testing.T) {
-	displays := iuf.Screen.Displays()
+	displays := screen.Screen.Displays()
 	if len(displays) < 2 {
 		t.Skip("one display")
 	}
@@ -145,16 +146,16 @@ func TestChildWindowOnAnotherDisplay(t *testing.T) {
 	parent := newWindow(t, iuf.WindowOptions{Title: "Parent on the first display", Width: 400, Height: 300, X: o.X, Y: o.Y})
 	child := newWindow(t, iuf.WindowOptions{Title: "Child moving across displays", Parent: parent, Width: 240, Height: 180, X: o.X + 40, Y: o.Y + 40})
 	waitOnScreen(child)
-	home := iuf.Screen.DisplayMatching(parent.Bounds())
+	home := screen.Screen.DisplayMatching(parent.Bounds())
 	there, ok := pointFromEnv(t, "IUF_E2E_OTHER_DISPLAY")
 	if !ok {
 		// The first display that is not the parent's, which need not be
 		// the primary one, nor the first listed.
-		i := slices.IndexFunc(displays, func(d iuf.Display) bool { return d.ID != home.ID })
+		i := slices.IndexFunc(displays, func(d screen.Display) bool { return d.ID != home.ID })
 		work := displays[i].WorkArea
 		there = iuf.Point{X: work.X + 60, Y: work.Y + 60}
 	}
-	other := iuf.Screen.DisplayMatching(iuf.Rectangle{X: there.X, Y: there.Y, Width: 240, Height: 180})
+	other := screen.Screen.DisplayMatching(iuf.Rectangle{X: there.X, Y: there.Y, Width: 240, Height: 180})
 	if other.ID == home.ID {
 		t.Fatalf("the other display's point %+v is on the parent's display %d", there, home.ID)
 	}
@@ -169,7 +170,7 @@ func TestChildWindowOnAnotherDisplay(t *testing.T) {
 	if b := child.Bounds(); b != want {
 		t.Errorf("the child moved to %+v as its parent was raised, want %+v", b, want)
 	}
-	if d := iuf.Screen.DisplayMatching(child.Bounds()); d.ID != other.ID {
+	if d := screen.Screen.DisplayMatching(child.Bounds()); d.ID != other.ID {
 		t.Errorf("the child is on display %d, want the other one, %d", d.ID, other.ID)
 	}
 	if !child.IsVisible() {

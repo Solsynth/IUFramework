@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"src.solsynth.dev/islandui/iuf/internal/appbackend"
+	"src.solsynth.dev/islandui/iuf/internal/hooks"
 )
 
 // ErrStopped is what a call returns when the event loop has shut down and
@@ -157,4 +158,18 @@ func Await[T any](ch <-chan T) T {
 func Deliver[T any](ch chan<- T, v T) {
 	ch <- v
 	appbackend.Get().Wake()
+}
+
+// OffMain runs fn, which may block for long, e.g. while the system asks the
+// user something, without blocking the event loop: on the main thread of a
+// running app fn runs on another goroutine while Await handles native
+// events. Elsewhere, before Run and after the loop stopped, it runs fn
+// directly.
+func OffMain[T any](fn func() T) T {
+	if !IsMainThread() || hooks.AppInitialized == nil || !hooks.AppInitialized() || Stopped() {
+		return fn()
+	}
+	ch := make(chan T, 1)
+	go func() { Deliver(ch, fn()) }()
+	return Await(ch)
 }

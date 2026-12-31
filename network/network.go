@@ -1,8 +1,14 @@
-package iuf
+// Package network reports whether the computer is online: use Network.
+package network
 
 import (
 	"sync"
 
+	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/internal/appbackend"
+	"src.solsynth.dev/islandui/iuf/internal/eventlist"
+	"src.solsynth.dev/islandui/iuf/internal/hooks"
+	"src.solsynth.dev/islandui/iuf/internal/mainloop"
 	"src.solsynth.dev/islandui/iuf/internal/platform"
 )
 
@@ -16,7 +22,7 @@ type NetworkModule struct {
 	// interfaces that leave the status as it was.
 	last NetworkStatus
 
-	onChanged listeners[func(NetworkStatus)]
+	onChanged eventlist.List[func(NetworkStatus)]
 }
 
 // Network reports whether the computer is online.
@@ -49,21 +55,21 @@ type NetworkStatus struct {
 // macOS the first call waits for the system's first answer, which comes
 // within milliseconds.
 func (n *NetworkModule) Status() NetworkStatus {
-	needsApp("Network.Status")
-	return onMainValue(func() NetworkStatus { return networkStatus(backend().Network().Status()) })
+	hooks.NeedsApp("Network.Status")
+	return mainloop.OnMainValue(func() NetworkStatus { return networkStatus(appbackend.Get().Network().Status()) })
 }
 
 // OnChanged is called on the main thread when the computer's network state
 // changes, with the new state.
 func (n *NetworkModule) OnChanged(fn func(status NetworkStatus)) (off func()) {
-	off = n.onChanged.add(fn, false)
+	off = n.onChanged.Add(fn, false)
 	n.mu.Lock()
 	start := !n.watching
 	n.watching = true
 	n.mu.Unlock()
 	if start {
-		App.WhenReady(func() {
-			b := backend().Network()
+		iuf.App.WhenReady(func() {
+			b := appbackend.Get().Network()
 			b.Watch()
 			s := networkStatus(b.Status())
 			n.mu.Lock()
@@ -82,7 +88,7 @@ func (n *NetworkModule) changed(status NetworkStatus) {
 	n.last = status
 	n.mu.Unlock()
 	if !same {
-		fire1(&n.onChanged, status)
+		eventlist.Fire1(&n.onChanged, status)
 	}
 }
 
@@ -91,3 +97,9 @@ func networkStatus(s platform.NetworkStatus) NetworkStatus {
 }
 
 var _ platform.Network // the backends implement it
+
+func init() {
+	hooks.NetworkChanged = func(s platform.NetworkStatus) {
+		Network.changed(networkStatus(s))
+	}
+}

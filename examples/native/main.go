@@ -18,6 +18,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/globalshortcut"
+	"src.solsynth.dev/islandui/iuf/screen"
 )
 
 // Native is called from the page.
@@ -198,7 +199,7 @@ func main() {
 			logf("appearance is now %s", map[bool]string{true: "dark", false: "light"}[iuf.Theme.IsDark()])
 		})
 		show()
-		d := iuf.Screen.PrimaryDisplay()
+		d := screen.Screen.PrimaryDisplay()
 		logf("primary display: %s %dx%d @%gx", strings.TrimSpace(d.Label), d.Bounds.Width, d.Bounds.Height, d.ScaleFactor)
 	})
 	// Keep running in the tray after the window is closed.

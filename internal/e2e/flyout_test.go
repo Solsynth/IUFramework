@@ -15,6 +15,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/internal/wait"
+	"src.solsynth.dev/islandui/iuf/screen"
 	"src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -26,7 +27,7 @@ const flyoutPage = `<body style="margin:0;background:transparent">` +
 // parent's bottom edge, flips it above where the work area ends, and
 // keeps it next to the anchor as the parent moves.
 func TestFlyout(t *testing.T) {
-	work := iuf.Screen.PrimaryDisplay().WorkArea
+	work := screen.Screen.PrimaryDisplay().WorkArea
 	parent := newWindow(t, iuf.WindowOptions{Width: 300, Height: 200, X: work.X + 100, Y: work.Y + 100})
 	anchor := iuf.Rectangle{X: 20, Y: 150, Width: 80, Height: 24}
 	fl := iuf.NewFlyout(iuf.FlyoutOptions{Parent: parent, Anchor: anchor, Gap: 4, Width: 220, Height: 160})
@@ -433,7 +434,7 @@ func TestTrayFlyout(t *testing.T) {
 				return (b.Y == icon.Y+icon.Height+4 || b.Y+b.Height == icon.Y-4) && b.Width == 200 && b.Height == 120
 			})
 		} else if runtime.GOOS != "linux" || os.Getenv("WAYLAND_DISPLAY") == "" {
-			work := iuf.Screen.PrimaryDisplay().WorkArea
+			work := screen.Screen.PrimaryDisplay().WorkArea
 			want := iuf.Rectangle{X: work.X + (work.Width-200)/2, Y: work.Y + (work.Height-120)/2, Width: 200, Height: 120}
 			eventuallyAt(t, "the flyout in the middle of the work area", fl, func() iuf.Rectangle { return want })
 		}
@@ -447,7 +448,7 @@ func TestTrayFlyout(t *testing.T) {
 func waitTrayLaidOut(tray *iuf.Tray) {
 	onScreen := func() bool {
 		r := tray.Bounds()
-		for _, d := range iuf.Screen.Displays() {
+		for _, d := range screen.Screen.Displays() {
 			b := d.Bounds
 			if r.Width > 0 && r.Height > 0 && r.X >= b.X && r.X+r.Width <= b.X+b.Width && r.Y >= b.Y-2 && r.Y+r.Height <= b.Y+b.Height {
 				return true

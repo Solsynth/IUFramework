@@ -8,9 +8,9 @@
 | `iuf.SystemBars` | The color of the icons of the system's bars, and hiding them |
 | `iuf.SetOrientations` | How the screen may turn |
 | `iuf.Share` | The system's share sheet of text, a link and files |
-| `iuf.Network` | Whether it is online, and whether that costs |
-| `iuf.Power.Battery` | The battery's level, and the low power mode |
-| `iuf.Power.KeepRunning` | Time to finish work the user started once the app leaves the screen: iOS's background task, Android's short foreground service |
+| `network.Network` | Whether it is online, and whether that costs |
+| `power.Power.Battery` | The battery's level, and the low power mode |
+| `power.Power.KeepRunning` | Time to finish work the user started once the app leaves the screen: iOS's background task, Android's short foreground service |
 | `iuf.SetBarItems` | The buttons of a window's system navigation bar |
 | `Context.SafeArea` | What covers the window's edges, to draw in the `Overlay` |
 

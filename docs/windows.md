@@ -266,7 +266,7 @@ page (`Page.SetZoomFactor`) or of its [native UI](ui/windows.md#not-yet-in-10):
 at a zoom of 1.25, a page area of 1000 DIPs shows 800 of the page's CSS
 pixels, or of the view's DIPs. `Bounds`, `ContentBounds`, `Size`,
 `ContentSize` and `Position` read them back;
-[`iuf.Screen`](native.md#displays) tells where the displays are.
+[`screen.Screen`](native.md#displays) tells where the displays are.
 `Bounds` are the whole window's, title bar and borders included (on Linux
 X11, the window manager's frame), and `ContentBounds` those of the area the
 page or native UI shows in, below a menu bar. On Linux under Wayland the
@@ -738,7 +738,7 @@ iuf.App.WhenReady(func() {
 			return
 		}
 		// On the display with the pointer, a third of the way down.
-		d := iuf.Screen.DisplayNearestPoint(iuf.Screen.CursorScreenPoint())
+		d := screen.Screen.DisplayNearestPoint(screen.Screen.CursorScreenPoint())
 		width, height := panel.Size()
 		panel.SetPosition(d.WorkArea.X+(d.WorkArea.Width-width)/2, d.WorkArea.Y+(d.WorkArea.Height-height)/3)
 		panel.Show()

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/network"
 )
 
 // TestNetwork reads the network status through the real backend. The
@@ -13,13 +13,13 @@ import (
 // first path, says so. Changes are covered through internal/fake.
 func TestNetwork(t *testing.T) {
 	start := time.Now()
-	s := iuf.Network.Status()
+	s := network.Network.Status()
 	t.Logf("%+v in %v", s, time.Since(start))
 	if !s.Online {
 		t.Errorf("Status = %+v, want online", s)
 	}
-	iuf.Network.OnChanged(func(iuf.NetworkStatus) {})()
-	if again := iuf.Network.Status(); again != s {
+	network.Network.OnChanged(func(network.NetworkStatus) {})()
+	if again := network.Network.Status(); again != s {
 		t.Logf("the status changed to %+v", again)
 	}
 }

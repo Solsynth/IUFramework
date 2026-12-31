@@ -285,18 +285,18 @@ err := iuf.Shell.LaunchExecutable(editorPath, opts)
 
 ## 显示器
 
-`iuf.Screen` 描述已连接的显示器，以设备无关像素为单位，原点在主显示器的左上角：
+`screen.Screen`（包 `src.solsynth.dev/islandui/iuf/screen`） 描述已连接的显示器，以设备无关像素为单位，原点在主显示器的左上角：
 
 ```go
-primary := iuf.Screen.PrimaryDisplay()
+primary := screen.Screen.PrimaryDisplay()
 fmt.Println(primary.Bounds, primary.WorkArea, primary.ScaleFactor)
 
-for _, d := range iuf.Screen.Displays() { /* ... */ }
+for _, d := range screen.Screen.Displays() { /* ... */ }
 
-cursor := iuf.Screen.CursorScreenPoint()
-d := iuf.Screen.DisplayNearestPoint(cursor)
+cursor := screen.Screen.CursorScreenPoint()
+d := screen.Screen.DisplayNearestPoint(cursor)
 
-iuf.Screen.OnDisplaysChanged(func() { /* rearrange windows */ })
+screen.Screen.OnDisplaysChanged(func() { /* rearrange windows */ })
 ```
 
 `WorkArea` 不包含菜单栏、Dock 和任务栏。
@@ -339,22 +339,24 @@ p.TextScale          // how many times larger text should be; 1 is the usual siz
 
 ## 电源
 
+`power.Power` 位于包 `src.solsynth.dev/islandui/iuf/power`。
+
 ```go
 // Keep the computer awake during a long task, and the display on with true.
-release := iuf.Power.KeepAwake("Exporting the video", false)
+release := power.Power.KeepAwake("Exporting the video", false)
 defer release()
 
 // Keep the app at full speed while none of its windows shows.
-stop := iuf.Power.KeepRunning("Serving the phones")
+stop := power.Power.KeepRunning("Serving the phones")
 defer stop()
 
-iuf.Power.OnSuspend(func() { pauseSync() })
-iuf.Power.OnResume(func() { resumeSync() })
-iuf.Power.OnLockScreen(func() { hideSecrets() })
-iuf.Power.OnUnlockScreen(func() { /* ... */ })
+power.Power.OnSuspend(func() { pauseSync() })
+power.Power.OnResume(func() { resumeSync() })
+power.Power.OnLockScreen(func() { hideSecrets() })
+power.Power.OnUnlockScreen(func() { /* ... */ })
 
-onBattery := iuf.Power.IsOnBattery()
-idle := iuf.Power.IdleTime() // since the last keyboard or mouse input
+onBattery := power.Power.IsOnBattery()
+idle := power.Power.IdleTime() // since the last keyboard or mouse input
 ```
 
 传给 `KeepAwake` 的原因会显示在系统列出保持唤醒项的地方。
@@ -412,15 +414,15 @@ nowplaying.NowPlaying.Set(nowplaying.NowPlayingInfo{
 
 ## 网络
 
-`iuf.Network` 说明计算机是否在线以及连接是否按流量计费——比如手机热点，或会计算流量的套餐，这时应用应暂缓大文件下载：
+`network.Network`（包 `src.solsynth.dev/islandui/iuf/network`） 说明计算机是否在线以及连接是否按流量计费——比如手机热点，或会计算流量的套餐，这时应用应暂缓大文件下载：
 
 ```go
-status := iuf.Network.Status()
+status := network.Network.Status()
 if status.Online && !status.Metered {
 	syncNow()
 }
 
-iuf.Network.OnChanged(func(s iuf.NetworkStatus) {
+network.Network.OnChanged(func(s network.NetworkStatus) {
 	log.Printf("online: %v, metered: %v", s.Online, s.Metered)
 })
 ```
@@ -434,10 +436,10 @@ iuf.Network.OnChanged(func(s iuf.NetworkStatus) {
 ```go
 // Connectivity is pushed to every window when the connection changes, as
 // {online, metered}.
-var Connectivity = iuf.NewEvent[iuf.NetworkStatus]("connectivity")
+var Connectivity = iuf.NewEvent[network.NetworkStatus]("connectivity")
 
 func init() {
-	iuf.Network.OnChanged(func(s iuf.NetworkStatus) { Connectivity.Broadcast(s) })
+	network.Network.OnChanged(func(s network.NetworkStatus) { Connectivity.Broadcast(s) })
 }
 ```
 
@@ -465,19 +467,19 @@ client := &http.Client{Transport: netproxy.Transport(), Timeout: time.Minute}
 
 ## 机密
 
-`iuf.Secrets` 把小型机密，例如访问令牌和 API 密钥，保存在系统的凭据存储中，由系统代为加密，不像用户数据目录里的文件：macOS 上的登录钥匙串，Linux 上的 Secret Service（GNOME Keyring、KWallet、KeePassXC……，通过 libsecret）以及 Windows 上的凭据管理器。
+`secrets.Secrets`（包 `src.solsynth.dev/islandui/iuf/secrets`） 把小型机密，例如访问令牌和 API 密钥，保存在系统的凭据存储中，由系统代为加密，不像用户数据目录里的文件：macOS 上的登录钥匙串，Linux 上的 Secret Service（GNOME Keyring、KWallet、KeePassXC……，通过 libsecret）以及 Windows 上的凭据管理器。
 
 ```go
-if err := iuf.Secrets.Set("github-token", []byte(token)); err != nil {
+if err := secrets.Secrets.Set("github-token", []byte(token)); err != nil {
 	log.Println(err)
 }
 
-token, err := iuf.Secrets.Get("github-token")
-if errors.Is(err, iuf.ErrSecretNotFound) {
+token, err := secrets.Secrets.Get("github-token")
+if errors.Is(err, secrets.ErrSecretNotFound) {
 	// Ask the user to sign in.
 }
 
-iuf.Secrets.Delete("github-token") // on sign out; nil when there is none
+secrets.Secrets.Delete("github-token") // on sign out; nil when there is none
 ```
 
 一个机密最多为 `iuf.MaxSecretSize`（2560）字节，这也是凭据管理器保存的上限，键最多 256 字节。要保存更多，可以用保存在 `Secrets` 中的密钥加密后写入用户数据目录的一个文件。这些方法可以从任何 goroutine 安全调用，在 `Run` 之前也可以；它们可能在系统向用户询问什么时阻塞，例如解锁钥匙串，此时主线程上的应用会继续处理事件。要在页面中使用它们，绑定一个调用它们的后端方法，这样跨到页面里的就只有页面需要的东西。
@@ -486,23 +488,23 @@ iuf.Secrets.Delete("github-token") // on sign out; nil when there is none
 
 ```go
 // keytar.getPassword("MyApp", "refresh-token") in the Electron app
-token, err := iuf.Secrets.Service("MyApp").Get("refresh-token")
+token, err := secrets.Secrets.Service("MyApp").Get("refresh-token")
 ```
 
 机密能防的是其他用户和被盗磁盘，而不是同一用户的其他应用：macOS 在另一个应用读取它们之前会询问用户，重新构建的应用没有用相同身份签名时也会询问；Linux 和 Windows 则允许它们读取。`iuf dev` 用用户的 Apple Development 身份为每次构建签名，因此“始终允许”在多次重新构建后依然有效；以 ad hoc 方式签名的应用，例如没有可用身份时，或使用 `-sign -`、`go run` 时，在每次构建后都会被再次询问。
 
 ### 只属于本设备及其用户的机密
 
-`Set` 接受 `iuf.SecretOptions`：`ThisDeviceOnly` 让机密不会同步到用户的其他设备，在 iOS、macOS 和 Android 上也不会通过备份或迁移恢复到另一台设备上（在 Linux 和 Windows 上机密留在这台电脑上，但可能随用户配置文件的备份一起被恢复到另一台电脑）；`Presence`（`SecretPresenceUser`：生物识别或设备密码；`SecretPresenceBiometry`：保存时已登记的生物识别）让系统只在它自己的提示通过后才交出机密，有 presence 时也隐含 `ThisDeviceOnly`。读取时的理由由 `Secrets.Prompt` 给出：
+`Set` 接受 `secrets.SecretOptions`：`ThisDeviceOnly` 让机密不会同步到用户的其他设备，在 iOS、macOS 和 Android 上也不会通过备份或迁移恢复到另一台设备上（在 Linux 和 Windows 上机密留在这台电脑上，但可能随用户配置文件的备份一起被恢复到另一台电脑）；`Presence`（`SecretPresenceUser`：生物识别或设备密码；`SecretPresenceBiometry`：保存时已登记的生物识别）让系统只在它自己的提示通过后才交出机密，有 presence 时也隐含 `ThisDeviceOnly`。读取时的理由由 `Secrets.Prompt` 给出：
 
 ```go
-err := iuf.Secrets.Set("signing-key", key, iuf.SecretOptions{Presence: iuf.SecretPresenceBiometry})
+err := secrets.Secrets.Set("signing-key", key, secrets.SecretOptions{Presence: secrets.SecretPresenceBiometry})
 
-key, err := iuf.Secrets.Prompt("Sign the release").Get("signing-key")
+key, err := secrets.Secrets.Prompt("Sign the release").Get("signing-key")
 switch {
-case errors.Is(err, iuf.ErrSecretCanceled):
+case errors.Is(err, secrets.ErrSecretCanceled):
 	// The user dismissed the prompt: offer to try again.
-case errors.Is(err, iuf.ErrSecretInvalidated):
+case errors.Is(err, secrets.ErrSecretInvalidated):
 	// Fingers or faces changed since it was stored: no one can read it.
 }
 ```
@@ -512,11 +514,11 @@ case errors.Is(err, iuf.ErrSecretInvalidated):
 在没有凭据存储的地方，这些方法会失败，并返回满足 `errors.Is(err, errors.ErrUnsupported)` 的错误：在浏览器中，以及在 Linux 上没有 libsecret（Debian 和 Ubuntu 上的 `libsecret-1-0` 包）、没有会话总线或会话总线上没有 Secret Service 时都是如此——服务器和精简桌面就是这种情况。应用可以退而求其次，例如每次都向用户询问机密：
 
 ```go
-token, err := iuf.Secrets.Get("github-token")
+token, err := secrets.Secrets.Get("github-token")
 switch {
 case errors.Is(err, errors.ErrUnsupported):
 	// No credential store: ask the user, keep it in memory.
-case errors.Is(err, iuf.ErrSecretNotFound):
+case errors.Is(err, secrets.ErrSecretNotFound):
 	// Ask the user to sign in.
 }
 ```

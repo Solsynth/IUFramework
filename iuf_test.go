@@ -2289,12 +2289,6 @@ func TestModules(t *testing.T) {
 	if Clipboard.ReadText() != "copied" {
 		t.Error("clipboard")
 	}
-	if d := Screen.PrimaryDisplay(); d.Label != "Fake" || d.WorkArea.Y != 25 {
-		t.Errorf("primary display = %+v", d)
-	}
-	if d := Screen.DisplayNearestPoint(Point{5000, 5000}); d.Label != "Fake" {
-		t.Error("DisplayNearestPoint")
-	}
 	var themed atomic.Int32
 	off := Theme.OnUpdated(func() { themed.Add(1) })
 	defer off()
@@ -2595,20 +2589,12 @@ var needsAppCalls = []struct {
 	{"Clipboard.ReadFiles", func() { Clipboard.ReadFiles() }},
 	{"Clipboard.WriteFiles", func() { Clipboard.WriteFiles() }},
 	{"Clipboard.Flush", func() { Clipboard.Flush() }},
-	{"Screen.Displays", func() { Screen.Displays() }},
-	{"Screen.PrimaryDisplay", func() { Screen.PrimaryDisplay() }},
-	{"Screen.CursorScreenPoint", func() { Screen.CursorScreenPoint() }},
-	{"Screen.DisplayNearestPoint", func() { Screen.DisplayNearestPoint(Point{}) }},
-	{"Screen.DisplayMatching", func() { Screen.DisplayMatching(Rectangle{}) }},
 	{"Theme.IsDark", func() { Theme.IsDark() }},
 	{"Theme.Preferences", func() { Theme.Preferences() }},
 	{"NewTray", func() { NewTray(TrayOptions{}) }},
 	{"NotificationsSupported", func() { NotificationsSupported() }},
 	{"NotificationSendersSupported", func() { NotificationSendersSupported() }},
 	{"Notification.Show", func() { NewNotification(NotificationOptions{}).Show() }},
-	{"Power.KeepAwake", func() { Power.KeepAwake("test", false) }},
-	{"Power.IdleTime", func() { Power.IdleTime() }},
-	{"Network.Status", func() { Network.Status() }},
 	{"Dialog.Open", func() { Dialog.Open(OpenDialogOptions{}) }},
 	{"Dialog.Save", func() { Dialog.Save(SaveDialogOptions{}) }},
 	{"Dialog.Message", func() { Dialog.Message(MessageOptions{}) }},
@@ -2744,7 +2730,6 @@ func beforeRun() {
 	App.Dock.SetMenu(NewMenu([]*MenuItem{{Label: "New Window"}}))
 	// Calls that work without the running app.
 	App.Locale()
-	Power.IsOnBattery()
 	NewNotification(NotificationOptions{}).Close()
 	// Nothing can be shown before Run, so there is nothing to clear and
 	// no backend to ask.

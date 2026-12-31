@@ -1,17 +1,50 @@
 //go:build !js
 
-package iuf
+package secrets
 
 import (
 	"bytes"
 	"errors"
+	"os"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/internal/appbackend"
+	"src.solsynth.dev/islandui/iuf/internal/fake"
+	"src.solsynth.dev/islandui/iuf/internal/hooks"
 	"src.solsynth.dev/islandui/iuf/internal/platform"
 )
+
+// fb is the fake backend the tests run the app on.
+var fb *fake.Backend
+
+func TestMain(m *testing.M) {
+	fb = fake.New()
+	appbackend.Once.Do(func() { appbackend.Backend = fb })
+	iuf.App.SetName("IUFTest")
+	// Keep running when tests close their windows.
+	iuf.App.OnWindowAllClosed(func() {})
+	iuf.App.WhenReady(func() {
+		go func() { os.Exit(m.Run()) }()
+	})
+	if err := iuf.App.Run(); err != nil {
+		os.Stderr.WriteString(err.Error() + "\n")
+		os.Exit(1)
+	}
+}
+
+// onMain runs fn on the main thread and waits for it to return.
+func onMain(fn func()) { iuf.RunOnMain(fn) }
+
+// onMainValue is onMain for functions returning a value.
+func onMainValue[T any](fn func() T) T {
+	var v T
+	onMain(func() { v = fn() })
+	return v
+}
 
 func TestSecrets(t *testing.T) {
 	const key = "test-token"
@@ -26,7 +59,7 @@ func TestSecrets(t *testing.T) {
 	}
 	// Stored like keytar: the app's identifier as the service, the key as
 	// the account.
-	if v, ok := fb.StoredSecret(appID(), key); !ok || !bytes.Equal(v, value) {
+	if v, ok := fb.StoredSecret(hooks.SecretsAppID(), key); !ok || !bytes.Equal(v, value) {
 		t.Fatalf("stored %q, %v; want %q", v, ok, value)
 	}
 	got, err := Secrets.Get(key)
@@ -88,7 +121,7 @@ func TestSecretsInvalid(t *testing.T) {
 	if err := Secrets.Set("big", make([]byte, MaxSecretSize+1)); err == nil || !strings.Contains(err.Error(), "MaxSecretSize") {
 		t.Errorf("Set of MaxSecretSize+1 bytes: %v", err)
 	}
-	if _, ok := fb.StoredSecret(appID(), "big"); ok {
+	if _, ok := fb.StoredSecret(hooks.SecretsAppID(), "big"); ok {
 		t.Error("a too large secret was stored")
 	}
 }
@@ -210,7 +243,7 @@ func TestSecretOptions(t *testing.T) {
 		if err := Secrets.Set(c.key, []byte(c.key), c.opts...); err != nil {
 			t.Fatal(err)
 		}
-		if got, ok := fb.StoredSecretOptions(appID(), c.key); !ok || got != c.want {
+		if got, ok := fb.StoredSecretOptions(hooks.SecretsAppID(), c.key); !ok || got != c.want {
 			t.Errorf("%s stored with %+v, want %+v", c.key, got, c.want)
 		}
 	}
@@ -237,14 +270,14 @@ func TestSecretOptions(t *testing.T) {
 	if err := Secrets.Set("bound", []byte("plain now")); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := fb.StoredSecretOptions(appID(), "bound"); got != (platform.SecretOptions{}) {
+	if got, _ := fb.StoredSecretOptions(hooks.SecretsAppID(), "bound"); got != (platform.SecretOptions{}) {
 		t.Errorf("after a plain Set the secret has %+v", got)
 	}
 
 	if err := Secrets.Set("odd", []byte("x"), SecretOptions{Presence: 7}); err == nil {
 		t.Error("Set with an unknown presence succeeded")
 	}
-	if _, ok := fb.StoredSecret(appID(), "odd"); ok {
+	if _, ok := fb.StoredSecret(hooks.SecretsAppID(), "odd"); ok {
 		t.Error("a secret with an unknown presence was stored")
 	}
 	// Prompt and Service go together.

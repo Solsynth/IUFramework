@@ -14,6 +14,7 @@ import (
 	"runtime"
 
 	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/screen"
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -99,7 +100,7 @@ func (s *notes) show() {
 		// hidden in the notification area's overflow panel.
 		s.win.Center()
 	} else {
-		area := iuf.Screen.DisplayNearestPoint(iuf.Point{
+		area := screen.Screen.DisplayNearestPoint(iuf.Point{
 			X: anchor.X + anchor.Width/2,
 			Y: anchor.Y + anchor.Height/2,
 		}).WorkArea

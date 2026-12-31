@@ -1,7 +1,14 @@
-package iuf
+// Package screen queries the displays: use Screen.
+package screen
 
 import (
 	"math"
+
+	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/internal/appbackend"
+	"src.solsynth.dev/islandui/iuf/internal/eventlist"
+	"src.solsynth.dev/islandui/iuf/internal/hooks"
+	"src.solsynth.dev/islandui/iuf/internal/mainloop"
 )
 
 // Display describes a monitor.
@@ -9,9 +16,9 @@ type Display struct {
 	ID    int64
 	Label string
 	// Bounds is the area of the display in screen coordinates.
-	Bounds Rectangle
+	Bounds iuf.Rectangle
 	// WorkArea excludes the menu bar, Dock and taskbars.
-	WorkArea    Rectangle
+	WorkArea    iuf.Rectangle
 	ScaleFactor float64
 	Rotation    int
 	Internal    bool
@@ -20,7 +27,7 @@ type Display struct {
 
 // ScreenModule queries displays.
 type ScreenModule struct {
-	onChanged listeners[func()]
+	onChanged eventlist.List[func()]
 }
 
 // Screen describes the connected displays.
@@ -28,15 +35,15 @@ var Screen = &ScreenModule{}
 
 // Displays returns all displays; the primary one comes first.
 func (s *ScreenModule) Displays() []Display {
-	needsApp("Screen.Displays")
-	return onMainValue(func() []Display {
+	hooks.NeedsApp("Screen.Displays")
+	return mainloop.OnMainValue(func() []Display {
 		var out []Display
-		for _, d := range backend().Screen().Displays() {
+		for _, d := range appbackend.Get().Screen().Displays() {
 			out = append(out, Display{
 				ID:          d.ID,
 				Label:       d.Label,
-				Bounds:      Rectangle(d.Bounds),
-				WorkArea:    Rectangle(d.WorkArea),
+				Bounds:      iuf.Rectangle(d.Bounds),
+				WorkArea:    iuf.Rectangle(d.WorkArea),
 				ScaleFactor: d.ScaleFactor,
 				Rotation:    d.Rotation,
 				Internal:    d.Internal,
@@ -49,7 +56,7 @@ func (s *ScreenModule) Displays() []Display {
 
 // PrimaryDisplay returns the display with the menu bar or taskbar.
 func (s *ScreenModule) PrimaryDisplay() Display {
-	needsApp("Screen.PrimaryDisplay")
+	hooks.NeedsApp("Screen.PrimaryDisplay")
 	ds := s.Displays()
 	for _, d := range ds {
 		if d.Primary {
@@ -63,14 +70,14 @@ func (s *ScreenModule) PrimaryDisplay() Display {
 }
 
 // CursorScreenPoint returns the mouse position in screen coordinates.
-func (s *ScreenModule) CursorScreenPoint() Point {
-	needsApp("Screen.CursorScreenPoint")
-	return onMainValue(func() Point { return Point(backend().Screen().CursorPoint()) })
+func (s *ScreenModule) CursorScreenPoint() iuf.Point {
+	hooks.NeedsApp("Screen.CursorScreenPoint")
+	return mainloop.OnMainValue(func() iuf.Point { return iuf.Point(appbackend.Get().Screen().CursorPoint()) })
 }
 
 // DisplayNearestPoint returns the display closest to p.
-func (s *ScreenModule) DisplayNearestPoint(p Point) Display {
-	needsApp("Screen.DisplayNearestPoint")
+func (s *ScreenModule) DisplayNearestPoint(p iuf.Point) Display {
+	hooks.NeedsApp("Screen.DisplayNearestPoint")
 	best, bestDist := Display{}, math.Inf(1)
 	for _, d := range s.Displays() {
 		b := d.Bounds
@@ -84,8 +91,8 @@ func (s *ScreenModule) DisplayNearestPoint(p Point) Display {
 }
 
 // DisplayMatching returns the display that overlaps r the most.
-func (s *ScreenModule) DisplayMatching(r Rectangle) Display {
-	needsApp("Screen.DisplayMatching")
+func (s *ScreenModule) DisplayMatching(r iuf.Rectangle) Display {
+	hooks.NeedsApp("Screen.DisplayMatching")
 	best, bestArea := Display{}, -1
 	for _, d := range s.Displays() {
 		b := d.Bounds
@@ -101,6 +108,10 @@ func (s *ScreenModule) DisplayMatching(r Rectangle) Display {
 
 // OnDisplaysChanged is called when displays are added, removed or change
 // resolution.
-func (s *ScreenModule) OnDisplaysChanged(fn func()) (off func()) { return s.onChanged.add(fn, false) }
+func (s *ScreenModule) OnDisplaysChanged(fn func()) (off func()) { return s.onChanged.Add(fn, false) }
 
-func (s *ScreenModule) changed() { fire(&s.onChanged) }
+func (s *ScreenModule) changed() { eventlist.Fire(&s.onChanged) }
+
+func init() {
+	hooks.DisplaysChanged = Screen.changed
+}

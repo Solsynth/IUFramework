@@ -8,9 +8,9 @@
 | `iuf.SystemBars` | 系统栏图标的颜色，以及隐藏系统栏 |
 | `iuf.SetOrientations` | 屏幕可以如何旋转 |
 | `iuf.Share` | 系统的共享面板，共享文本、链接和文件 |
-| `iuf.Network` | 是否在线，以及流量是否计费 |
-| `iuf.Power.Battery` | 电池电量，以及低电量模式 |
-| `iuf.Power.KeepRunning` | 应用离开屏幕后，完成用户开始的工作的时间：iOS 的后台任务，Android 的短时前台服务 |
+| `network.Network` | 是否在线，以及流量是否计费 |
+| `power.Power.Battery` | 电池电量，以及低电量模式 |
+| `power.Power.KeepRunning` | 应用离开屏幕后，完成用户开始的工作的时间：iOS 的后台任务，Android 的短时前台服务 |
 | `iuf.SetBarItems` | 窗口的系统导航栏中的按钮 |
 | `Context.SafeArea` | 窗口边缘被什么遮挡，以便在 `Overlay` 中绘制 |
 

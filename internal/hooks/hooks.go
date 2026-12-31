@@ -30,4 +30,24 @@ var (
 	// bound to it.
 	HotkeyPressed func(id int)
 	HotkeyBound   func(id int, keys string)
+
+	// DisplaysChanged is set by iuf/screen: the displays of the app
+	// changed.
+	DisplaysChanged func()
+
+	// NetworkChanged is set by iuf/network: the computer's network state
+	// changed.
+	NetworkChanged func(s platform.NetworkStatus)
+
+	// PowerEvent is set by iuf/power: the backend reported a power or
+	// session event, as "suspend" or "lock-screen".
+	PowerEvent func(event string)
+
+	// SecretsAppID is set by iuf: the app's identifier, which the secrets'
+	// service defaults to.
+	SecretsAppID func() string
+
+	// AppInitialized is set by iuf: whether App.Run has initialized the
+	// backend.
+	AppInitialized func() bool
 )

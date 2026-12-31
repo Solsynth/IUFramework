@@ -17,6 +17,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/audio"
+	"src.solsynth.dev/islandui/iuf/network"
 	"src.solsynth.dev/islandui/iuf/plugins/background"
 	"src.solsynth.dev/islandui/iuf/plugins/biometrics"
 	"src.solsynth.dev/islandui/iuf/plugins/camera"
@@ -28,6 +29,7 @@ import (
 	"src.solsynth.dev/islandui/iuf/plugins/sensors"
 	"src.solsynth.dev/islandui/iuf/plugins/sqlite"
 	"src.solsynth.dev/islandui/iuf/plugins/videoplayer"
+	"src.solsynth.dev/islandui/iuf/power"
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 	"src.solsynth.dev/islandui/iuf/ui/mobile"
@@ -355,7 +357,7 @@ func (a *app) system() {
 				})
 				row(mobile.RowOptions{Title: "Network and battery", Trailing: func() { ui.Text(a.status).Style(muted) }}, func() {
 					go func() {
-						n, b := iuf.Network.Status(), iuf.Power.Battery()
+						n, b := network.Network.Status(), power.Power.Battery()
 						s := fmt.Sprintf("online %v, metered %v; battery %.0f%%, charging %v", n.Online, n.Metered, b.Level*100, b.Charging)
 						c.Post(func() { a.status.Set(s) })
 					}()

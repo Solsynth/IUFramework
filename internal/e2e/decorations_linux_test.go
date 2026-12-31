@@ -9,6 +9,7 @@ import (
 	"src.solsynth.dev/islandui/iuf"
 	"src.solsynth.dev/islandui/iuf/internal/linux"
 	"src.solsynth.dev/islandui/iuf/internal/wait"
+	"src.solsynth.dev/islandui/iuf/screen"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 
@@ -103,7 +104,7 @@ func TestClientSideDecorations(t *testing.T) {
 
 			w.SetFullScreen(true)
 			eventually(t, "a window in full screen", w.IsFullScreen)
-			display := iuf.Screen.DisplayNearestPoint(iuf.Point{X: w.Bounds().X, Y: w.Bounds().Y}).Bounds
+			display := screen.Screen.DisplayNearestPoint(iuf.Point{X: w.Bounds().X, Y: w.Bounds().Y}).Bounds
 			is(fmt.Sprintf("full screen content of %dx%d", display.Width, display.Height), bare, size(display.Width, display.Height))
 			w.SetFullScreen(false)
 			eventually(t, "a window out of full screen", func() bool { return !w.IsFullScreen() })

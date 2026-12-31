@@ -8,7 +8,7 @@ import (
 	winbackend "src.solsynth.dev/islandui/iuf/internal/windows"
 )
 
-// On Windows, a window's bounds are in the coordinates of iuf.Display,
+// On Windows, a window's bounds are in the coordinates of screen.Display,
 // on displays of different scales too: a 100% primary display, a 200%
 // one to its right and a 150% one to its left. In DIPs the right one is
 // at 1920, 0 and the left one at -2880, 0, both 1920×1080.

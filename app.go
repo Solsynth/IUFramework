@@ -18,6 +18,8 @@ import (
 func init() {
 	hooks.RaiseApp = raiseApp
 	hooks.NeedsApp = needsApp
+	hooks.SecretsAppID = appID
+	hooks.AppInitialized = func() bool { return App.initialized }
 }
 
 // ActivationPolicy controls how a macOS application appears in the Dock and
@@ -902,9 +904,13 @@ func (appHandler) ThemeChanged() {
 	// media queries do not tell them.
 	sendPreferences()
 }
-func (appHandler) MemoryWarning()   { fire(&App.onMemoryWarning) }
-func (appHandler) DisplaysChanged() { Screen.changed() }
-func (appHandler) LocaleChanged()   { App.localeChangedFromSystem() }
+func (appHandler) MemoryWarning() { fire(&App.onMemoryWarning) }
+func (appHandler) DisplaysChanged() {
+	if hooks.DisplaysChanged != nil {
+		hooks.DisplaysChanged()
+	}
+}
+func (appHandler) LocaleChanged() { App.localeChangedFromSystem() }
 func (appHandler) PowerEvent(event string) {
 	switch event {
 	case "suspend":
@@ -912,7 +918,9 @@ func (appHandler) PowerEvent(event string) {
 	case "resume":
 		forgetKeptState()
 	}
-	Power.event(event)
+	if hooks.PowerEvent != nil {
+		hooks.PowerEvent(event)
+	}
 }
 func (appHandler) HotkeyPressed(id int) {
 	if hooks.HotkeyPressed != nil {
@@ -924,7 +932,11 @@ func (appHandler) NotificationAction(id, action string) {
 	notificationAction(id, action)
 }
 
-func (appHandler) NetworkChanged(s platform.NetworkStatus) { Network.changed(networkStatus(s)) }
+func (appHandler) NetworkChanged(s platform.NetworkStatus) {
+	if hooks.NetworkChanged != nil {
+		hooks.NetworkChanged(s)
+	}
+}
 func (appHandler) HotkeyBound(id int, keys string) {
 	if hooks.HotkeyBound != nil {
 		hooks.HotkeyBound(id, keys)

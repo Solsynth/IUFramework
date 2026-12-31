@@ -54,8 +54,8 @@ type Source struct {
 	id     uint64
 }
 
-// DisplaySource returns the display whose ID is id, as iuf.Display has
-// it (iuf.Screen.Displays). On Linux, Capture takes the whole desktop
+// DisplaySource returns the display whose ID is id, as screen.Display has
+// it (screen.Screen.Displays). On Linux, Capture takes the whole desktop
 // instead, and Record lets the user pick a display.
 func DisplaySource(id int64) Source { return Source{id: uint64(id)} }
 
@@ -89,7 +89,7 @@ type Window struct {
 	// App is the name of the app the window belongs to.
 	App string
 	// Bounds is where the window is, in screen coordinates as
-	// iuf.Display has them.
+	// screen.Display has them.
 	Bounds iuf.Rectangle
 }
 
