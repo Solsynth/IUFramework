@@ -813,15 +813,29 @@ type pointerTracker interface {
 // track tells the hovered node's widget where the pointer is, if it
 // follows it.
 func (e *engine) track(p Point) {
-	// The innermost element following the pointer's moves hears them.
+	// Every ancestor following the pointer's moves hears them in its own
+	// coordinates, innermost first, matching OnPointerMove's contract.
+	// Snapshot the chain so a handler mutating the tree cannot skip or
+	// visit a recycled node.
+	var buf [4]movingRef
+	movers := buf[:0]
 	for id := e.hovered; id != 0; id = e.n(id).parent {
 		if xe := e.ext[id]; xe != nil && xe.more.onMove != nil {
-			r := e.absRect(id)
-			at := e.unpose(id, p)
-			fn := xe.more.onMove
-			e.handle(func() { fn(at.X-r.X, at.Y-r.Y) })
-			break
+			movers = append(movers, movingRef{id, e.n(id).gen})
 		}
+	}
+	for _, ref := range movers {
+		if !e.alive(ref.id, ref.gen) {
+			continue
+		}
+		xe := e.ext[ref.id]
+		if xe == nil || xe.more.onMove == nil {
+			continue
+		}
+		r := e.absRect(ref.id)
+		at := e.unpose(ref.id, p)
+		fn := xe.more.onMove
+		e.handle(func() { fn(at.X-r.X, at.Y-r.Y) })
 	}
 	// The innermost that follows it, as an editor whose rows the pointer
 	// is over.

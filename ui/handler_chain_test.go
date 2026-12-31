@@ -291,4 +291,28 @@ func TestWidgetHandlersAreNotOverwritten(t *testing.T) {
 			t.Fatalf("chained focus/press order = %v, want %v", order, wantPress)
 		}
 	})
+
+	t.Run("nested OnPointerMove notifies both inner and outer in local coordinates", func(t *testing.T) {
+		var innerPts, outerPts []Point
+		var innerEl Element
+
+		tt := NewTester(func() {
+			Box().Style(style.Width(300), style.Height(200), style.Padding(20)).
+				OnPointerMove(func(x, y float32) { outerPts = append(outerPts, Point{x, y}) }).
+				Children(func() {
+					innerEl = Box().Style(style.Width(100), style.Height(60)).
+						OnPointerMove(func(x, y float32) { innerPts = append(innerPts, Point{x, y}) })
+				})
+		}, 300, 200)
+		defer tt.Close()
+
+		b := innerEl.Bounds()
+		tt.MoveTo(Point{X: b.X + 15, Y: b.Y + 25})
+		if len(innerPts) != 1 || innerPts[0] != (Point{15, 25}) {
+			t.Fatalf("inner OnPointerMove = %v, want [{15 25}]", innerPts)
+		}
+		if len(outerPts) != 1 || outerPts[0] != (Point{35, 45}) {
+			t.Fatalf("outer OnPointerMove = %v, want [{35 45}]", outerPts)
+		}
+	})
 }
