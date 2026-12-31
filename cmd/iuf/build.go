@@ -167,6 +167,9 @@ WebAssembly, named by its content: a static site, to serve from anywhere.`)
 		if err := catalogOverlay(c, work, opts.overlay); err != nil {
 			return err
 		}
+		if err := iconFontOverlay(c, targets, work, opts.overlay); err != nil {
+			return err
+		}
 	}
 
 	var built []string

@@ -431,7 +431,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 							}),
 						)).PassThrough(true)
 
-						edgeArrow := func(label string, icon *ui.SVG, atEnd bool, show func() bool, onClick func()) {
+						edgeArrow := func(label string, icon Icon, atEnd bool, show func() bool, onClick func()) {
 							box := ui.Box().Style(s.Of(
 								s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Width(64),
 								s.Align(s.Center), s.Justify(s.Center), s.ZIndex(2),
@@ -455,7 +455,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 									))
 									btn.OnClick(onClick)
 									btn.Children(func() {
-										ui.Icon(icon).Style(s.Of(s.Width(26), s.Height(26), s.TextColor(MediaChromeFg)))
+										icon.Element(26).Style(s.TextColor(MediaChromeFg))
 									})
 								})
 							})
@@ -486,7 +486,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 							))
 							closeBtn.OnClick(closeView)
 							closeBtn.Children(func() {
-								ui.Icon(CloseIcon).Style(s.Of(s.Width(21), s.Height(21), s.TextColor(MediaChromeFg)))
+								CloseIcon.Element(21).Style(s.TextColor(MediaChromeFg))
 							})
 
 							titleCol := ui.Column().Style(s.Of(s.Grow(1), s.MinWidth(0), s.Gap(1))).PassThrough(true)
@@ -518,7 +518,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 								s.Radius(21), s.Background(MediaChromeBg), s.Padding(0, 6),
 							)).PassThrough(true)
 							pill.Children(func() {
-								pillButton := func(label string, icon *ui.SVG, onClick func()) {
+								pillButton := func(label string, icon Icon, onClick func()) {
 									btn := ui.ButtonBase().Label(label).Tooltip(label).Style(s.Of(
 										s.Width(38), s.Height(38), s.NoShrink(true), s.Radius(19),
 										s.Align(s.Center), s.Justify(s.Center),
@@ -529,7 +529,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 									))
 									btn.OnClick(onClick)
 									btn.Children(func() {
-										ui.Icon(icon).Style(s.Of(s.Width(20), s.Height(20), s.TextColor(MediaChromeFg)))
+										icon.Element(20).Style(s.TextColor(MediaChromeFg))
 									})
 								}
 								pillButton(labels.ZoomOut, ZoomOutIcon, func() { zoomBy(-0.15) })

@@ -101,21 +101,21 @@ type ButtonOptions struct {
 // Button is a tonal rectangle with the IslandUI button look. Its default is
 // the neutral tier; use ButtonPrimary for the one main action of a view.
 func Button(label string, opts ...ButtonOptions) ui.Element {
-	return button(label, nil, firstButtonOptions(opts))
+	return button(label, Icon{}, firstButtonOptions(opts))
 }
 
 // ButtonPrimary is a button filled in the signal color.
 func ButtonPrimary(label string, opts ...ButtonOptions) ui.Element {
 	o := firstButtonOptions(opts)
 	o.Kind = KindPrimary
-	return button(label, nil, o)
+	return button(label, Icon{}, o)
 }
 
 // ButtonDanger is a destructive action button filled in the error tone.
 func ButtonDanger(label string, opts ...ButtonOptions) ui.Element {
 	o := firstButtonOptions(opts)
 	o.Kind = KindDanger
-	return button(label, nil, o)
+	return button(label, Icon{}, o)
 }
 
 // ButtonQuiet is the compact action for row headers and toolbars: no fill
@@ -123,12 +123,12 @@ func ButtonDanger(label string, opts ...ButtonOptions) ui.Element {
 func ButtonQuiet(label string, opts ...ButtonOptions) ui.Element {
 	o := firstButtonOptions(opts)
 	o.Kind = KindQuiet
-	return button(label, nil, o)
+	return button(label, Icon{}, o)
 }
 
 // IconButton is an icon-only action. label is both its accessible name and
 // its hover tooltip.
-func IconButton(label string, icon *ui.SVG, opts ...ButtonOptions) ui.Element {
+func IconButton(label string, icon Icon, opts ...ButtonOptions) ui.Element {
 	return button(label, icon, firstButtonOptions(opts))
 }
 
@@ -139,7 +139,7 @@ func firstButtonOptions(opts []ButtonOptions) ButtonOptions {
 	return ButtonOptions{}
 }
 
-func button(label string, icon *ui.SVG, o ButtonOptions) ui.Element {
+func button(label string, icon Icon, o ButtonOptions) ui.Element {
 	el := ui.ButtonBase().BaseStyle(buttonStyle(o)).Label(label)
 	if o.Disabled {
 		el.Disabled(true)
@@ -147,7 +147,7 @@ func button(label string, icon *ui.SVG, o ButtonOptions) ui.Element {
 	if o.OnClick != nil {
 		el.OnClick(o.OnClick)
 	}
-	if icon != nil {
+	if !icon.empty() {
 		// An icon button's label is its accessible name and tooltip, not
 		// visible text.
 		text := o.Tooltip
@@ -158,7 +158,7 @@ func button(label string, icon *ui.SVG, o ButtonOptions) ui.Element {
 			el.Tooltip(text)
 		}
 		el.Children(func() {
-			ui.Icon(icon).Style(s.Width(iconSize(o.Size)), s.Height(iconSize(o.Size)))
+			icon.Element(iconSize(o.Size))
 		})
 	} else {
 		if o.Tooltip != "" {
@@ -282,11 +282,11 @@ func IconTileStyle(t Tone) s.Attr {
 }
 
 // IconTile is a tinted square holding a glyph.
-func IconTile(icon *ui.SVG, t Tone) ui.Element {
-	if icon == nil {
+func IconTile(icon Icon, t Tone) ui.Element {
+	if icon.empty() {
 		icon = PlugIcon
 	}
 	el := ui.Box().BaseStyle(IconTileStyle(t))
-	el.Children(func() { ui.Icon(icon).Style(s.Width(16), s.Height(16)) })
+	el.Children(func() { icon.Element(16) })
 	return el
 }

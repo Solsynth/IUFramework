@@ -105,7 +105,7 @@ func Frame(o FrameOptions) ui.Element {
 type RailItem struct {
 	Key    string
 	Label  string
-	Icon   *ui.SVG
+	Icon   Icon
 	Active bool
 	// Invert puts an active icon in a filled circle, as Solian's Explore
 	// control is drawn.
@@ -181,20 +181,20 @@ func itemContent(it RailItem, iconSize float32) {
 		switch {
 		case it.Custom != nil:
 			it.Custom(it.Active)
-		case it.Icon != nil && it.Active && it.Invert:
+		case !it.Icon.empty() && it.Active && it.Invert:
 			dot := ui.Box().Style(s.Of(
 				s.Width(22), s.Height(22), s.Radius(11), s.Background(RailActiveInk),
 				s.Align(s.Center), s.Justify(s.Center), s.TextColor(RailActiveGlyph),
 			))
 			dot.Children(func() {
-				ui.Icon(it.Icon).Style(s.Of(s.Width(16), s.Height(16), s.TextColor(RailActiveGlyph)))
+				it.Icon.Element(16).Style(s.TextColor(RailActiveGlyph))
 			})
-		case it.Icon != nil:
+		case !it.Icon.empty():
 			color := RailInk
 			if it.Active {
 				color = RailActiveInk
 			}
-			ui.Icon(it.Icon).Style(s.Of(s.Width(iconSize), s.Height(iconSize), s.TextColor(color)))
+			it.Icon.Element(iconSize).Style(s.TextColor(color))
 		}
 		if it.Badge > 0 {
 			badge := ui.Box().Style(s.Of(
@@ -258,8 +258,8 @@ func BottomNav(items []RailItem, onSelect func(RailItem), opts ...BottomNavOptio
 
 // Fab is the floating compose button, a rounded square in the brand's deep
 // indigo with the glyph in its light ink.
-func Fab(label string, icon *ui.SVG, onClick func()) ui.Element {
-	if icon == nil {
+func Fab(label string, icon Icon, onClick func()) ui.Element {
+	if icon.empty() {
 		icon = EditIcon
 	}
 	btn := ui.ButtonBase().Label(label).Tooltip(label).Style(s.Of(
@@ -274,14 +274,14 @@ func Fab(label string, icon *ui.SVG, onClick func()) ui.Element {
 		btn.OnClick(onClick)
 	}
 	btn.Children(func() {
-		ui.Icon(icon).Style(s.Of(s.Width(22), s.Height(22), s.TextColor(FabInk)))
+		icon.Element(22).Style(s.TextColor(FabInk))
 	})
 	return btn
 }
 
 // PillButton is a compact floating action capsule with an optional leading
 // glyph, such as the feed's Refresh control at the top edge.
-func PillButton(label string, icon *ui.SVG, opts ...ButtonOptions) ui.Element {
+func PillButton(label string, icon Icon, opts ...ButtonOptions) ui.Element {
 	var o ButtonOptions
 	if len(opts) > 0 {
 		o = opts[0]
@@ -306,8 +306,8 @@ func PillButton(label string, icon *ui.SVG, opts ...ButtonOptions) ui.Element {
 		el.Tooltip(o.Tooltip)
 	}
 	el.Children(func() {
-		if icon != nil {
-			ui.Icon(icon).Style(s.Of(s.Width(15), s.Height(15), s.NoShrink(true)))
+		if !icon.empty() {
+			icon.Element(15).Style(s.NoShrink(true))
 		}
 		ui.Text(label).Style(s.NoWrap(true))
 	})

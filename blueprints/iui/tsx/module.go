@@ -92,7 +92,7 @@ var tokens = map[string]s.Color{
 	"online":         iui.Online,
 }
 
-var icons = map[string]*ui.SVG{
+var icons = map[string]iui.Icon{
 	"search":       iui.SearchIcon,
 	"close":        iui.CloseIcon,
 	"copy":         iui.CopyIcon,
@@ -135,7 +135,7 @@ var icons = map[string]*ui.SVG{
 	"filter":       iui.FilterIcon,
 }
 
-func iconOf(name string) *ui.SVG {
+func iconOf(name string) iui.Icon {
 	if ic, ok := icons[name]; ok {
 		return ic
 	}
@@ -204,13 +204,11 @@ func avatarSizeOf(name string) iui.AvatarSize {
 }
 
 func iconComponent(p *tsx.Props) ui.Element {
-	el := ui.Icon(iconOf(p.String("name")))
-	var attrs []s.Attr
-	if size := p.Float("size"); size > 0 {
-		attrs = append(attrs, s.Width(float32(size)), s.Height(float32(size)))
+	size := p.Float("size")
+	if size <= 0 {
+		size = float64(iui.FontBodySize)
 	}
-	attrs = append(attrs, p.Style()...)
-	return el.Style(attrs...)
+	return iconOf(p.String("name")).Element(float32(size)).Style(p.Style()...)
 }
 
 func buttonComponent(p *tsx.Props) ui.Element {
@@ -246,7 +244,7 @@ func pillButtonComponent(p *tsx.Props) ui.Element {
 		Tooltip:  p.String("tooltip"),
 		OnClick:  p.Func("onClick"),
 	}
-	var icon *ui.SVG
+	var icon iui.Icon
 	if name := p.String("icon"); name != "" {
 		icon = iconOf(name)
 	}
@@ -254,7 +252,7 @@ func pillButtonComponent(p *tsx.Props) ui.Element {
 }
 
 func fabComponent(p *tsx.Props) ui.Element {
-	var icon *ui.SVG
+	var icon iui.Icon
 	if name := p.String("icon"); name != "" {
 		icon = iconOf(name)
 	}

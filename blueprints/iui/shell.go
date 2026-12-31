@@ -9,7 +9,7 @@ import (
 type SideNavItem struct {
 	Key    string
 	Label  string
-	Icon   *ui.SVG
+	Icon   Icon
 	Active bool
 }
 
@@ -60,9 +60,9 @@ func SideNav(items []SideNavItem, onSelect func(item SideNavItem), opts ...SideN
 					row.OnClick(func() { onSelect(it) })
 				}
 				row.Children(func() {
-					if it.Icon != nil {
-						ui.Icon(it.Icon).Style(
-							s.Width(16), s.Height(16), s.NoShrink(true),
+					if !it.Icon.empty() {
+						it.Icon.Element(16).Style(
+							s.NoShrink(true),
 							s.Dynamic(func() s.Attr {
 								if it.Active {
 									return s.Of(s.TextColor(Primary))

@@ -18,6 +18,7 @@ var (
 	BulletsIcon       = materialIcon("format_list_bulleted")
 	NumbersIcon       = materialIcon("format_list_numbered")
 	LinkIcon          = materialIcon("link")
+	FormatQuoteIcon   = materialIcon("format_quote")
 	UndoIcon          = materialIcon("undo")
 	RedoIcon          = materialIcon("redo")
 )

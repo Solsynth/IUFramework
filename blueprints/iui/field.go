@@ -298,9 +298,7 @@ func SearchField(query *ui.Signal[string], opts ...SearchOptions) *SearchElement
 	}
 	se := &SearchElement{Element: wrap}
 	wrap.Children(func() {
-		ui.Icon(SearchIcon).Style(
-			s.Width(14), s.Height(14), s.TextColor(Faint), s.NoShrink(true),
-		)
+		SearchIcon.Element(14).Style(s.TextColor(Faint), s.NoShrink(true))
 		in := ui.TextInputBase(query)
 		se.Input = in
 		in.BaseStyle(s.Of(
@@ -340,7 +338,7 @@ func SearchField(query *ui.Signal[string], opts ...SearchOptions) *SearchElement
 				in.Focus()
 			})
 			clear.Children(func() {
-				ui.Icon(CloseIcon).Style(s.Width(12), s.Height(12))
+				CloseIcon.Element(12)
 			})
 		})
 	})

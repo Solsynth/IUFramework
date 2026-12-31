@@ -152,7 +152,7 @@ func Carousel(o CarouselOptions, count int, card func(i int) ui.Element) ui.Elem
 				st.ScrollTo(target, 0, ui.Smooth)
 			}
 		}
-		edgeButton := func(label string, icon *ui.SVG, atEnd bool, dir int, show func() bool) {
+		edgeButton := func(label string, icon Icon, atEnd bool, dir int, show func() bool) {
 			box := ui.Box().Style(s.Of(
 				s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Width(60),
 				s.Align(s.Center), s.Justify(s.Center), s.ZIndex(2),
@@ -176,7 +176,7 @@ func Carousel(o CarouselOptions, count int, card func(i int) ui.Element) ui.Elem
 					))
 					btn.OnClick(func() { step(dir) })
 					btn.Children(func() {
-						ui.Icon(icon).Style(s.Of(s.Width(22), s.Height(22), s.TextColor(MediaChromeFg)))
+						icon.Element(22).Style(s.TextColor(MediaChromeFg))
 					})
 				})
 			})

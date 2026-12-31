@@ -10,7 +10,7 @@ type PanelOptions struct {
 	Title       string
 	Description string
 	Note        string
-	Icon        *ui.SVG
+	Icon        Icon
 	Tone        Tone
 	Flush       bool
 	Header      func()
@@ -28,7 +28,7 @@ func ConsolePanel(o PanelOptions, body func()) ui.Element {
 		s.Width(s.Fill), s.Radius(RadiusCard), s.Overflow(s.Clip), s.Background(bg),
 		s.Font(FontSans), s.TextColor(BaseContent),
 	))
-	hasHeader := o.Title != "" || o.Description != "" || o.Note != "" || o.Icon != nil || o.Header != nil
+	hasHeader := o.Title != "" || o.Description != "" || o.Note != "" || !o.Icon.empty() || o.Header != nil
 	el.Children(func() {
 		if hasHeader {
 			header := ui.Row().Style(
@@ -48,14 +48,14 @@ func ConsolePanel(o PanelOptions, body func()) ui.Element {
 					left.Style(s.Align(s.Center))
 				}
 				left.Children(func() {
-					if o.Icon != nil {
+					if !o.Icon.empty() {
 						tone := o.Tone
 						if tone == ToneNeutral {
 							tone = TonePrimary
 						}
 						tile := ui.Box().Style(IconTileStyle(tone))
 						tile.Children(func() {
-							ui.Icon(o.Icon).Style(s.Width(16), s.Height(16))
+							o.Icon.Element(16)
 						})
 					}
 					copy := ui.Column().Style(s.Grow(1), s.MinWidth(0))
@@ -189,7 +189,7 @@ func PageFooter(copyright string, links func()) ui.Element {
 
 // EmptyStateOptions configures an EmptyState.
 type EmptyStateOptions struct {
-	Icon   *ui.SVG
+	Icon   Icon
 	Title  string
 	Body   string
 	Action func()
@@ -203,13 +203,13 @@ func EmptyState(o EmptyStateOptions) ui.Element {
 		s.Padding(28, 20), s.Font(FontSans), s.TextAlign(s.Center),
 	))
 	el.Children(func() {
-		if o.Icon != nil {
+		if !o.Icon.empty() {
 			tile := ui.Box().Style(s.Of(
 				s.Width(40), s.Height(40), s.Radius(RadiusCard),
 				s.Background(Base300.Alpha(0.60)), s.TextColor(Faint),
 				s.Align(s.Center), s.Justify(s.Center),
 			))
-			tile.Children(func() { ui.Icon(o.Icon).Style(s.Width(18), s.Height(18)) })
+			tile.Children(func() { o.Icon.Element(18) })
 		}
 		if o.Title != "" {
 			style := s.Of(s.TextColor(Dim), s.FontSize(13), s.FontWeight(s.Semibold), s.LineHeight(1.35))

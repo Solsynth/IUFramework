@@ -64,7 +64,7 @@ func UserAvatar(name string, image *ui.Bitmap, opts ...AvatarOptions) ui.Element
 			ui.Text(in).Style(s.FontWeight(s.Semibold))
 			return
 		}
-		ui.Icon(UserIcon).Style(s.Width(size*0.55), s.Height(size*0.55))
+		UserIcon.Element(size * 0.55)
 	})
 	return box
 }
@@ -141,7 +141,7 @@ func AppMark(opts ...AppMarkOptions) ui.Element {
 			ui.Text(mono).Style(s.FontSize(o.Size*0.36), s.FontWeight(s.Semibold))
 			return
 		}
-		ui.Icon(PlugIcon).Style(s.Width(o.Size*0.36), s.Height(o.Size*0.36))
+		PlugIcon.Element(o.Size * 0.36)
 	})
 	return el
 }

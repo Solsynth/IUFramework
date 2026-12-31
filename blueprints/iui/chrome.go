@@ -9,7 +9,7 @@ import (
 type BrandLockupOptions struct {
 	Name    string
 	Tagline string
-	Icon    *ui.SVG
+	Icon    Icon
 	Image   *ui.Bitmap
 }
 
@@ -30,10 +30,10 @@ func BrandLockup(o BrandLockupOptions) ui.Element {
 			switch {
 			case o.Image != nil:
 				ui.Image(o.Image).Fit(ui.Cover).Style(s.Width(s.Fill), s.Height(s.Fill))
-			case o.Icon != nil:
-				ui.Icon(o.Icon).Style(s.Width(16), s.Height(16))
+			case !o.Icon.empty():
+				o.Icon.Element(16)
 			default:
-				ui.Icon(PlugIcon).Style(s.Width(16), s.Height(16))
+				PlugIcon.Element(16)
 			}
 		})
 		copy := ui.Column().Style(s.MinWidth(0), s.LineHeight(1.2))
@@ -111,7 +111,7 @@ func AppBar(o AppBarOptions, content func()) ui.Element {
 type NavItem struct {
 	Key    string
 	Label  string
-	Icon   *ui.SVG
+	Icon   Icon
 	Active bool
 }
 
@@ -146,9 +146,9 @@ func AppBarNav(items []NavItem, onSelect func(item NavItem)) ui.Element {
 				tab.OnClick(func() { onSelect(it) })
 			}
 			tab.Children(func() {
-				if it.Icon != nil {
-					ui.Icon(it.Icon).Style(
-						s.Width(14), s.Height(14), s.NoShrink(true),
+				if !it.Icon.empty() {
+					it.Icon.Element(14).Style(
+						s.NoShrink(true),
 						buttonMotion,
 						s.Dynamic(func() s.Attr {
 							if it.Active {
@@ -175,7 +175,7 @@ type Account struct {
 // AccountMenuItem is one action in an AccountMenu.
 type AccountMenuItem struct {
 	Label   string
-	Icon    *ui.SVG
+	Icon    Icon
 	Tone    Tone
 	OnClick func()
 }
@@ -251,8 +251,8 @@ func AccountMenu(account *ui.Signal[*Account], items []AccountMenuItem, opts ...
 							row.OnClick(it.OnClick)
 						}
 						row.Children(func() {
-							if it.Icon != nil {
-								ui.Icon(it.Icon).Style(s.Width(14), s.Height(14), s.NoShrink(true))
+							if !it.Icon.empty() {
+								it.Icon.Element(14).Style(s.NoShrink(true))
 							}
 							ui.Text(it.Label)
 						})

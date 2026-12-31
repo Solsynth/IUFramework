@@ -68,15 +68,14 @@ func CopyButton(value string, opts ...CopyOptions) ui.Element {
 		})
 	})
 	el.Children(func() {
-		ui.Icon(func() *ui.SVG {
+		iconFunc(func() Icon {
 			if copied.Get() {
 				return CheckIcon
 			}
 			return CopyIcon
-		}).Style(s.Width(13), s.Height(13)).
-			ContentTransition(ui.ContentTransition{
-				Animation: ui.Animation{Duration: DurationBase, Ease: EaseOut},
-			})
+		}, 13).ContentTransition(ui.ContentTransition{
+			Animation: ui.Animation{Duration: DurationBase, Ease: EaseOut},
+		})
 	})
 	ui.OnCleanup(func() {
 		if cancel != nil {
@@ -116,15 +115,14 @@ func ThemeToggle(dark *ui.Signal[bool], opts ...ThemeToggleOptions) ui.Element {
 		s.Padding(6, 8),
 	)).Label(label).Tooltip(label)
 	el.Children(func() {
-		ui.Icon(func() *ui.SVG {
+		iconFunc(func() Icon {
 			if dark.Get() {
 				return SunIcon
 			}
 			return MoonIcon
-		}).Style(s.Width(16), s.Height(16)).
-			ContentTransition(ui.ContentTransition{
-				Animation: ui.Animation{Duration: DurationBase, Ease: EaseOut},
-			})
+		}, 16).ContentTransition(ui.ContentTransition{
+			Animation: ui.Animation{Duration: DurationBase, Ease: EaseOut},
+		})
 	})
 	return el
 }
@@ -173,7 +171,7 @@ func LocaleSwitch(selected *ui.Signal[string], locales []LocaleOption, opts ...L
 		ui.Text(current).ContentTransition(ui.ContentTransition{
 			Animation: ui.Animation{Duration: 160 * time.Millisecond, Ease: EaseOut},
 		})
-		ui.Icon(ChevronIcon).Style(s.Width(12), s.Height(12), s.TextColor(Faint))
+		ChevronIcon.Element(12).Style(s.TextColor(Faint))
 	})
 	parts.Popup(func(panel ui.Element) {
 		panel.Style(s.Of(

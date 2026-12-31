@@ -79,7 +79,7 @@ func StatusNotice(items *ui.Signal[[]Notice], dismiss func(id string), opts ...N
 							close.OnClick(func() { dismiss(id) })
 						}
 						close.Children(func() {
-							ui.Icon(CloseIcon).Style(s.Width(12), s.Height(12))
+							CloseIcon.Element(12)
 						})
 					})
 				})

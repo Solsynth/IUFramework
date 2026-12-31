@@ -260,7 +260,7 @@ func HScroll(o HScrollOptions) ui.Element {
 		if o.NoScrollButtons {
 			return
 		}
-		edgeButton := func(label string, icon *ui.SVG, atEnd bool, dir float32, show func() bool) {
+		edgeButton := func(label string, icon Icon, atEnd bool, dir float32, show func() bool) {
 			box := ui.Box().Style(s.Of(
 				s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Width(54),
 				s.Align(s.Center), s.Justify(s.Center), s.ZIndex(2),
@@ -307,7 +307,7 @@ func HScroll(o HScrollOptions) ui.Element {
 						}
 					})
 					btn.Children(func() {
-						ui.Icon(icon).Style(s.Of(s.Width(17), s.Height(17), s.TextColor(BaseContent)))
+						icon.Element(17).Style(s.TextColor(BaseContent))
 					})
 				})
 			})

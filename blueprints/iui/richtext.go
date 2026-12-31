@@ -237,7 +237,7 @@ func richTextToolbar(doc *richtext.Document, o RichTextEditorOptions) {
 		s.Align(s.Center), s.Gap(1), s.Padding(6, 6), s.Wrap(true),
 		s.Background(s.Transparent),
 	))
-	tool := func(label string, icon *ui.SVG, text string, active func(richtext.Formatting) bool, run func()) ui.Element {
+	tool := func(label string, icon Icon, text string, active func(richtext.Formatting) bool, run func()) ui.Element {
 		btn := ui.ButtonBase().Label(label).Tooltip(label).Style(s.Of(
 			s.Width(28), s.Height(30), s.NoShrink(true), s.Radius(10),
 			s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center),
@@ -255,8 +255,8 @@ func richTextToolbar(doc *richtext.Document, o RichTextEditorOptions) {
 		))
 		btn.OnClick(run)
 		btn.Children(func() {
-			if icon != nil {
-				ui.Icon(icon).Style(s.Of(s.Width(17), s.Height(17)))
+			if !icon.empty() {
+				icon.Element(17)
 			} else {
 				ui.Text(text)
 			}
@@ -286,10 +286,10 @@ func richTextToolbar(doc *richtext.Document, o RichTextEditorOptions) {
 			return f.Code == richtext.FormatOn
 		}, doc.ToggleCode)
 		sep()
-		tool(labels.Heading1, nil, "H1", func(f richtext.Formatting) bool {
+		tool(labels.Heading1, Icon{}, "H1", func(f richtext.Formatting) bool {
 			return f.Paragraph.Heading == 1
 		}, func() { doc.SetHeading(1) })
-		tool(labels.Heading2, nil, "H2", func(f richtext.Formatting) bool {
+		tool(labels.Heading2, Icon{}, "H2", func(f richtext.Formatting) bool {
 			return f.Paragraph.Heading == 2
 		}, func() { doc.SetHeading(2) })
 		tool(labels.Bullets, BulletsIcon, "•", func(f richtext.Formatting) bool {

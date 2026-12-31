@@ -19,7 +19,7 @@ import (
 type pageDef struct {
 	Key   string
 	Label string
-	Icon  *ui.SVG
+	Icon  iui.Icon
 }
 
 var pages = []pageDef{
@@ -33,8 +33,8 @@ var pages = []pageDef{
 	{"reading", "Reading", icon(`<path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/>`)},
 }
 
-func icon(shapes string) *ui.SVG {
-	return ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">` + shapes + `</svg>`))
+func icon(shapes string) iui.Icon {
+	return iui.SVGIcon(ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">` + shapes + `</svg>`)))
 }
 
 var (

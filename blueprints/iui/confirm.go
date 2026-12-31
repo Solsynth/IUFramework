@@ -47,7 +47,7 @@ func ConfirmAction(open *ui.Signal[bool], o ConfirmOptions) {
 				if o.Tone == ToneDanger {
 					row := ui.Row().Style(s.Gap(8), s.Align(s.Center))
 					row.Children(func() {
-						ui.Icon(WarningIcon).Style(s.Width(16), s.Height(16), s.TextColor(Error), s.NoShrink(true))
+						WarningIcon.Element(16).Style(s.TextColor(Error), s.NoShrink(true))
 						ui.Text(o.Title).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.TextColor(BaseContent))
 					})
 				} else {

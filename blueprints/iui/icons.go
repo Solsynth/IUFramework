@@ -1,28 +1,117 @@
 package iui
 
 import (
-	"embed"
+	_ "embed"
 	"fmt"
+	"strconv"
+	"strings"
 
+	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 
-// The blueprint's glyphs are Google Material Symbols (Outlined), at the
-// library's 24px optical size. They draw in the text color, as ui.Icon
-// recolors every shape, so a component's TextColor styles them too.
+// The blueprint's icons are Google Material Symbols (Outlined), drawn from
+// the font instead of per-icon SVGs: material/MaterialSymbolsOutlined.ttf
+// for the outlined form and material/MaterialSymbolsOutlinedFilled.ttf for
+// FILL 1, at the library's 24px optical size and 400 weight. The glyphs
+// are the codepoints in material/codepoints. They draw in the text color,
+// as text does, so a component's TextColor styles them too. Production
+// builds of iuf build shake the fonts down to the icons the app uses.
 //
 // Source: https://fonts.google.com/icons (Apache License 2.0, see
-// material/LICENSE).
+// material/LICENSE). To add an icon, add its name and codepoint to
+// material/codepoints and declare its Icon below.
 
-//go:embed material/*.svg
-var materialIcons embed.FS
+const (
+	iconFontFamily       = "Material Symbols Outlined"
+	iconFontFilledFamily = "Material Symbols Outlined Filled"
+)
 
-func materialIcon(name string) *ui.SVG {
-	data, err := materialIcons.ReadFile("material/" + name + ".svg")
-	if err != nil {
-		panic(fmt.Sprintf("iui: material icon %q: %v", name, err))
+//go:embed material/MaterialSymbolsOutlined.ttf
+var iconFontData []byte
+
+//go:embed material/MaterialSymbolsOutlinedFilled.ttf
+var iconFontFilledData []byte
+
+//go:embed material/codepoints
+var iconCodepointsFile string
+
+var iconCodepoints = func() map[string]rune {
+	if err := ui.RegisterFont(iconFontData, iconFontFamily); err != nil {
+		panic("iui: icon font: " + err.Error())
 	}
-	return ui.MustParseSVG(data)
+	if err := ui.RegisterFont(iconFontFilledData, iconFontFilledFamily); err != nil {
+		panic("iui: filled icon font: " + err.Error())
+	}
+	m := make(map[string]rune, 160)
+	for line := range strings.SplitSeq(strings.TrimSpace(iconCodepointsFile), "\n") {
+		name, hex, ok := strings.Cut(line, " ")
+		if !ok {
+			panic(fmt.Sprintf("iui: material codepoints: malformed line %q", line))
+		}
+		cp, err := strconv.ParseUint(hex, 16, 32)
+		if err != nil {
+			panic(fmt.Sprintf("iui: material codepoints: %q: %v", line, err))
+		}
+		m[name] = rune(cp)
+	}
+	return m
+}()
+
+// Icon is one glyph of the blueprint's Material Symbols font, outlined or
+// filled, or an SVG icon wrapped by SVGIcon. The zero Icon shows no icon.
+type Icon struct {
+	svg    *ui.SVG
+	glyph  rune
+	filled bool
+}
+
+// SVGIcon wraps an SVG as an Icon, for a component taking an icon the
+// blueprint's font does not hold. Parse the SVG once, outside the view.
+func SVGIcon(svg *ui.SVG) Icon { return Icon{svg: svg} }
+
+// empty reports whether ic shows no icon.
+func (ic Icon) empty() bool { return ic.svg == nil && ic.glyph == 0 }
+
+func (ic Icon) family() string {
+	if ic.filled {
+		return iconFontFilledFamily
+	}
+	return iconFontFamily
+}
+
+// Element returns the element drawing ic at size, inheriting the text color
+// of what contains it, as ui.Icon does for an SVG.
+func (ic Icon) Element(size float32) ui.Element {
+	if ic.svg != nil {
+		return ui.Icon(ic.svg).Style(s.Width(size), s.Height(size))
+	}
+	el := ui.Text(string(ic.glyph)).Style(s.Of(
+		s.Font(ic.family()), s.FontSize(size), s.FixedLineHeight(size),
+		s.Width(size), s.Height(size), s.NoWrap(true),
+	))
+	return el.AccessHidden(true)
+}
+
+// iconFunc returns the element drawing the Icon get returns, following it
+// as it changes, for glyphs that swap while the window runs.
+func iconFunc(get func() Icon, size float32) ui.Element {
+	el := ui.Text(func() string { return string(get().glyph) }).Style(s.Of(
+		s.FontSize(size), s.FixedLineHeight(size), s.Width(size), s.Height(size),
+		s.NoWrap(true),
+		s.Dynamic(func() s.Attr { return s.Font(get().family()) }),
+	))
+	return el.AccessHidden(true)
+}
+
+func materialIcon(name string) Icon {
+	filled := strings.HasSuffix(name, "_fill")
+	base := strings.TrimSuffix(name, "_fill")
+	cp, ok := iconCodepoints[base]
+	if !ok {
+		panic(fmt.Sprintf("iui: material icon %q: no codepoint", name))
+	}
+	return Icon{glyph: cp, filled: filled}
 }
 
 var (
