@@ -243,6 +243,12 @@ placeholder until they arrive and a fade in once they do:
 netimage.Image(url, netimage.Options{MaxSide: 240}).Style(s.Width(80), s.Height(80), s.Radius(8))
 ```
 
+`Options.Blurhash` paints a BlurHash placeholder in place of the flat
+placeholder colour until the picture arrives, as Solian's drive files
+carry it; `netimage.BlurhashImage(hash)` shows that placeholder on its own,
+as a backdrop behind a contained picture, and `netimage.DecodeBlurhash(hash)`
+decodes one to a bitmap.
+
 Pictures stay in memory while there is room and on disk across runs, as
 their servers' caching headers say. `MaxSide` bounds the bitmap kept: give
 about what it shows at, so a list of thumbnails does not hold full-size

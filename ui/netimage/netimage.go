@@ -54,6 +54,9 @@ type Options struct {
 	MaxSide int
 	// NoFade shows it at once.
 	NoFade bool
+	// Blurhash, when set, paints the hash's blurred colours in place of
+	// Placeholder until the picture comes, as Solian's drive files carry it.
+	Blurhash string
 }
 
 // Image returns an element showing the picture at url: a placeholder, then
@@ -99,7 +102,10 @@ func Image(url string, o ...Options) ui.Element {
 	ui.OnCleanup(func() { stop() })
 	root.Children(func() {
 		ui.Show(func() bool { return src.Get() == nil }, func() {
-			ui.Box().Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(fill))
+			ph := ui.Box().Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(fill))
+			if opt.Blurhash != "" {
+				ph.Children(func() { BlurhashImage(opt.Blurhash) })
+			}
 		}, func() {
 			s := ui.Untrack(src.Get)
 			if age := shared.age(url, k); !opt.NoFade && age >= 0 && age < fadeTime {
