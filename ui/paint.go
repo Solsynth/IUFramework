@@ -1439,10 +1439,11 @@ func (p *Painter) paintKids(id nodeID, st *cstyle, clips bool, ox, oy float32, b
 			if pr, ok := xe.scroll.virt.(pinnedRow); ok {
 				if cid, stuckY := pr.pinnedAt(); cid != 0 {
 					pinned = cid
+					underTop := xe.scroll.underTop
 					if stuckY < 0 && stuckY+d < 0 {
-						pinnedY = oy + d
+						pinnedY = oy + d + underTop
 					} else {
-						pinnedY = oy - stuckY
+						pinnedY = oy - stuckY + underTop
 					}
 				}
 			}

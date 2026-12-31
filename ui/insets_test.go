@@ -69,6 +69,34 @@ func TestSafeArea(t *testing.T) {
 	}
 }
 
+// A virtual list starting at the top inset extends under it too, its rows
+// clearing the inset at rest and scrolling behind it.
+func TestListExtendUnderTop(t *testing.T) {
+	tt := NewTester(func() {
+		Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			List(ints(40), self, func(i int, _ ListRow) {
+				Box().Style(style.Height(50), style.NoShrink(true)).Label(fmt.Sprintf("row %d", i))
+			}).Label("list").Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(0))
+		})
+	}, 300, 600)
+	defer tt.Close()
+	tt.SetInsets(47, 0, 0, 0)
+	tt.Frame()
+	list := box(t, tt, "list")
+	if list.Y != 0 || list.H != 600 {
+		t.Fatalf("list box = %+v, want Y=0 H=600", list)
+	}
+	if row := box(t, tt, "row 0"); row.Y != 47 {
+		t.Fatalf("first row at Y=%v, want 47 (clear of the top inset)", row.Y)
+	}
+	tt.Scroll(Point{X: 150, Y: 300}, 0, 100)
+	tt.Frame()
+	settle := box(t, tt, "row 0")
+	if settle.Y != -53 {
+		t.Errorf("first row after scrolling 100 at Y=%v, want -53 under the inset", settle.Y)
+	}
+}
+
 type titleScrollHost struct {
 	*testHost
 	scrolls []float64

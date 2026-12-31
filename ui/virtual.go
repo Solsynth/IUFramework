@@ -1356,9 +1356,13 @@ func (v *virtual[T, K]) layout(full bool) {
 	n := e.n(v.id)
 	st := e.style(v.id)
 	l, t, r, b := st.edges()
-	// What goes on under the window's inset at the bottom is no part of the
-	// view, whose end shows above it: rows fill it below the view's.
-	w, h := max(n.w-l-r, 0), max(n.h-e.ext[v.id].scroll.under-t-b, 0)
+	// What goes on under the window's insets at the top and bottom is no
+	// part of the view, whose edges show clear of them: rows begin below
+	// the top inset and end above the bottom one, while scrolling under
+	// both.
+	under := e.ext[v.id].scroll
+	w, h := max(n.w-l-r, 0), max(n.h-under.under-under.underTop-t-b, 0)
+	t += under.underTop
 	if w != v.w && v.sized != nil {
 		v.sized(w)
 	}

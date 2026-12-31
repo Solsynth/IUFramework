@@ -61,19 +61,30 @@ func Frame(o FrameOptions) ui.Element {
 	// container that goes on under the bottom inset paint into it: the root
 	// and the panel clip there with ClipInset, expanded downwards by the
 	// inset instead of Overflow(Clip) cutting it off at the safe area.
-	root := ui.Column().Style(s.Of(
+	// A desktop window's title bar sits inside the top inset; never let the
+	// page paint over it. Phones have no title bar, so their scroll content
+	// goes on under the status bar and notch as well.
+	insets := func() (top, bottom float32) {
+		in := safe.Get()
+		top, bottom = in.Top, in.Bottom
+		if hasWindowChrome {
+			top = 0
+		}
+		return top, bottom
+	}
+	root := ui.Column().BaseStyle(s.Of(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Background(FrameBg), s.TextColor(BaseContent), s.Font(FontSans),
-		s.Dynamic(func() s.Attr {
-			if wide() || safe.Get().Bottom <= 0 {
-				return s.Overflow(s.Clip)
-			}
-			return s.Of(
-				s.Overflow(s.ClipX),
-				s.ClipInset(s.Inset{Bottom: -(safe.Get().Bottom + 0.01)}),
-			)
-		}),
-	))
+	)).Style(s.Dynamic(func() s.Attr {
+		top, bottom := insets()
+		if wide() || (top <= 0 && bottom <= 0) {
+			return s.Overflow(s.Clip)
+		}
+		return s.Of(
+			s.Overflow(s.ClipX),
+			s.ClipInset(s.Inset{Top: -(top + 0.01), Bottom: -(bottom + 0.01)}),
+		)
+	}))
 	root.Children(func() {
 		if hasWindowChrome {
 			TitleBar(o.Title)
@@ -106,13 +117,17 @@ func Frame(o FrameOptions) ui.Element {
 						return s.Of(s.Radius(PageRadius, 0, 0, 0), s.Overflow(s.Clip))
 					}
 					edge := s.Radius(PageRadius, PageRadius, 0, 0)
-					b := safe.Get().Bottom
-					if b <= 0 {
+					top, bottom := insets()
+					if top <= 0 && bottom <= 0 {
 						return s.Of(edge, s.Overflow(s.Clip))
 					}
 					return s.Of(edge,
 						s.Overflow(s.ClipX),
-						s.ClipInset(s.Inset{Bottom: -(b + 0.01), Radius: PageRadius}),
+						s.ClipInset(s.Inset{
+							Top:    -(top + 0.01),
+							Bottom: -(bottom + 0.01),
+							Radius: PageRadius,
+						}),
 					)
 				}),
 				buttonMotion,

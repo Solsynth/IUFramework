@@ -144,9 +144,6 @@ func (e *engine) titleScrollSurface() platform.TitleScrollSurface {
 // inset extend upward under it, shifting their children down by that inset so
 // content begins clear of the bar and slides behind it while scrolling.
 func (e *engine) extendUnderTop() {
-	if e.titleScrollSurface() == nil {
-		return
-	}
 	t := float32(e.insets.Top)
 	if t <= 0 {
 		return
@@ -162,9 +159,6 @@ func (e *engine) extendUnderTop() {
 				continue
 			}
 			x := e.x(c)
-			if x.scroll.virt != nil {
-				continue
-			}
 			if x.scroll.underTop == t && near(cy, 0) || !near(cy, t) {
 				continue
 			}
