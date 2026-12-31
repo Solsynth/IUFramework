@@ -120,3 +120,16 @@ var menuMotion = ui.Animate(&ui.Transition{
 	ExitDuration: DurationFast,
 	ExitEase:     EaseIn,
 })
+
+// refreshPillMotion animates RefreshableView's floating hover pill, pull
+// disc and refreshing spinner indicator.
+var refreshPillMotion = ui.Animate(&ui.Transition{
+	Animation:    ui.Animation{Duration: DurationBase, Ease: EaseOut},
+	Opacity:      true,
+	Pose:         true,
+	Position:     true,
+	Colors:       true,
+	Shadow:       true,
+	ExitDuration: DurationFast,
+	ExitEase:     EaseIn,
+})
