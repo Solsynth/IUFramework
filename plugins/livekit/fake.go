@@ -45,19 +45,19 @@ func (b *FakeBackend) Rooms() []*FakeRoom {
 // FakeRoom is an in-memory [RoomHandle] for unit testing room events, track
 // subscriptions, media toggles, and video sinks.
 type FakeRoom struct {
-	mu          sync.Mutex
-	url         string
-	token       string
-	name        string
-	local       Participant
-	remotes     []Participant
-	onEvent     func(Event)
-	micOn       bool
-	camOn       bool
-	screenOn    bool
-	published   []DataPacket
-	videoSubs   map[string][]func(webrtc.VideoFrame)
-	closed      bool
+	mu        sync.Mutex
+	url       string
+	token     string
+	name      string
+	local     Participant
+	remotes   []Participant
+	onEvent   func(Event)
+	micOn     bool
+	camOn     bool
+	screenOn  bool
+	published []DataPacket
+	videoSubs map[string][]func(webrtc.VideoFrame)
+	closed    bool
 }
 
 // MicEnabled reports whether the fake local microphone is enabled.

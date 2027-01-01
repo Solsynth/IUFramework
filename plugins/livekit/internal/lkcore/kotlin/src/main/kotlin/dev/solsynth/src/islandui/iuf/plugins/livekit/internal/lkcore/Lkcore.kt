@@ -111,6 +111,32 @@ private class AndroidLiveKitRoom(private val room: LKRoom) : Room {
                             )
                         )
                     }
+                    is RoomEvent.TrackMuted -> {
+                        val pub = ev.publication
+                        eventFlow.tryEmit(
+                            emptyEvent(EventKind.TRACK_MUTED).copy(
+                                participantIdentity = ev.participant.identity?.value ?: "",
+                                trackSID = pub.sid,
+                                trackName = pub.name,
+                                trackKind = if (pub.kind == Track.Kind.VIDEO) "video" else "audio",
+                                trackSource = trackSourceString(pub.source),
+                                trackMuted = true
+                            )
+                        )
+                    }
+                    is RoomEvent.TrackUnmuted -> {
+                        val pub = ev.publication
+                        eventFlow.tryEmit(
+                            emptyEvent(EventKind.TRACK_UNMUTED).copy(
+                                participantIdentity = ev.participant.identity?.value ?: "",
+                                trackSID = pub.sid,
+                                trackName = pub.name,
+                                trackKind = if (pub.kind == Track.Kind.VIDEO) "video" else "audio",
+                                trackSource = trackSourceString(pub.source),
+                                trackMuted = false
+                            )
+                        )
+                    }
                     is RoomEvent.ActiveSpeakersChanged -> {
                         eventFlow.tryEmit(
                             emptyEvent(EventKind.ACTIVE_SPEAKERS_CHANGED).copy(

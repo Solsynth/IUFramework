@@ -434,6 +434,26 @@ fn map_room_event(
             e.track_muted = publication.is_muted();
             Some(e)
         }
+        RoomEvent::TrackMuted { participant, publication } => {
+            let mut e = empty_event(EventKind::TrackMuted, "");
+            e.participant_identity = participant.identity().to_string();
+            e.track_sid = publication.sid().to_string();
+            e.track_name = publication.name();
+            e.track_kind = format!("{:?}", publication.kind()).to_lowercase();
+            e.track_source = source_string(publication.source()).to_string();
+            e.track_muted = true;
+            Some(e)
+        }
+        RoomEvent::TrackUnmuted { participant, publication } => {
+            let mut e = empty_event(EventKind::TrackUnmuted, "");
+            e.participant_identity = participant.identity().to_string();
+            e.track_sid = publication.sid().to_string();
+            e.track_name = publication.name();
+            e.track_kind = format!("{:?}", publication.kind()).to_lowercase();
+            e.track_source = source_string(publication.source()).to_string();
+            e.track_muted = false;
+            Some(e)
+        }
         RoomEvent::TrackUnsubscribed {
             publication,
             participant,

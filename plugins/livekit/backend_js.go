@@ -111,6 +111,42 @@ func (h *jsRoomHandle) bindEvents() {
 		pub := jsTrackPub(args[1], args[2], false)
 		h.onEvent(Event{Kind: EventTrackUnsubscribed, Track: &pub})
 	})
+	h.on("trackMuted", func(args []js.Value) {
+		if len(args) == 0 {
+			return
+		}
+		pub := jsTrackPub(args[0], js.Undefined(), true)
+		pub.ParticipantIdentity = jsPublicationParticipantIdentity(args[0])
+		pub.Muted = true
+		h.onEvent(Event{Kind: EventTrackMuted, Track: &pub})
+	})
+	h.on("trackUnmuted", func(args []js.Value) {
+		if len(args) == 0 {
+			return
+		}
+		pub := jsTrackPub(args[0], js.Undefined(), true)
+		pub.ParticipantIdentity = jsPublicationParticipantIdentity(args[0])
+		pub.Muted = false
+		h.onEvent(Event{Kind: EventTrackUnmuted, Track: &pub})
+	})
+	h.on("activeSpeakersChanged", func(args []js.Value) {
+		if len(args) == 0 || args[0].IsUndefined() || args[0].IsNull() {
+			return
+		}
+		speakers := args[0]
+		n := speakers.Length()
+		ids := make([]string, 0, n)
+		for i := range n {
+			p := speakers.Index(i)
+			if p.IsUndefined() || p.IsNull() {
+				continue
+			}
+			if id := p.Get("identity"); !id.IsUndefined() && !id.IsNull() {
+				ids = append(ids, id.String())
+			}
+		}
+		h.onEvent(Event{Kind: EventActiveSpeakersChanged, ActiveSpeakers: ids})
+	})
 	h.on("dataReceived", func(args []js.Value) {
 		if len(args) == 0 {
 			return
@@ -240,6 +276,21 @@ func jsParticipant(v js.Value, local bool) Participant {
 		IsLocal:  local,
 		Speaking: v.Get("isSpeaking").Bool(),
 	}
+}
+
+func jsPublicationParticipantIdentity(pub js.Value) string {
+	if pub.IsUndefined() || pub.IsNull() {
+		return ""
+	}
+	p := pub.Get("participant")
+	if p.IsUndefined() || p.IsNull() {
+		return ""
+	}
+	id := p.Get("identity")
+	if id.IsUndefined() || id.IsNull() {
+		return ""
+	}
+	return id.String()
 }
 
 func jsTrackPub(pub, participant js.Value, subscribed bool) TrackPublication {

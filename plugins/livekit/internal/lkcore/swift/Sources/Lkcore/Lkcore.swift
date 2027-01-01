@@ -219,6 +219,17 @@ final class SwiftLiveKitRoom: NSObject, Room, RoomDelegate {
         emit(ev)
     }
 
+    func room(_ room: LiveKit.Room, participant: LiveKit.Participant, trackPublication: LiveKit.TrackPublication, didUpdateIsMuted isMuted: Bool) {
+        var ev = emptyEvent(kind: isMuted ? .eventTrackMuted : .eventTrackUnmuted)
+        ev.participantIdentity = participant.identity?.stringValue ?? ""
+        ev.trackSID = trackPublication.sid.stringValue
+        ev.trackName = trackPublication.name
+        ev.trackKind = trackPublication.kind == .video ? "video" : "audio"
+        ev.trackSource = trackSourceString(trackPublication.source)
+        ev.trackMuted = isMuted
+        emit(ev)
+    }
+
     func room(_ room: LiveKit.Room, participant: RemoteParticipant?, didReceiveData data: Data, forTopic topic: String, encryptionType: EncryptionType) {
         var ev = emptyEvent(kind: .eventDataReceived)
         ev.participantIdentity = participant?.identity?.stringValue ?? ""
