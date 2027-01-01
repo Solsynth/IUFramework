@@ -144,10 +144,14 @@ func Frame(o FrameOptions) ui.Element {
 
 // RailItem is one destination in a NavRail or BottomNav.
 type RailItem struct {
-	Key    string
-	Label  string
-	Icon   Icon
-	Active bool
+	Key   string
+	Label string
+	Icon  Icon
+	// ActiveIcon replaces Icon while the item is active, for a filled
+	// variant of the same glyph; an empty ActiveIcon draws Icon in both
+	// states.
+	ActiveIcon Icon
+	Active     bool
 	// Invert puts an active icon in a filled circle, as Solian's Explore
 	// control is drawn.
 	Invert bool
@@ -215,6 +219,10 @@ func railItem(it RailItem, onSelect func(RailItem)) ui.Element {
 // itemContent draws an item's glyph or custom content inside its button,
 // with the badge tucked onto its top-right corner.
 func itemContent(it RailItem, iconSize float32) {
+	icon := it.Icon
+	if it.Active && !it.ActiveIcon.empty() {
+		icon = it.ActiveIcon
+	}
 	boxSize := iconSize + 10
 	holder := ui.Box().Style(s.Of(
 		s.Width(boxSize), s.Height(boxSize), s.Align(s.Center), s.Justify(s.Center),
@@ -223,20 +231,20 @@ func itemContent(it RailItem, iconSize float32) {
 		switch {
 		case it.Custom != nil:
 			it.Custom(it.Active)
-		case !it.Icon.empty() && it.Active && it.Invert:
+		case !icon.empty() && it.Active && it.Invert:
 			dot := ui.Box().Style(s.Of(
 				s.Width(22), s.Height(22), s.Radius(11), s.Background(RailActiveInk),
 				s.Align(s.Center), s.Justify(s.Center), s.TextColor(RailActiveGlyph),
 			))
 			dot.Children(func() {
-				it.Icon.Element(16).Style(s.TextColor(RailActiveGlyph))
+				icon.Element(16).Style(s.TextColor(RailActiveGlyph))
 			})
-		case !it.Icon.empty():
+		case !icon.empty():
 			color := RailInk
 			if it.Active {
 				color = RailActiveInk
 			}
-			it.Icon.Element(iconSize).Style(s.TextColor(color))
+			icon.Element(iconSize).Style(s.TextColor(color))
 		}
 		if it.Badge > 0 {
 			badge := ui.Box().Style(s.Of(

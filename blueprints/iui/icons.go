@@ -78,11 +78,19 @@ func iconFunc(get func() Icon, size float32) ui.Element {
 	return el.AccessHidden(true)
 }
 
+// GlyphIcon returns the outlined Material Symbol of glyph, one of the
+// icons.Material… codepoints, in the Outlined shape, for components taking
+// an Icon.
+func GlyphIcon(glyph rune) Icon { return Icon{glyph: glyph} }
+
+// FilledGlyphIcon returns the same glyph from the FILL 1 fonts.
+func FilledGlyphIcon(glyph rune) Icon { return Icon{glyph: glyph, filled: true} }
+
 // materialIcon returns an outlined Material Symbol.
-func materialIcon(glyph rune) Icon { return Icon{glyph: glyph} }
+func materialIcon(glyph rune) Icon { return GlyphIcon(glyph) }
 
 // materialFilledIcon returns a Material Symbol from the FILL 1 font.
-func materialFilledIcon(glyph rune) Icon { return Icon{glyph: glyph, filled: true} }
+func materialFilledIcon(glyph rune) Icon { return FilledGlyphIcon(glyph) }
 
 var (
 	SearchIcon  = materialIcon(icons.MaterialSearch)

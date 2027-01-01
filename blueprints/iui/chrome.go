@@ -109,10 +109,14 @@ func AppBar(o AppBarOptions, content func()) ui.Element {
 
 // NavItem is one destination in an AppBarNav.
 type NavItem struct {
-	Key    string
-	Label  string
-	Icon   Icon
-	Active bool
+	Key   string
+	Label string
+	Icon  Icon
+	// ActiveIcon replaces Icon while the item is active, for a filled
+	// variant of the same glyph; an empty ActiveIcon draws Icon in both
+	// states.
+	ActiveIcon Icon
+	Active     bool
 }
 
 var navTabStyle = s.Of(
@@ -147,8 +151,12 @@ func AppBarNav(items []NavItem, onSelect func(item NavItem)) ui.Element {
 				tab.OnClick(func() { onSelect(it) })
 			}
 			tab.Children(func() {
-				if !it.Icon.empty() {
-					it.Icon.Element(14).Style(
+				icon := it.Icon
+				if it.Active && !it.ActiveIcon.empty() {
+					icon = it.ActiveIcon
+				}
+				if !icon.empty() {
+					icon.Element(14).Style(
 						s.NoShrink(true),
 						buttonMotion,
 						s.Dynamic(func() s.Attr {
