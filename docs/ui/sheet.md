@@ -71,3 +71,30 @@ close button in the header. Clicking the close button, pressing Escape, or
 clicking the backdrop sets `open` to false without clicking through to the
 page, and calls `OnClose` when set. The panel's accessible name is `Label`,
 defaulting to `Title`.
+
+## DraggableOverlaySheet
+
+`iui.DraggableOverlaySheet` is Solian's draggable overlay sheet: a bottom
+sheet floating over a body with a grab handle, dragged between `MinHeight` and
+`MaxHeight` and snapped to the nearest resting height (`SnapHeights`, or the
+minimum, initial and maximum heights). Tapping the handle toggles between the
+collapsed strip and the first expanded resting height. `Body` draws under the
+sheet, `Child` draws the sheet's scrolling content (hidden while collapsed),
+and `OnHeightChanged` reports target heights so callers can reveal controls at
+a height threshold, as Solian's blog sheet reveals the quick reply at 320 DIPs.
+
+```go
+iui.DraggableOverlaySheet(iui.OverlaySheetOptions{
+	MinHeight:       26,
+	InitialHeight:   320,
+	MaxHeight:       720,
+	SnapHeights:     []float32{26, 220, 320, 520, 720},
+	HandleLabel:     "Resize panel",
+	Body:            func() { pageWebView() },
+	Child:           func() { postDetailSheet() },
+	OnHeightChanged: func(h float32) { sheetHeight.Set(h) },
+})
+```
+
+Dragging tracks the pointer frame by frame; snapping and handle taps animate
+with `iui.EaseOut` over `iui.DurationBase`.
