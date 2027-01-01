@@ -19,7 +19,7 @@
         },
         "darwin-arm64": {
           "name": "libghostty-vt.dylib",
-          "sha256": "07afe270cf2df40df3cd646cff66e7a8e9b113de9e47e46a9c9c7f851ecae2e7",
+          "sha256": "eb2c192598e27eec75f9ae198f60eff96292ac6208a6be1bac6622003ad1a9a5",
           "url": "https://src.solsynth.dev/islandui/iuf/releases/download/libghostty-vt-befcdfd2c3a1-242cf5b5/libghostty-vt-darwin-arm64.dylib"
         },
         "ios-arm64": {

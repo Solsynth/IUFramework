@@ -223,6 +223,19 @@ type Options struct {
 	// when zero; a negative limit refuses images, for programs to show
 	// something else.
 	ImageLimit int64
+	// Highlights color cells of rows whose text matches a pattern, as a
+	// translucent tint that leaves the program's colors and text intact
+	// (SetHighlights changes them). They paint above the program's own cell
+	// backgrounds and under selections and search matches.
+	Highlights []HighlightRule
+	// OnCommand reports each command line the user submits with Enter, built
+	// from the keys and input-method text typed into this terminal (not from
+	// what the program prints, and not from Send or a paste). Backspace and
+	// Ctrl+U edit the line, Ctrl+C discards it, cursor and editing keys are
+	// ignored, and a withdrawn line is not reported. It runs on the main
+	// thread, after the typed bytes are queued to the program. An app records
+	// terminal history or matches snippets with it.
+	OnCommand func(command string)
 
 	// OnTitle, OnExit, OnBell and OnNotify run on a goroutine of the
 	// terminal when a program sets the title, when the program (or Conn)
@@ -614,6 +627,13 @@ type Terminal struct {
 
 	// painterGen counts the changes of Options.CursorPainter (t.mu).
 	painterGen int
+
+	// highlightGen counts changes of Options.Highlights (t.mu), like
+	// painterGen, so views rebuild their row caches when rules change.
+	highlightGen int
+	// cmd tracks the command the user is typing, for Options.OnCommand
+	// (main thread with t.mu).
+	cmd commandTracker
 
 	// mu guards the emulator, which the reader changes and frames read.
 	mu      sync.Mutex

@@ -30,6 +30,7 @@ func (o *Options) padding() (x, y float32) {
 type rowCache struct {
 	ok    bool
 	bgs   []bgSpan
+	highs []bgSpan
 	runs  []glyphRun
 	decos []deco
 	boxes []boxCell
@@ -49,7 +50,7 @@ type rowCache struct {
 
 // clear empties the row, keeping its slices for the next.
 func (l *rowCache) clear() {
-	*l = rowCache{bgs: l.bgs[:0], runs: l.runs[:0], decos: l.decos[:0], boxes: l.boxes[:0], wide: l.wide[:0], holders: l.holders[:0], key: l.key[:0]}
+	*l = rowCache{bgs: l.bgs[:0], highs: l.highs[:0], runs: l.runs[:0], decos: l.decos[:0], boxes: l.boxes[:0], wide: l.wide[:0], holders: l.holders[:0], key: l.key[:0]}
 }
 
 type bgSpan struct {
@@ -366,6 +367,9 @@ func (v *view) buildRow(line *rowCache, rs *vt.RenderState, cells []vt.Cell, col
 	line.clear()
 	line.ok, line.filled = true, true
 	line.selA, line.selB, line.sel = rs.RowSelection()
+	if len(v.highlights) > 0 {
+		line.highs = append(line.highs[:0], highlightSpans(v.highlights, cells, cols)...)
+	}
 	def := resolved{fg: color(v.colors.Foreground), bg: color(v.colors.Background)}
 	def.shapeFg = def.fg
 	var styles []struct {
@@ -642,6 +646,9 @@ func (v *view) drawRow(p *ui.Painter, y int, r ui.Rect) {
 	v.drawImages(p, belowBackground, ox, oy, y, line, band)
 	for _, b := range line.bgs {
 		p.Fill(ui.Rect{X: ox + float32(b.x0)*cw, Y: ry, W: float32(b.x1-b.x0) * cw, H: ch}, b.c, 0)
+	}
+	for _, h := range line.highs {
+		p.Fill(ui.Rect{X: ox + float32(h.x0)*cw, Y: ry, W: float32(h.x1-h.x0) * cw, H: ch}, h.c, 0)
 	}
 	if line.sel {
 		p.Fill(ui.Rect{X: ox + float32(line.selA)*cw, Y: ry, W: float32(line.selB-line.selA+1) * cw, H: ch}, selection, 0)

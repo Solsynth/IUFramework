@@ -76,6 +76,26 @@ The terminal does what terminal apps do:
   clipboard protocol (OSC 5522, mode 5522), which let programs take
   pasted images.
 
+## Highlights and command lines
+
+`Options.Highlights` tints cells of rows whose text matches a regular
+expression, as a translucent layer above the program's own backgrounds and
+under selections and search matches. `Terminal.SetHighlights` replaces the
+rules later; a change rebuilds the rows.
+
+```go
+term.SetHighlights([]terminal.HighlightRule{
+	{Pattern: regexp.MustCompile(`(?i)\b(error|fatal)\b`), Color: style.RGBA(255, 82, 82, 0.27)},
+	{Pattern: regexp.MustCompile(`\bhttps?://\S+`), Color: style.RGBA(77, 255, 255, 0.27)},
+})
+```
+
+`Options.OnCommand` reports each command line the user submits with Enter,
+built from typed keys and input-method text (not from program output, `Send`
+or pastes). Backspace and Ctrl+U edit the line, Ctrl+C discards it, and cursor
+keys and escape sequences are ignored, so apps can keep command history
+without parsing terminal input themselves.
+
 ## Using it
 
 - **Selecting** with the pointer works as in Ghostty: a drag selects

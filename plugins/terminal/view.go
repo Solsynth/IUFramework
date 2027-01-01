@@ -331,10 +331,16 @@ type view struct {
 	ox, oy                 int
 	cols, rows             int
 
-	colors    vt.Colors
-	contrast  float32 // Options.MinimumContrast, as of the last refresh
-	cursor    vt.Cursor
-	scrollbar vt.Scrollbar
+	colors   vt.Colors
+	contrast float32 // Options.MinimumContrast, as of the last refresh
+	// highlights are the rules as of the last refresh, highlightGen the
+	// terminal's counter they came from, and highlightChanged says the rows
+	// must be rebuilt because the rules changed.
+	highlights       []HighlightRule
+	highlightGen     int
+	highlightChanged bool
+	cursor           vt.Cursor
+	scrollbar        vt.Scrollbar
 	// barStyle is how the scroll bar looks, the theme's as of the last
 	// paint.
 	barStyle ui.ScrollbarStyle
@@ -662,6 +668,11 @@ func (v *view) refresh() {
 	}
 	themeChanged := v.theme != theme
 	v.theme = theme
+	if v.highlightGen != t.highlightGen {
+		v.highlights = append(v.highlights[:0], t.opts.Highlights...)
+		v.highlightGen = t.highlightGen
+		v.highlightChanged = true
+	}
 	if t.term == nil {
 		v.release()
 		v.reads = nil
@@ -860,7 +871,9 @@ func (v *view) update(now time.Time, all bool) {
 	// No row of the last refresh is taken when the colors or the number
 	// of rows changed: every row is made again.
 	prev := v.lines
-	if colors != v.colors || contrast != v.contrast || len(prev) != rows || all {
+	highlightsChanged := v.highlightChanged
+	v.highlightChanged = false
+	if colors != v.colors || contrast != v.contrast || len(prev) != rows || all || highlightsChanged {
 		prev = nil
 	}
 	dirty := rs.Dirty()
@@ -1881,8 +1894,8 @@ func (v *view) sendKey(k vt.KeyEvent) {
 func (v *view) encodeKey(k vt.KeyEvent, press bool) bool {
 	t := v.t
 	t.mu.Lock()
-	defer t.mu.Unlock()
 	if t.term == nil {
+		t.mu.Unlock()
 		return false
 	}
 	var b []byte
@@ -1892,6 +1905,7 @@ func (v *view) encodeKey(k vt.KeyEvent, press bool) bool {
 		if v.keys == nil {
 			var err error
 			if v.keys, err = vt.NewKeyEncoder(); err != nil {
+				t.mu.Unlock()
 				return false
 			}
 		}
@@ -1902,13 +1916,20 @@ func (v *view) encodeKey(k vt.KeyEvent, press bool) bool {
 		b = controlKey(k)
 	}
 	if len(b) == 0 {
+		t.mu.Unlock()
 		return false
 	}
 	t.in.push(append([]byte(nil), b...))
+	command := ""
 	if press {
 		t.term.ScrollToBottom()
 		v.settleScroll()
 		t.clearSelectionLocked()
+		command = t.noteCommandLocked(b)
+	}
+	t.mu.Unlock()
+	if command != "" && t.opts.OnCommand != nil {
+		t.opts.OnCommand(command)
 	}
 	return true
 }
@@ -1943,6 +1964,7 @@ func (v *view) sendText(text string) {
 	}
 	t.mu.Unlock()
 	t.Send([]byte(text))
+	t.noteCommandText(text)
 	v.blinkStart = v.now()
 }
 
