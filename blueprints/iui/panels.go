@@ -201,6 +201,7 @@ func EmptyState(o EmptyStateOptions) ui.Element {
 	el := ui.Column().BaseStyle(s.Of(
 		s.Width(s.Fill), s.Align(s.Center), s.Gap(10),
 		s.Padding(28, 20), s.Font(FontSans), s.TextAlign(s.Center),
+		ContentMotion, s.Enter(s.Opacity(0), s.Y(6)), s.Exit(s.Opacity(0)),
 	))
 	el.Children(func() {
 		if !o.Icon.empty() {

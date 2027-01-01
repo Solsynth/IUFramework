@@ -11,6 +11,12 @@ import (
 	"src.solsynth.dev/islandui/iuf/ui/netimage"
 )
 
+// viewMotion is the Lightbox's programmatic transform: its zoom and
+// rotate buttons, the keyboard and double-tap head for their target over
+// IslandUI's base duration, while pinch, the wheel and the pointer move
+// it at once.
+var viewMotion = ui.Animation{Duration: DurationBase, Ease: EaseOut}
+
 // LightboxItem is one picture shown in a Lightbox.
 type LightboxItem struct {
 	// URL is the picture's address, as Solian's drive file URL.
@@ -109,8 +115,37 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 			return top
 		}
 		idx := ui.NewSignal(start)
-		var zero viewTransform
-		tr := ui.NewSignal(zero)
+		// The picture's scale, pan and turn. A programmatic change heads
+		// for its target over viewMotion; a gesture jumps straight to its
+		// value, so the next one starts from what the picture shows.
+		viewScale := ui.NewAnimated(1, viewMotion)
+		viewX := ui.NewAnimated(0, viewMotion)
+		viewY := ui.NewAnimated(0, viewMotion)
+		viewAngle := ui.NewAnimated(0, viewMotion)
+		rest := viewTransform{scale: 1}
+		view := func() viewTransform {
+			return viewTransform{
+				scale: viewScale.Peek(),
+				x:     viewX.Peek(),
+				y:     viewY.Peek(),
+				angle: viewAngle.Peek(),
+			}
+		}
+		// show puts the picture at t. A programmatic change heads there
+		// over viewMotion; a gesture's follows the pointer at once.
+		show := func(t viewTransform, animated bool) {
+			if animated {
+				viewScale.Set(t.scale)
+				viewX.Set(t.x)
+				viewY.Set(t.y)
+				viewAngle.Set(t.angle)
+			} else {
+				viewScale.Jump(t.scale)
+				viewX.Jump(t.x)
+				viewY.Jump(t.y)
+				viewAngle.Jump(t.angle)
+			}
+		}
 		chrome := ui.NewSignal(true)
 
 		closeView := func() { state.Set(nil) }
@@ -158,19 +193,19 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 				return
 			}
 			idx.Set(i)
-			tr.Set(zero)
+			show(rest, false)
 			reveal()
 		}
 		var viewport ui.Element
-		// zoomAt scales the picture to v keeping the point (px, py) of the
-		// viewport still, as a pinch or the wheel around the pointer does.
-		zoomAt := func(v, px, py float32) {
-			t := tr.Peek()
+		// zoomFrom scales the picture from t to v keeping the point
+		// (px, py) of the viewport still, as a pinch or the wheel around
+		// the pointer does.
+		zoomFrom := func(t viewTransform, v, px, py float32, animated bool) {
 			next := max(1, min(v, 4))
 			if next == t.scale {
-				if next <= 1 {
+				if next <= 1 && (t.x != 0 || t.y != 0) {
 					t.x, t.y = 0, 0
-					tr.Set(t)
+					show(t, animated)
 				}
 				return
 			}
@@ -188,22 +223,38 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 				t.x = max(-mx, min(t.x, mx))
 				t.y = max(-my, min(t.y, my))
 			}
-			tr.Set(t)
+			show(t, animated)
 			reveal()
 		}
+		// zoomAt follows a gesture at once.
+		zoomAt := func(v, px, py float32) {
+			zoomFrom(view(), v, px, py, false)
+		}
+		// zoomBy scales the target, so quick taps add up while the
+		// picture is still on its way there.
 		zoomBy := func(d float32) {
+			t := viewTransform{
+				scale: viewScale.Target(),
+				x:     viewX.Target(),
+				y:     viewY.Target(),
+				angle: viewAngle.Target(),
+			}
 			b := viewport.Bounds()
-			zoomAt(tr.Peek().scale+d, b.W/2, b.H/2)
+			zoomFrom(t, t.scale+d, b.W/2, b.H/2, true)
 		}
 		rotateBy := func(deg float32) {
-			t := tr.Peek()
-			t.angle = float32(math.Mod(float64(t.angle+deg)+360, 360))
-			t.x, t.y = 0, 0
-			tr.Set(t)
+			t := viewTransform{
+				scale: viewScale.Target(),
+				angle: viewAngle.Target() + deg,
+			}
+			show(t, true)
 			reveal()
 		}
 		resetView := func() {
-			tr.Set(zero)
+			t := rest
+			// Turn the short way back to upright when already rotated.
+			t.angle = float32(math.Round(float64(viewAngle.Target()/360))) * 360
+			show(t, true)
 			reveal()
 		}
 
@@ -270,14 +321,14 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 					s.Align(s.Center), s.Justify(s.Center), s.Overflow(s.Clip),
 				))
 				viewport.OnPinch(func(p ui.Pinch) {
-					zoomAt(tr.Peek().scale*p.Scale, p.X, p.Y)
+					zoomAt(viewScale.Peek()*p.Scale, p.X, p.Y)
 				})
 				viewport.OnScroll(func(ev ui.ScrollEvent) bool {
 					if ev.DY == 0 {
 						return false
 					}
 					factor := float32(math.Exp(-float64(ev.DY) * 0.0025))
-					zoomAt(tr.Peek().scale*factor, ev.X, ev.Y)
+					zoomAt(viewScale.Peek()*factor, ev.X, ev.Y)
 					return true
 				})
 				var pressed bool
@@ -292,14 +343,17 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 						}
 						pressed = true
 						pressAt = ev.Window
-						startT = tr.Peek()
+						// A press stops a zoom on its way where it shows,
+						// so the drag starts from what is under the pointer.
+						startT = view()
+						show(startT, false)
 						moved, doubleTapped = false, ev.Clicks == 2
 						dragging = true
 						if doubleTapped {
 							if startT.scale > 1.001 {
-								tr.Set(viewTransform{angle: startT.angle})
+								show(viewTransform{scale: 1, angle: startT.angle}, true)
 							} else {
-								tr.Set(viewTransform{scale: 2, angle: startT.angle})
+								show(viewTransform{scale: 2, angle: startT.angle}, true)
 							}
 							reveal()
 						}
@@ -327,7 +381,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 						} else {
 							t.x, t.y = dx, dy
 						}
-						tr.Set(t)
+						show(t, false)
 					case ui.PointerRelease, ui.PointerCancel:
 						if ev.Button != 0 || !pressed {
 							return
@@ -345,7 +399,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 						case ev.Kind == ui.PointerRelease && !moved && math.Abs(float64(dx)) < 6 && math.Abs(float64(dy)) < 6:
 							toggleChrome()
 						case startT.scale <= 1.001 && moved && math.Abs(float64(dx)) > math.Abs(float64(dy)) && math.Abs(float64(dx)) > 64:
-							tr.Set(viewTransform{angle: startT.angle})
+							show(viewTransform{scale: 1, angle: startT.angle}, false)
 							if dx < 0 {
 								goTo(idx.Peek() + 1)
 							} else {
@@ -355,7 +409,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 							closeView()
 						default:
 							if startT.scale <= 1.001 {
-								tr.Set(viewTransform{angle: startT.angle})
+								show(viewTransform{scale: 1, angle: startT.angle}, false)
 							} else {
 								reveal()
 							}
@@ -382,9 +436,11 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 					imgBox := ui.Box().Style(s.Of(
 						s.Width(func() float32 { w, _ := pictureSize(); return w }),
 						s.Height(func() float32 { _, h := pictureSize(); return h }),
-						s.Dynamic(func() s.Attr {
-							t := tr.Get()
-							return s.Pose(s.Transform{Scale: t.scale, Rotate: t.angle, X: t.x, Y: t.y})
+						ui.LivePose(ui.AnimatedPose{
+							Scale:  viewScale,
+							X:      viewX,
+							Y:      viewY,
+							Rotate: viewAngle,
 						}),
 					))
 					imgBox.Children(func() {

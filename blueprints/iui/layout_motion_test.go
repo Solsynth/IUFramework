@@ -327,3 +327,50 @@ func TestSideNavLabelMorphsWithRail(t *testing.T) {
 		t.Errorf("row did not return to its expanded width: got %.1f want %.1f", finalRow.W, row.W)
 	}
 }
+
+func TestEmptyStateAnimatesOnEnter(t *testing.T) {
+	show := ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Width(320), s.Height(200)).Children(func() {
+			ui.Show(show.Get, func() {
+				iui.EmptyState(iui.EmptyStateOptions{
+					Title: "Nothing here",
+					Body:  "Try again later.",
+				})
+			})
+		})
+	}, 320, 200)
+	if tt.Animating() {
+		t.Fatal("should be at rest before EmptyState appears")
+	}
+	show.Set(true)
+	tt.Frame()
+	if !tt.Animating() {
+		t.Fatal("EmptyState should animate when entering")
+	}
+	tt.Advance(300 * time.Millisecond)
+	if tt.Animating() {
+		t.Fatal("EmptyState enter animation did not settle")
+	}
+}
+
+func TestExportedMotionPresetsAnimate(t *testing.T) {
+	hovered := ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Of(
+			s.Width(120), s.Height(48),
+			s.Background(iui.CardBg),
+			s.When(hovered.Get, s.Background(iui.CardBgHover)),
+			iui.CardMotion,
+		))
+	}, 200, 100)
+	hovered.Set(true)
+	tt.Frame()
+	if !tt.Animating() {
+		t.Fatal("iui.CardMotion should animate color change")
+	}
+	tt.Advance(300 * time.Millisecond)
+	if tt.Animating() {
+		t.Fatal("iui.CardMotion did not settle")
+	}
+}
