@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -148,6 +149,57 @@ func TestPublishedSwiftLibrary(t *testing.T) {
 	write(filepath.Join(src, "Thing.swift"), "func b() {}\n")
 	if h, _ := moduleSourceHash(m); h == hash {
 		t.Fatal("the hash did not change with the sources")
+	}
+}
+
+// stripMachO strips the code of a library and the files of a framework,
+// leaving its resources and links alone.
+func TestStripMachO(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("stripMachO only runs on macOS")
+	}
+	old := stripMachOFile
+	t.Cleanup(func() { stripMachOFile = old })
+	var got []string
+	stripMachOFile = func(path string) error {
+		got = append(got, path)
+		return nil
+	}
+	// The magic of a 64-bit Mach-O header, little-endian, is enough for
+	// machO to see the file as code.
+	macho := []byte{0xcf, 0xfa, 0xed, 0xfe, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+	root := t.TempDir()
+	write := func(rel string, data []byte) string {
+		t.Helper()
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, data, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	lib := write("libThing.dylib", macho)
+	fw := write("Dep.framework/Versions/A/Dep", macho)
+	write("Dep.framework/Versions/A/Resources/Info.plist", []byte("plist"))
+	if err := os.Symlink("Versions/A/Dep", filepath.Join(filepath.Dir(filepath.Dir(fw)), "Dep")); err != nil {
+		t.Fatal(err)
+	}
+	if err := stripMachO(lib); err != nil {
+		t.Fatal(err)
+	}
+	if err := stripMachO(filepath.Join(root, "Dep.framework")); err != nil {
+		t.Fatal(err)
+	}
+	var rels []string
+	for _, p := range got {
+		if rel, err := filepath.Rel(root, p); err == nil {
+			rels = append(rels, filepath.ToSlash(rel))
+		}
+	}
+	if len(rels) != 2 || !slices.Contains(rels, "libThing.dylib") || !slices.Contains(rels, "Dep.framework/Versions/A/Dep") {
+		t.Errorf("stripped %q", got)
 	}
 }
 

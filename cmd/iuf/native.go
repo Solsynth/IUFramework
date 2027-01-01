@@ -690,6 +690,9 @@ func installNative(c *Config, app string) error {
 			if err := copyPath(f, dst); err != nil {
 				return err
 			}
+			if err := stripMachO(dst); err != nil {
+				return err
+			}
 		}
 		for _, r := range b.resources {
 			if _, err := os.Stat(filepath.Join(res, filepath.Base(r))); err == nil {
@@ -698,6 +701,53 @@ func installNative(c *Config, app string) error {
 			if err := copyBundles([]string{r}, res); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// stripMachO removes the local symbols of the Mach-O code at path, a
+// library or a framework: the dynamic loader reads the exports and the
+// undefined imports, never the local symbols, which Swift libraries carry
+// in large numbers. The signature strip invalidates is removed, so the
+// build signs the code again. Elsewhere, or for anything but Mach-O code,
+// it changes nothing.
+func stripMachO(path string) error {
+	if runtime.GOOS != "darwin" {
+		return nil
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		if ok, _ := machO(path); ok {
+			return stripMachOFile(path)
+		}
+		return nil
+	}
+	return filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type().IsRegular() {
+			if ok, _ := machO(p); ok {
+				return stripMachOFile(p)
+			}
+		}
+		return nil
+	})
+}
+
+// stripMachOFile strips the Mach-O file at path, which tests replace.
+var stripMachOFile = func(path string) error {
+	out, err := exec.Command("strip", "-x", path).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("strip %s: %v\n%s", filepath.Base(path), err, out)
+	}
+	if _, signed := machO(path); signed {
+		if out, err := exec.Command("codesign", "--remove-signature", path).CombinedOutput(); err != nil {
+			return fmt.Errorf("removing the signature of %s: %v\n%s", filepath.Base(path), err, out)
 		}
 	}
 	return nil
