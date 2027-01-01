@@ -77,3 +77,53 @@ func TestCarouselCardsPeekAndStep(t *testing.T) {
 		t.Errorf("after Back scroll X = %.1f, want 0", st.X())
 	}
 }
+
+// TestCarouselEdgeFades proves the strip fades only the edges that still
+// have cards beyond them, blending into the configured fade color.
+func TestCarouselEdgeFades(t *testing.T) {
+	st := ui.NewScrollState()
+	white := s.Hex("#ffffff")
+	black := s.Hex("#000000")
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Of(
+			s.Width(s.Fill), s.Height(s.Fill), s.Background(black),
+			s.Align(s.Start), s.Justify(s.Start),
+		)).Children(func() {
+			ui.Box().Style(s.Of(s.Width(500))).Children(func() {
+				iui.Carousel(iui.CarouselOptions{
+					State: st, Gap: 8, Fraction: 0.75, AspectRatio: 2.5, MaxHeight: 200,
+					Background: white, FadeColor: black,
+				}, 3, func(i int) ui.Element {
+					return ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(white)))
+				})
+			})
+		})
+	}, 600, 300)
+	defer tt.Close()
+	tt.Advance(300 * time.Millisecond)
+
+	dark := func(at [3]uint32) bool { return at[0] < 100 && at[1] < 100 && at[2] < 100 }
+	whitePx := func(at [3]uint32) bool { return at[0] > 200 && at[1] > 200 && at[2] > 200 }
+
+	if got := pixelAt(tt.Image(), 300, 100); !whitePx(got) {
+		t.Errorf("middle of first card = %v, want white", got)
+	}
+	if got := pixelAt(tt.Image(), 2, 100); !whitePx(got) {
+		t.Errorf("left edge at start = %v, want no fade", got)
+	}
+	if got := pixelAt(tt.Image(), 497, 100); !dark(got) {
+		t.Errorf("right edge at start = %v, want the fade", got)
+	}
+
+	st.ScrollTo(120, 0)
+	tt.Advance(300 * time.Millisecond)
+	if got := pixelAt(tt.Image(), 2, 100); !dark(got) {
+		t.Errorf("left edge after scrolling = %v, want the fade", got)
+	}
+
+	st.ScrollTo(1e9, 0)
+	tt.Advance(300 * time.Millisecond)
+	if got := pixelAt(tt.Image(), 497, 100); !whitePx(got) {
+		t.Errorf("right edge at the end = %v, want no fade", got)
+	}
+}

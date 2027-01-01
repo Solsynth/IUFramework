@@ -26,6 +26,9 @@ type CarouselOptions struct {
 	Radius float32
 	// Background fills each card until its picture shows.
 	Background s.Color
+	// FadeColor is what the left and right edge fades blend into; the
+	// theme's Background when unset.
+	FadeColor s.Color
 	// PrevLabel and NextLabel name the hover chevrons for assistive technology.
 	PrevLabel, NextLabel string
 }
@@ -116,7 +119,7 @@ func Carousel(o CarouselOptions, count int, card func(i int) ui.Element) ui.Elem
 		)).ScrollSnap(s.SnapMandatory).TrackScroll(st)
 		row.Scrollbars(false)
 		row.Children(func() {
-			for i := 0; i < count; i++ {
+			for i := range count {
 				idx := i
 				cell := ui.Box().Style(s.Of(
 					s.Width(func() float32 { return itemWidth() }), s.Height(s.Fill),
@@ -126,6 +129,24 @@ func Carousel(o CarouselOptions, count int, card func(i int) ui.Element) ui.Elem
 				cell.Children(func() { card(idx) })
 			}
 		})
+		fadeColor := o.FadeColor
+		if !fadeColor.IsSet() {
+			fadeColor = s.Palette.Background
+		}
+		start := fadeLayer(true, true, 28, fadeColor)
+		start.Style(s.Opacity(func() float32 {
+			if st.X() > 0.5 {
+				return 1
+			}
+			return 0
+		}))
+		end := fadeLayer(true, false, 28, fadeColor)
+		end.Style(s.Opacity(func() float32 {
+			if st.MaxX()-st.X() > 0.5 {
+				return 1
+			}
+			return 0
+		}))
 
 		step := func(dir int) {
 			item := itemWidth()
