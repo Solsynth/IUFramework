@@ -3,6 +3,7 @@ package ui
 import (
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"src.solsynth.dev/islandui/iuf/internal/platform"
@@ -70,6 +71,10 @@ type textEdit struct {
 
 	// caret and anchor are the ends of the selection, in runes.
 	caret, anchor int
+	// caretGlide is how long the painted caret takes to ease from its old
+	// place to a new one; zero draws it in place. caretAnim is that glide.
+	caretGlide time.Duration
+	caretAnim  caretGlideState
 	// goalX is the x the caret keeps as Up and Down move it, while goal.
 	goalX float32
 	goal  bool

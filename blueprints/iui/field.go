@@ -1,6 +1,8 @@
 package iui
 
 import (
+	"time"
+
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -43,6 +45,10 @@ func (f *FieldElement) Focus(opts ...ui.FocusOptions) {
 		f.Area.Focus(opts...)
 	}
 }
+
+// caretGlideDuration is how long the caret eases to a new position in IUI
+// text fields, matching the terminal's animated cursor.
+const caretGlideDuration = 90 * time.Millisecond
 
 type fieldMetrics struct {
 	height     float32
@@ -133,6 +139,7 @@ func buildField(value *ui.Signal[string], o FieldOptions, area bool) *FieldEleme
 		box.Children(func() {
 			if area {
 				a := ui.TextAreaBase(value)
+				a.CaretGlide(caretGlideDuration)
 				fe.Area = a
 				a.Label(o.Label)
 				a.BaseStyle(areaBaseStyle(m, hasLabel))
@@ -147,6 +154,7 @@ func buildField(value *ui.Signal[string], o FieldOptions, area bool) *FieldEleme
 				}
 			} else {
 				in := ui.TextInputBase(value)
+				in.CaretGlide(caretGlideDuration)
 				fe.Input = in
 				in.Label(o.Label)
 				in.BaseStyle(inputBaseStyle(m, hasLabel))
@@ -304,6 +312,7 @@ func SearchField(query *ui.Signal[string], opts ...SearchOptions) *SearchElement
 	wrap.Children(func() {
 		SearchIcon.Element(14).Style(s.TextColor(Faint), s.NoShrink(true))
 		in := ui.TextInputBase(query)
+		in.CaretGlide(caretGlideDuration)
 		se.Input = in
 		in.BaseStyle(s.Of(
 			s.Grow(1), s.Height(s.Fill), s.MinWidth(0),

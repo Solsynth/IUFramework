@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"time"
+
 	"src.solsynth.dev/islandui/iuf/internal/platform"
 	"src.solsynth.dev/islandui/iuf/style"
 )
@@ -175,6 +177,14 @@ type TextInputElement struct {
 //	ui.TextInput(name).Placeholder(func() string { return msgs().YourName() })
 func (t *TextInputElement) Placeholder[V StringValue](v V) *TextInputElement {
 	t.ed.bindPlaceholder(t.Element, v)
+	return t
+}
+
+// CaretGlide makes the caret ease from its old place to a new one over d
+// instead of jumping there; a zero or negative d draws it in place. The
+// window's reduce-motion setting still turns the motion off.
+func (t *TextInputElement) CaretGlide(d time.Duration) *TextInputElement {
+	t.ed.caretGlide = d
 	return t
 }
 

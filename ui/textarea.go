@@ -1,6 +1,10 @@
 package ui
 
-import "src.solsynth.dev/islandui/iuf/style"
+import (
+	"time"
+
+	"src.solsynth.dev/islandui/iuf/style"
+)
 
 // textAreaStyle is the look of a TextArea: a text input's, with room for
 // a few lines.
@@ -70,6 +74,13 @@ type TextAreaElement struct {
 // Composing reports whether an input method composes text in the area,
 // as TextInputElement.Composing does for an input.
 func (t *TextAreaElement) Composing() bool { return t.ed.isComposing() }
+
+// CaretGlide makes the caret ease from its old place to a new one over d,
+// as TextInputElement.CaretGlide does for an input.
+func (t *TextAreaElement) CaretGlide(d time.Duration) *TextAreaElement {
+	t.ed.caretGlide = d
+	return t
+}
 
 // Lines makes the text area as high as its text, wrapped at its width,
 // from min lines up to max, past which it scrolls, as a message field

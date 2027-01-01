@@ -277,6 +277,64 @@ func (ed *textEdit) place(w, h, cw float32) {
 	ed.scrollX = max(lo, min(ed.scrollX, hi-w))
 }
 
+// caretGlideState is the painted caret's move from the place it last showed
+// to the place the text now puts it. It is display state only: editing and
+// hit testing keep using the text's real caret.
+type caretGlideState struct {
+	valid    bool
+	ox, oy   float32
+	from, to Point
+	start    time.Time
+	moving   bool
+	last     Point
+}
+
+// caretAt advances the glide to now and returns the painted caret position.
+func (ed *textEdit) caretAt(p *Painter, ox, oy, cx, cy float32) (float32, float32) {
+	to := Point{X: ox + cx, Y: oy + cy}
+	g := &ed.caretAnim
+	if ed.caretGlide <= 0 || p.ReduceMotion() {
+		g.valid = false
+		return to.X, to.Y
+	}
+	now := p.Now()
+	if !g.valid || g.ox != ox || g.oy != oy {
+		g.valid = true
+		g.ox, g.oy = ox, oy
+		g.from, g.to = to, to
+		g.start = now
+		g.moving = false
+	} else if g.to != to {
+		prev, _ := g.position(now, ed.caretGlide)
+		g.from, g.to = prev, to
+		g.start = now
+		g.moving = g.from != g.to
+	}
+	at, moving := g.position(now, ed.caretGlide)
+	g.last = at
+	if moving {
+		p.RepaintNext()
+	}
+	return at.X, at.Y
+}
+
+func (g *caretGlideState) position(now time.Time, d time.Duration) (Point, bool) {
+	elapsed := now.Sub(g.start)
+	if !g.moving || elapsed >= d {
+		g.moving = false
+		return g.to, false
+	}
+	if elapsed < 0 {
+		elapsed = 0
+	}
+	left := 1 - float32(elapsed)/float32(d)
+	t := 1 - left*left*left
+	return Point{
+		X: g.from.X + t*(g.to.X-g.from.X),
+		Y: g.from.Y + t*(g.to.Y-g.from.Y),
+	}, true
+}
+
 // draw paints the text, the selection, the composition and the caret.
 func (ed *textEdit) draw(p *Painter, r Rect) {
 	e := ed.e
@@ -403,13 +461,20 @@ func (ed *textEdit) draw(p *Painter, r Rect) {
 				p.popClip()
 			}
 		}
+		if ed.readOnly || caretW <= 0 || (a != b && ed.composing == "") {
+			ed.caretAnim.valid = false
+		}
 		if caret && caretW > 0 && (a == b || ed.composing != "") {
 			// Not cut with the text: rounded, it may end a pixel past the
 			// content box. On whole device pixels, as the system's fields draw it: a
 			// width rounded, of one pixel at least, at a pixel's edge.
 			sc := p.scale
-			x := round((ox+cx)*sc) / sc
-			p.Fill(Rect{x, oy + cy, max(round(caretW*sc), 1) / sc, max(ch, 1)}, caretColor, 0)
+			x, y := ox+cx, oy+cy
+			if ed.caretGlide > 0 {
+				x, y = ed.caretAt(p, ox, oy, cx, cy)
+			}
+			x = round(x*sc) / sc
+			p.Fill(Rect{x, y, max(round(caretW*sc), 1) / sc, max(ch, 1)}, caretColor, 0)
 		}
 	})
 	if ed.multi {
