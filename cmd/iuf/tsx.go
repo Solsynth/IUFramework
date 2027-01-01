@@ -8,7 +8,7 @@ import (
 	"io"
 	"os"
 
-	"src.solsynth.dev/islandui/iuf/tsx/bundler"
+	"src.solsynth.dev/islandui/iuf/dialect/tsx/bundler"
 )
 
 func runTSX(args []string) error {

@@ -27,10 +27,12 @@ out to following open source projects. Without them, the IUF couldn't appear on 
 
 ### Compared to MyGO
 
-- **TSX apps** (opt-in, `tsx/`): write native views in TSX with signals,
-  components and Tailwind-like utility classes; compiled with esbuild's Go
-  API and run on a pure-Go JS engine, with no Node at runtime. Apps that
-  don't import them pay nothing.
+- **Interpreted UI dialects** (opt-in, `dialect/`): `dialect` hosts UI
+  programs written in interpreted languages over native UI, with state-
+  preserving hot reload and code push (`Host.Push`); `dialect/tsx` writes
+  native views in TSX with signals, components and Tailwind-like utility
+  classes, compiled with esbuild's Go API and run on a pure-Go JS engine,
+  with no Node at runtime. Apps that don't import a dialect pay nothing.
 - **Animations are a first-class feature** (see below).
 - **No webview in the UI toolkit.** `package ui` no longer has a web view
   element (`ui.WebView` / `TestWebView` are gone): IUF's screens are drawn by
@@ -46,11 +48,12 @@ out to following open source projects. Without them, the IUF couldn't appear on 
 
 ## TSX and the JSX runtime
 
-Package `tsx` compiles TSX at startup or ahead of time with esbuild's Go API
-and runs it on a pure-Go JS engine, with no Node and no webview. Components
-run once: props and style values that read a signal are bound as getters, so
-only the nodes that read a signal update. Package `tsx/bundler` strips
-TypeScript and lowers JSX to calls installed by `tsx/prelude.js`:
+Package `dialect/tsx` (under the `dialect` host for interpreted-language
+UIs) compiles TSX at startup or ahead of time with esbuild's Go API and runs
+it on a pure-Go JS engine, with no Node and no webview. Components run once:
+props and style values that read a signal are bound as getters, so only the
+nodes that read a signal update. Package `dialect/tsx/bundler` strips
+TypeScript and lowers JSX to calls installed by `dialect/tsx/prelude.js`:
 
 - `__jsx(tag, props, ...children)` for host elements and components; non-event
   props and style values are wrapped as thunks so they bind to signals, while
@@ -92,7 +95,11 @@ import { greet } from "app/native";
 `compiler.App(fsys, "App.tsx")` compiles the embedded sources as the app
 starts. `go run ./cmd/iuf tsx -o app.bundle.js .` compiles ahead of time, so
 the release binary embeds one script and links neither the compiler nor
-esbuild (`docs/tsx.md`, `examples/tsx-counter`).
+esbuild (`docs/tsx.md`, `examples/tsx-counter`). Under `iuf dev`, TSX
+sources hot reload in place: the entry (`tsxEntry`, default `App.tsx`) is
+recompiled and swapped into the running app through `dialect.Host`, keeping
+signal state; `tsx.New` and `Host.Push` are the code-push path
+(`docs/dialect.md`).
 
 ## Animations
 
@@ -137,7 +144,8 @@ go test ./examples/animations
 .                    package iuf (the Go API: app, windows, pages, IPC, ...)
 ui/                  native UI toolkit: elements, layout, paint, motion, widgets
 style/               style attributes and theme tokens
-tsx/                 TSX compiler (bundler, compiler) and JSX runtime (prelude.js)
+dialect/             interpreted-language UI dialects over ui (code push, hot reload);
+                     dialect/tsx: TSX compiler (bundler, compiler) and JSX runtime
 tw/                  Tailwind-like utility classes measured with IUF's metrics
 ui/{richtext,markdown,editor,chart,command,shader,video,mobile,netimage,syntax,...}   higher-level UI packages
 examples/animations  the animation showcase (start here)

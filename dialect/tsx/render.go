@@ -220,7 +220,11 @@ func (r *runtime) renderEach(v engine.Value) {
 		if !engine.IsCallable(row) {
 			return
 		}
-		r.renderValue(r.call(row, it.v, r.fromGo(float64(it.i))))
+		func() {
+			r.pushFrame("each")
+			defer r.popFrame()
+			r.renderValue(r.call(row, it.v, r.fromGo(float64(it.i))))
+		}()
 	})
 }
 

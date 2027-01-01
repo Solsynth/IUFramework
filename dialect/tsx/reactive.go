@@ -13,7 +13,17 @@ import (
 // update. The value lives in an IUF signal, so a read inside a JSX
 // binding or effect tracks it in IUF's reactive graph.
 func (r *runtime) newSignal(args []engine.Value) engine.Value {
-	s := ui.NewSignalFunc[engine.Value](arg(args, 0), engine.SameValue)
+	key := r.signalKey()
+	init := arg(args, 0)
+	if r.restore != nil {
+		if saved, ok := r.restore[key]; ok {
+			if v, ok := r.restoreValue(saved); ok {
+				init = v
+			}
+		}
+	}
+	s := ui.NewSignalFunc[engine.Value](init, engine.SameValue)
+	r.signals = append(r.signals, signalRecord{key: key, sig: s})
 	read := r.rt.Function("", 0, func(_ *engine.Realm, _ engine.Value, _ []engine.Value) (engine.Value, error) {
 		return s.Get(), nil
 	})

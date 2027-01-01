@@ -16,7 +16,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf/blueprints/iui"
 	s "src.solsynth.dev/islandui/iuf/style"
-	"src.solsynth.dev/islandui/iuf/tsx"
+	"src.solsynth.dev/islandui/iuf/dialect/tsx"
 	"src.solsynth.dev/islandui/iuf/ui"
 	"src.solsynth.dev/islandui/iuf/ui/markdown"
 	"src.solsynth.dev/islandui/iuf/ui/netimage"

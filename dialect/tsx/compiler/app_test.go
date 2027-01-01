@@ -6,7 +6,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"src.solsynth.dev/islandui/iuf/tsx/compiler"
+	"src.solsynth.dev/islandui/iuf/dialect/tsx/compiler"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 

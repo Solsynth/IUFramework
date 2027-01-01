@@ -57,6 +57,6 @@
     }
     if (children.length === 1) p.children = children[0];
     else if (children.length > 1) p.children = children;
-    return tag(p);
+    return globalThis.__iuf_call(tag, p);
   };
 })();

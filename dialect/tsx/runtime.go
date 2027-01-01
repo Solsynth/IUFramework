@@ -4,10 +4,13 @@ package tsx
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 
 	"github.com/MoeForge/moejs"
 	"github.com/MoeForge/moejs/engine"
+
+	"src.solsynth.dev/islandui/iuf/dialect"
 )
 
 // runtime is one JS realm running an IUF view's app: its modules, the
@@ -17,17 +20,63 @@ type runtime struct {
 	realm      *engine.Realm
 	modules    map[string]engine.Value
 	components map[string]Component
+
+	script  *moejs.Script
+	entry   string
+	props   map[string]any
+	restore map[string]any
+
+	signals        []signalRecord
+	frames         []componentFrame
+	instances      map[string]int
+	moduleSignals  int
+	dynamicSignals int
+	booting        bool
+}
+
+// componentFrame is one component call while the runtime renders: its
+// name and instance tell its signals apart across reloads.
+type componentFrame struct {
+	name     string
+	instance int
+	next     int
+}
+
+// New returns a host that runs bundle and can swap in pushed code while
+// keeping signal state. Under iuf dev it reads and watches the bundle
+// named in the environment.
+func New(bundle string) *dialect.Host {
+	return newHost(bundle, "", nil)
+}
+
+// NewEntry is New for the named export of bundle, with props.
+func NewEntry(bundle, entry string, props map[string]any) *dialect.Host {
+	return newHost(bundle, entry, props)
+}
+
+func newHost(bundle, entry string, props map[string]any) *dialect.Host {
+	code := bundle
+	path := os.Getenv(dialect.DevBundleEnv)
+	if path != "" {
+		if data, err := os.ReadFile(path); err == nil {
+			code = string(data)
+		}
+	}
+	load := func(src string) (dialect.Runtime, error) {
+		return compileRuntime(src, entry, props)
+	}
+	h := dialect.New(load, code)
+	if path != "" {
+		h.WatchFile(path)
+	}
+	return h
 }
 
 // Run returns a view function that runs bundle in a fresh JS realm and
 // mounts what its default or App export returns. The bundle is the
 // output of package bundler.
 func Run(bundle string) func() {
-	return func() {
-		r := newRuntime()
-		r.boot(bundle)
-		r.renderRoot()
-	}
+	return New(bundle).View()
 }
 
 // RunEntry returns a view function that runs bundle in a fresh JS realm and
@@ -35,22 +84,43 @@ func Run(bundle string) func() {
 // "default" or "App") with props. Props values that are GoFuncs arrive as JS
 // functions; maps, slices and scalars convert as JSON-like values.
 func RunEntry(bundle, entry string, props map[string]any) func() {
-	return func() {
-		r := newRuntime()
-		r.boot(bundle)
-		r.renderEntry(entry, props)
+	return NewEntry(bundle, entry, props).View()
+}
+
+func compileRuntime(code, entry string, props map[string]any) (dialect.Runtime, error) {
+	script, err := moejs.CompileScript("bundle.js", code)
+	if err != nil {
+		return nil, fmt.Errorf("tsx: compile bundle.js: %w", err)
 	}
-}
-
-func newRuntime() *runtime {
 	rt := moejs.NewRuntime(moejs.Options{MutableIntrinsics: true})
-	return &runtime{rt: rt, realm: rt.Realm(), modules: map[string]engine.Value{}, components: map[string]Component{}}
+	return &runtime{
+		rt:         rt,
+		realm:      rt.Realm(),
+		modules:    map[string]engine.Value{},
+		components: map[string]Component{},
+		script:     script,
+		entry:      entry,
+		props:      props,
+		instances:  map[string]int{},
+	}, nil
 }
 
-func (r *runtime) boot(bundle string) {
+// Snapshot keeps the values of the runtime's signals for the next
+// runtime.
+func (r *runtime) Snapshot() map[string]any {
+	return r.snapshotState()
+}
+
+// Mount boots the bundle in the current UI context, restoring the
+// signals saved in restore, and renders the root export.
+func (r *runtime) Mount(restore map[string]any) {
+	r.restore = restore
+	r.booting = true
 	r.install()
 	r.runScript("prelude.js", preludeSource())
-	r.runScript("bundle.js", bundle)
+	r.runCompiled("bundle.js", r.script)
+	r.booting = false
+	r.renderEntry(r.entry, r.props)
 }
 
 func (r *runtime) runScript(name, src string) {
@@ -58,9 +128,57 @@ func (r *runtime) runScript(name, src string) {
 	if err != nil {
 		panic(fmt.Errorf("tsx: compile %s: %w", name, err))
 	}
+	r.runCompiled(name, script)
+}
+
+func (r *runtime) runCompiled(name string, script *moejs.Script) {
 	if _, err := r.rt.RunScript(script); err != nil {
 		panic(fmt.Errorf("tsx: run %s: %w", name, err))
 	}
+}
+
+// pushFrame enters a component call; popFrame leaves it.
+func (r *runtime) pushFrame(name string) {
+	i := r.instances[name]
+	r.instances[name] = i + 1
+	r.frames = append(r.frames, componentFrame{name: name, instance: i})
+}
+
+func (r *runtime) popFrame() {
+	r.frames = r.frames[:len(r.frames)-1]
+}
+
+// signalKey names a signal by its component call and index within it,
+// or by its module or dynamic creation order outside components.
+func (r *runtime) signalKey() string {
+	if n := len(r.frames); n > 0 {
+		f := &r.frames[n-1]
+		i := f.next
+		f.next++
+		return fmt.Sprintf("%s#%d:%d", f.name, f.instance, i)
+	}
+	if r.booting {
+		i := r.moduleSignals
+		r.moduleSignals++
+		return fmt.Sprintf("module:%d", i)
+	}
+	i := r.dynamicSignals
+	r.dynamicSignals++
+	return fmt.Sprintf("dynamic:%d", i)
+}
+
+// componentCall is __iuf_call: it runs a JSX component in a component
+// frame and returns what it made.
+func (r *runtime) componentCall(args []engine.Value) engine.Value {
+	fn := arg(args, 0)
+	props := arg(args, 1)
+	name := jsString(r.get(fn, "name"))
+	if name == "" {
+		name = "component"
+	}
+	r.pushFrame(name)
+	defer r.popFrame()
+	return r.call(fn, props)
 }
 
 // install sets up global require and the iuf module.
@@ -79,6 +197,10 @@ func (r *runtime) install() {
 	set("effect", r.native("effect", 1, func(args []engine.Value) engine.Value { return r.newEffect(args) }))
 	set("batch", r.native("batch", 1, func(args []engine.Value) engine.Value { return r.newBatch(args) }))
 	r.modules["iuf"] = engine.ObjectValue(mod)
+	call := r.native("__iuf_call", 2, func(args []engine.Value) engine.Value { return r.componentCall(args) })
+	if err := r.realm.Global.SetProp(r.realm, r.realm.KeyFromGoString("__iuf_call"), call); err != nil {
+		panic(err)
+	}
 
 	req := r.native("require", 1, func(args []engine.Value) engine.Value {
 		name := jsString(arg(args, 0))
@@ -103,12 +225,6 @@ func (r *runtime) native(name string, length int, fn func(args []engine.Value) e
 	})
 }
 
-// renderRoot calls the bundle's default or App export and mounts what it
-// returns in the current UI context.
-func (r *runtime) renderRoot() {
-	r.renderEntry("", nil)
-}
-
 // renderEntry mounts a named export of the bundle, or its default/App
 // export when entry is empty, "default" or "App".
 func (r *runtime) renderEntry(entry string, props map[string]any) {
@@ -128,7 +244,11 @@ func (r *runtime) renderEntry(entry string, props map[string]any) {
 		panic(fmt.Errorf("tsx: the bundle exports no %q component", entry))
 	}
 	if engine.IsCallable(v) {
-		v = r.call(v, r.propsFromGo(props))
+		func() {
+			r.pushFrame("root")
+			defer r.popFrame()
+			v = r.call(v, r.propsFromGo(props))
+		}()
 	}
 	r.renderValue(v)
 }

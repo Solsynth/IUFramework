@@ -61,6 +61,7 @@ the fields of [the frontend](#development-and-the-frontend).
 | `devCommand` | | runs in the project directory while `iuf dev` runs, e.g. a Vite dev server; the app starts once `devUrl` answers |
 | `buildCommand` | | builds the frontend before `iuf build` compiles the app |
 | `frontendDist` | | the directory of the built frontend, which `iuf build` embeds into the app; `iuf dev` serves it from disk when there is no `devUrl` |
+| `tsxEntry` | `App.tsx` | the entry module of a TSX app (`dialect/tsx`), relative to the project; `iuf dev` compiles it and hot reloads TSX changes without restarting the app |
 | `bindings` | `frontend/src/iuf.ts` when `frontend/package.json` depends on `iuf-runtime`, else `src/iuf.ts` when package.json at the root does, else `iuf.ts` when the configuration has a frontend (`devUrl`, `devCommand`, `buildCommand` or `frontendDist`); none for an app without one, such as one of [native UI](ui/README.md) | where `iuf generate` writes the TypeScript client |
 | `out` | `dist` | where `iuf build` writes the builds, one directory per platform |
 | `webBasePath` | relative URLs | the directory serving the browser app, as `/` or `/app/`, for [path routing](ui/navigation.md#browser-history) with `iuf dev -web` and `iuf build -platform web` |

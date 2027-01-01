@@ -7,9 +7,9 @@ import (
 	"testing/fstest"
 
 	_ "src.solsynth.dev/islandui/iuf/blueprints/iui/tsx"
-	"src.solsynth.dev/islandui/iuf/tsx"
-	"src.solsynth.dev/islandui/iuf/tsx/bundler"
-	"src.solsynth.dev/islandui/iuf/tsx/compiler"
+	"src.solsynth.dev/islandui/iuf/dialect/tsx"
+	"src.solsynth.dev/islandui/iuf/dialect/tsx/bundler"
+	"src.solsynth.dev/islandui/iuf/dialect/tsx/compiler"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 

@@ -84,6 +84,8 @@ export interface Config {
   icon?: string;
   /** The Go package of the app, relative to the project (default: `.`). */
   main?: string;
+  /** Entry file of a TSX dialect app, relative to the project (default: `App.tsx`); `iuf dev` compiles and hot reloads it on change. */
+  tsxEntry?: string;
   /** Where `iuf build` writes the builds, one directory per platform (default: `dist`). */
   out?: string;
   /** Where the browser app is served, e.g. `/` or `/app/` (default: relative URLs). */

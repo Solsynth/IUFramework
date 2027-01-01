@@ -57,6 +57,10 @@ type Config struct {
 	Icon string `json:"icon"`
 	// Main is the Go package of the app (default ".").
 	Main string `json:"main"`
+	// TsxEntry is the entry file of a TSX app (dialect/tsx), relative to
+	// the project, which iuf dev compiles and hot reloads on change.
+	// Default: "App.tsx".
+	TsxEntry string `json:"tsxEntry"`
 	// Out is where builds are written (default "dist").
 	Out string `json:"out"`
 	// WebBasePath is where the browser app is served, as "/" or "/app/".
@@ -747,6 +751,12 @@ func (c *Config) validate() error {
 	if c.DevURL != "" {
 		if u, err := url.Parse(c.DevURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return fmt.Errorf("devUrl %q is not an http(s) URL", c.DevURL)
+		}
+	}
+	if c.TsxEntry != "" {
+		p := filepath.Clean(c.TsxEntry)
+		if filepath.IsAbs(c.TsxEntry) || p == ".." || strings.HasPrefix(p, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("tsxEntry %q is not a file of the project, as ui/App.tsx", c.TsxEntry)
 		}
 	}
 	return nil

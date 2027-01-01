@@ -14,7 +14,7 @@ import (
 	"log"
 
 	"src.solsynth.dev/islandui/iuf"
-	"src.solsynth.dev/islandui/iuf/tsx"
+	"src.solsynth.dev/islandui/iuf/dialect/tsx"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 

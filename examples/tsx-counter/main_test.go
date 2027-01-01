@@ -5,7 +5,7 @@ package main
 import (
 	"testing"
 
-	"src.solsynth.dev/islandui/iuf/tsx"
+	"src.solsynth.dev/islandui/iuf/dialect/tsx"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 

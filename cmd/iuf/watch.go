@@ -46,6 +46,11 @@ type buildInputs struct {
 	generated []string
 	// built is when the build that found these inputs began, if one did.
 	built time.Time
+	// usesTSX tells that the app imports the TSX dialect (dialect/tsx).
+	usesTSX bool
+	// ignore, when set, names files another builder owns, which editing
+	// does not rebuild the Go app.
+	ignore func(string) bool
 }
 
 // listBuildInputs asks go list for the packages the app is built from,
@@ -149,6 +154,10 @@ func listBuildInputs(c *Config) (*buildInputs, error) {
 			continue
 		}
 		in.sourceDirs = append(in.sourceDirs, p.Dir)
+		if p.ImportPath == "src.solsynth.dev/islandui/iuf/dialect/tsx" ||
+			strings.HasPrefix(p.ImportPath, "src.solsynth.dev/islandui/iuf/dialect/tsx/") {
+			in.usesTSX = true
+		}
 		if nativegen.IsModule(p.Dir) {
 			// A native module: its implementations, as the libraries
 			// below, and its Swift package's plists, but not what iuf dev
@@ -317,6 +326,9 @@ func (in *buildInputs) equal(o *buildInputs) bool {
 func snapshot(in *buildInputs) map[string]string {
 	s := map[string]string{}
 	add := func(path string, info os.FileInfo) {
+		if in.ignore != nil && in.ignore(path) {
+			return
+		}
 		if slices.Contains(in.generated, path) {
 			return
 		}

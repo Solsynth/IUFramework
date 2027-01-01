@@ -42,10 +42,13 @@ such as Accessibility, Screen Recording or reading its Keychain items; ad
 hoc signatures, which it falls back to without one, change with every
 build. -sign signs with another identity; -sign - signs ad hoc.
 
-Changes to the Go code, iuf.json or iuf.config.ts, the icon, the
-resources or the catalogs of messages rebuild the app, regenerate the
-TypeScript client and the accessors of the catalogs, and relaunch it. A build that fails to compile keeps the previous one running; the next
-change tries again. Frontend changes are left to the dev server. Quitting the app ends iuf dev.
+	Changes to the Go code, iuf.json or iuf.config.ts, the icon, the
+	resources or the catalogs of messages rebuild the app, regenerate the
+	TypeScript client and the accessors of the catalogs, and relaunch it. A build that fails to compile keeps the previous one running; the next
+	change tries again. Frontend changes are left to the dev server. A TSX app (package dialect/tsx) hot reloads its sources in place: iuf dev
+	compiles tsxEntry (default App.tsx) into .iuf/dev/tsx/bundle.js, which
+	the running app watches and swaps in, keeping its signals' state; Go
+	changes still rebuild and relaunch it. Quitting the app ends iuf dev.
 Each build's windows come back where the previous build's were, unless
 their code asks for another position or size.
 
@@ -360,7 +363,25 @@ const devRelaunchCode = 75
 // ctx is done.
 func (s *devSession) run(ctx context.Context, c *Config) error {
 	w := &watcher{}
+	var tsx *tsxDev
+	var tsxChanges <-chan []string
 	if in, err := listBuildInputs(c); err == nil {
+		if in.usesTSX && s.device == nil {
+			tsx = newTSXDev(c)
+			s.env = append(s.env, dialectBundleEnv+"="+tsx.out)
+			_ = os.Remove(tsx.out)
+			initial := tsx.snapshot()
+			t := con.start("Building TSX " + tsx.entry)
+			if _, err := tsx.compile(); err != nil {
+				t.fail()
+				con.details(err)
+				s.hint("The app starts without it: save a fix to try again.")
+			} else {
+				t.done("Built TSX " + tsx.entry)
+			}
+			in.ignore = tsx.ignores
+			tsxChanges = tsx.watch(ctx, initial)
+		}
 		w.set(in)
 	} else {
 		warnf("%v", err)
@@ -411,6 +432,9 @@ func (s *devSession) run(ctx context.Context, c *Config) error {
 			if c, cerr := loadConfig(s.root); cerr == nil {
 				if inputs, _ = listBuildInputs(c); inputs != nil {
 					inputs.built = began
+					if tsx != nil {
+						inputs.ignore = tsx.ignores
+					}
 				}
 			}
 			results <- result{p, sum, err, inputs}
@@ -481,6 +505,8 @@ func (s *devSession) run(ctx context.Context, c *Config) error {
 			}
 			con.println("  " + red(con.sym.fail) + " " + s.name + " exited (" + err.Error() + ")")
 			s.hint("Save a change to start it again.")
+		case <-tsxChanges:
+			s.rebuildTSX(tsx)
 		case paths := <-changes:
 			for _, p := range paths {
 				if !slices.Contains(changed, p) {
@@ -567,6 +593,23 @@ func (s *devSession) report(t *task, verb, why string, err error) {
 		} else {
 			s.hint("Save a fix to try again.")
 		}
+	}
+}
+
+// rebuildTSX compiles the TSX app's changed sources, printing errors in
+// the terminal and keeping the previous bundle in place.
+func (s *devSession) rebuildTSX(t *tsxDev) {
+	task := con.start("Rebuilding TSX " + t.entry)
+	changed, err := t.compile()
+	switch {
+	case err != nil:
+		task.fail()
+		con.details(err)
+		s.hint("The app keeps its previous TSX: save a fix to try again.")
+	case changed:
+		task.done("Rebuilt TSX " + t.entry)
+	default:
+		task.done(dim("TSX " + t.entry + " unchanged"))
 	}
 }
 
