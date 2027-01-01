@@ -98,7 +98,7 @@ func (ed *editor) draw(id uint64, p *ui.Painter, r ui.Rect) {
 	}
 	if pv.shown.caret >= 0 {
 		cx, cy, ch := ed.caretIn(i, pv)
-		w := max(1/p.Scale(), 1)
+		w := max(lk.CaretWidth, 1/p.Scale())
 		p.Fill(ui.Rect{X: x + cx, Y: y + cy, W: w, H: ch}, lk.Caret, 0)
 	}
 }

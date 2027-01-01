@@ -17,6 +17,7 @@ func RichTextTheme() *richtext.Theme {
 		Muted:                 Faint,
 		Link:                  Primary,
 		Caret:                 Primary,
+		CaretWidth:            CaretWidth,
 		Selection:             Primary.Alpha(0.30),
 		CodeFont:              FontMono,
 		CodeSize:              0.90,

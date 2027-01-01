@@ -260,9 +260,10 @@ richtext.Editor(doc, richtext.EditorOptions{
 })
 ```
 
-Lengths are in ems relative to `FontSize`, except `Padding` and
-`QuoteBarWidth` (in DIPs). `Indent` is how far a level of a list or of
-indentation goes, and `QuoteIndent` how far a level of quotation goes, its bar
+Lengths are in ems relative to `FontSize`, except `Padding`,
+`QuoteBarWidth` and `CaretWidth` (in DIPs). `Indent` is how far a level of a
+list or of indentation goes, and `QuoteIndent` how far a level of quotation
+goes, its bar
 at its start (three quarters of `Indent` when zero). `TaskInset` moves a
 task's text that many ems past its list's indent, its check box in the first em
 of that room, lined up with a bullet's text (zero keeps the box in the indent).

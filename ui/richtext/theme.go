@@ -18,8 +18,10 @@ type Theme struct {
 	// Text colors text, Muted the placeholder, the text of tasks done and
 	// the boxes of those to do, and Link links.
 	Text, Muted, Link style.Color
-	// Caret colors the caret, and Selection is behind the text selected.
+	// Caret colors the caret, CaretWidth is its width in DIPs (1 by
+	// default), and Selection is behind the text selected.
 	Caret, Selection style.Color
+	CaretWidth       float32
 
 	// CodeFont is the family of code, the system's monospaced font when
 	// empty, and CodeSize its size in ems: 0.92. Code colors code, within
@@ -123,6 +125,7 @@ func defaultTheme() Theme {
 		Muted:               p.TextMuted,
 		Link:                p.Accent,
 		Caret:               p.Text,
+		CaretWidth:          1,
 		Selection:           p.Selection,
 		CodeFont:            "monospace",
 		CodeSize:            0.92,
@@ -173,6 +176,7 @@ func resolve(th *Theme, def *Theme) Theme {
 	c(&out.Muted, def.Muted)
 	c(&out.Link, def.Link)
 	c(&out.Caret, out.Text)
+	f(&out.CaretWidth, def.CaretWidth)
 	c(&out.Selection, def.Selection)
 	if out.CodeFont == "" {
 		out.CodeFont = def.CodeFont

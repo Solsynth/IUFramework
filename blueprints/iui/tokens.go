@@ -121,10 +121,13 @@ const (
 	FontTitleSize  float32 = 24
 	FontMachine    float32 = 11.5
 	FocusRingWidth float32 = 2
+	// CaretWidth is how wide the caret of IUI text fields is, in DIPs.
+	CaretWidth float32 = 2
 
 	// Frame geometry: the title bar's height, the icon rail's width next to
 	// it, the radius where the page panel meets the frame, and the height
-	// of a page header above its scrolling content.
+	// of a split pill header band: the 12 DIP top gutter, the 48 DIP
+	// capsules and their 4 DIP foot, above the scrolling content.
 	TitleBarHeight float32 = 32
 	RailWidth      float32 = 80
 	PageRadius     float32 = 16

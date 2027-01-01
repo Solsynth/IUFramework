@@ -235,7 +235,7 @@ func inputBaseStyle(m fieldMetrics, hasLabel bool) s.Attr {
 		s.PaddingStart(m.inset), s.PaddingEnd(m.inset),
 		s.Radius(RadiusInput), s.BorderWidth(0), s.Background(s.Transparent),
 		s.Font(FontSans), s.FontSize(FontBodySize), s.LineHeight(1.4),
-		s.TextColor(BaseContent), s.CaretColor(Primary),
+		s.TextColor(BaseContent), s.CaretColor(Primary), s.CaretWidth(CaretWidth),
 		s.SelectionColor(Primary.Alpha(0.30)), s.PlaceholderColor(Faint.Alpha(0.80)),
 		s.Disabled(s.TextColor(Dim.Alpha(0.45))),
 	)
@@ -252,7 +252,7 @@ func areaBaseStyle(m fieldMetrics, hasLabel bool) s.Attr {
 		s.PaddingStart(m.inset), s.PaddingEnd(m.inset),
 		s.Radius(RadiusInput), s.BorderWidth(0), s.Background(s.Transparent),
 		s.Font(FontSans), s.FontSize(FontBodySize), s.LineHeight(1.5),
-		s.TextColor(BaseContent), s.CaretColor(Primary),
+		s.TextColor(BaseContent), s.CaretColor(Primary), s.CaretWidth(CaretWidth),
 		s.SelectionColor(Primary.Alpha(0.30)), s.PlaceholderColor(Faint.Alpha(0.80)),
 		s.Disabled(s.TextColor(Dim.Alpha(0.45))),
 	)
@@ -320,7 +320,7 @@ func SearchField(query *ui.Signal[string], opts ...SearchOptions) *SearchElement
 			s.PaddingTop(0), s.PaddingBottom(0), s.PaddingStart(0), s.PaddingEnd(0),
 			s.Background(s.Transparent), s.BorderWidth(0),
 			s.Font(FontSans), s.FontSize(fontSize), s.LineHeight(1.3),
-			s.TextColor(BaseContent), s.CaretColor(Primary),
+			s.TextColor(BaseContent), s.CaretColor(Primary), s.CaretWidth(CaretWidth),
 			s.SelectionColor(Primary.Alpha(0.30)), s.PlaceholderColor(Faint.Alpha(0.80)),
 			s.Disabled(s.TextColor(Dim.Alpha(0.45))),
 		))
