@@ -803,8 +803,48 @@ func TestAndroidABIs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `prop("iufAbis")?.let { ndk { abiFilters +=`; !strings.Contains(string(src), want) {
+	if want := `ndk { abiFilters += it.split(',').filter { a -> a.isNotEmpty() } }`; !strings.Contains(string(src), want) {
 		t.Errorf("build.gradle.kts has no %s", want)
+	}
+}
+
+// A release for several ABIs splits the APK by ABI, while one ABI keeps the
+// single APK and the AAB always ships every ABI.
+func TestAndroidABISplits(t *testing.T) {
+	src, err := fs.ReadFile(androidHost.Files, "app/build.gradle.kts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`prop("iufSplitAbis") == "true"`, `isUniversalApk = false`} {
+		if !strings.Contains(string(src), want) {
+			t.Errorf("build.gradle.kts has no %s", want)
+		}
+	}
+	arts := androidArtifacts("/gradle", "/out", "app-1.0", []string{"arm64-v8a", "armeabi-v7a", "x86_64"})
+	var got []string
+	for _, a := range arts {
+		got = append(got, filepath.ToSlash(a.src)+" -> "+filepath.ToSlash(a.dst))
+	}
+	want := []string{
+		"/gradle/app/build/outputs/apk/release/app-arm64-v8a-release.apk -> /out/app-1.0-arm64-v8a.apk",
+		"/gradle/app/build/outputs/apk/release/app-armeabi-v7a-release.apk -> /out/app-1.0-armeabi-v7a.apk",
+		"/gradle/app/build/outputs/apk/release/app-x86_64-release.apk -> /out/app-1.0-x86_64.apk",
+		"/gradle/app/build/outputs/bundle/release/app-release.aab -> /out/app-1.0.aab",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("multi-ABI artifacts:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	arts = androidArtifacts("/gradle", "/out", "app-1.0", []string{"arm64-v8a"})
+	got = got[:0]
+	for _, a := range arts {
+		got = append(got, filepath.ToSlash(a.src)+" -> "+filepath.ToSlash(a.dst))
+	}
+	want = []string{
+		"/gradle/app/build/outputs/apk/release/app-release.apk -> /out/app-1.0.apk",
+		"/gradle/app/build/outputs/bundle/release/app-release.aab -> /out/app-1.0.aab",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("single-ABI artifacts:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 

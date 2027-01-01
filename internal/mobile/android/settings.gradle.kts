@@ -13,6 +13,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // LiveKit's AudioSwitch dependency is published on JitPack only.
+        maven("https://jitpack.io")
     }
 }
 rootProject.name = "iuf-android"

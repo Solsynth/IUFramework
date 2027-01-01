@@ -5,9 +5,14 @@
 ```sh
 iuf build -platform ios             # dist/ios-arm64/<slug>-<version>.ipa, signed
 iuf build -platform ios/simulator   # dist/ios-simulator/<name>.app
-iuf build -platform android         # dist/android/<slug>-<version>.apk and .aab
-iuf build -platform android/arm64   # one ABI: arm64, arm or amd64
+iuf build -platform android         # one dist/android/<slug>-<version>-<abi>.apk per ABI, and .aab
+iuf build -platform android/arm64   # one ABI: dist/android/<slug>-<version>.apk, and .aab
 ```
+
+An Android build for several ABIs splits the APK by ABI: each APK carries
+one ABI's native libraries, so a phone downloads only its own, while the
+`.aab` still carries every ABI for Google Play. A build for one ABI keeps
+the single APK.
 
 The `.ipa` is signed with the installed provisioning profile that best
 fits the app's identifier (`ios.identifier` when it is set: the bundle
@@ -52,9 +57,9 @@ export default defineConfig({
 ## Downloads behind a slow or closed network
 
 The first Android build downloads Gradle, through the Gradle Wrapper, and
-the libraries the app builds with, from Google's and Maven Central's
-repositories. Where those servers are slow or closed, as on some regional
-or company networks, point both at mirrors.
+the libraries the app builds with, from Google's, Maven Central's and
+JitPack's repositories. Where those servers are slow or closed, as on some
+regional or company networks, point both at mirrors.
 
 `android.gradle.mirror` is the URL of a directory serving Gradle's
 distributions as `https://services.gradle.org/distributions` does: the

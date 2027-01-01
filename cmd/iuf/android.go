@@ -779,10 +779,11 @@ func (t *androidToolchain) gradle(ctx context.Context, c, dc *Config, dir, work,
 	if err != nil {
 		return err
 	}
+	abis := abisIn(jniLibs)
 	props := map[string]string{
 		"iufNativeModules":      nativeModules,
 		"iufNdk":                t.ndk,
-		"iufAbis":               strings.Join(abisIn(jniLibs), ","),
+		"iufAbis":               strings.Join(abis, ","),
 		"iufApplicationId":      dc.Identifier,
 		"iufAppName":            dc.Name,
 		"iufVersionCode":        strconv.Itoa(dc.Android.versionCode(dc.Version)),
@@ -793,6 +794,9 @@ func (t *androidToolchain) gradle(ctx context.Context, c, dc *Config, dir, work,
 		"iufRes":                res,
 		"iufManifest":           manifest,
 		"iufPluginDependencies": strings.Join(plugins.dependencies(), ","),
+	}
+	if len(abis) > 1 {
+		props["iufSplitAbis"] = "true"
 	}
 	if hasIcon {
 		props["iufIcon"] = "@mipmap/ic_launcher"
@@ -863,8 +867,38 @@ func abisIn(jniLibs string) []string {
 	return abis
 }
 
-// buildAndroid builds the app for Android: an .apk and an .aab for Google
-// Play, for every ABI, or one (android/arm64, android/arm, android/amd64).
+// androidArtifactNames returns where Gradle writes each output of an Android
+// release build and where iuf puts it: Gradle splits the APK by ABI when the
+// app has several, so each ABI gets its own APK; the AAB always has all of
+// them.
+type androidArtifact struct{ src, dst string }
+
+func androidArtifacts(dir, out, name string, abis []string) []androidArtifact {
+	apkDir := filepath.Join(dir, "app", "build", "outputs", "apk", "release")
+	var arts []androidArtifact
+	if len(abis) > 1 {
+		for _, abi := range abis {
+			arts = append(arts, androidArtifact{
+				src: filepath.Join(apkDir, "app-"+abi+"-release.apk"),
+				dst: filepath.Join(out, name+"-"+abi+".apk"),
+			})
+		}
+	} else {
+		arts = append(arts, androidArtifact{
+			src: filepath.Join(apkDir, "app-release.apk"),
+			dst: filepath.Join(out, name+".apk"),
+		})
+	}
+	arts = append(arts, androidArtifact{
+		src: filepath.Join(dir, "app", "build", "outputs", "bundle", "release", "app-release.aab"),
+		dst: filepath.Join(out, name+".aab"),
+	})
+	return arts
+}
+
+// buildAndroid builds the app for Android: an .apk for every ABI and an
+// .aab for Google Play, for every ABI, or one (android/arm64, android/arm,
+// android/amd64).
 func buildAndroid(c *Config, opts buildOptions, arch string) ([]string, error) {
 	c = c.forAndroid()
 	t, err := newAndroidToolchain()
@@ -922,26 +956,30 @@ func buildAndroid(c *Config, opts buildOptions, arch string) ([]string, error) {
 	if err := tk.end(err, "Built for Android"); err != nil {
 		return nil, err
 	}
-	warnAPKPageSize(filepath.Join(dir, "app", "build", "outputs", "apk", "release", "app-release.apk"))
 	out := c.path(filepath.Join(c.Out, "android"))
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return nil, err
 	}
 	name := c.slug() + "-" + c.Version
+	// Drop APKs of this version from a build that split them differently, so
+	// an old universal APK does not sit beside the splits.
+	os.Remove(filepath.Join(out, name+".apk"))
+	for _, a := range androidABIs {
+		os.Remove(filepath.Join(out, name+"-"+a.abi+".apk"))
+	}
 	var artifacts []string
-	for src, dst := range map[string]string{
-		filepath.Join(dir, "app", "build", "outputs", "apk", "release", "app-release.apk"):    name + ".apk",
-		filepath.Join(dir, "app", "build", "outputs", "bundle", "release", "app-release.aab"): name + ".aab",
-	} {
-		data, err := os.ReadFile(src)
+	for _, art := range androidArtifacts(dir, out, name, abisIn(jniLibs)) {
+		if strings.HasSuffix(art.src, ".apk") {
+			warnAPKPageSize(art.src)
+		}
+		data, err := os.ReadFile(art.src)
 		if err != nil {
 			return nil, err
 		}
-		p := filepath.Join(out, dst)
-		if err := os.WriteFile(p, data, 0o644); err != nil {
+		if err := os.WriteFile(art.dst, data, 0o644); err != nil {
 			return nil, err
 		}
-		artifacts = append(artifacts, p)
+		artifacts = append(artifacts, art.dst)
 	}
 	sort.Strings(artifacts)
 	if c.Android.Keystore == "" {

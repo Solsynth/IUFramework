@@ -6,6 +6,19 @@ import (
 	"testing"
 )
 
+// TestGradleRepositories checks that the host resolves modules that depend on
+// JitPack artifacts, such as LiveKit's AudioSwitch, without project-level
+// repositories (dependencyResolutionManagement forbids them).
+func TestGradleRepositories(t *testing.T) {
+	settings, err := fs.ReadFile(Files, "settings.gradle.kts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(settings, []byte(`maven("https://jitpack.io")`)) {
+		t.Errorf("settings.gradle.kts does not configure JitPack:\n%s", settings)
+	}
+}
+
 // TestGradleWrapper checks that the host ships Gradle's wrapper for both
 // kinds of host: iuf build runs gradlew on macOS and Linux and
 // gradlew.bat on Windows, which needs CRLF line endings.

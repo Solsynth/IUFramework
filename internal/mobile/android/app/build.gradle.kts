@@ -22,8 +22,26 @@ android {
         manifestPlaceholders["iufAppName"] = prop("iufAppName") ?: "IUF"
         manifestPlaceholders["iufIcon"] = prop("iufIcon") ?: "@android:drawable/sym_def_app_icon"
         // The ABIs Go was built for: a native module's prebuilt libraries
-        // of another stay out of the APK (android.abis).
-        prop("iufAbis")?.let { ndk { abiFilters += it.split(',').filter { a -> a.isNotEmpty() } } }
+        // of another stay out of the APK (android.abis). A split build sets
+        // its own abi filters instead, which AGP refuses beside ndk filters.
+        prop("iufAbis")?.let {
+            if (prop("iufSplitAbis") != "true") {
+                ndk { abiFilters += it.split(',').filter { a -> a.isNotEmpty() } }
+            }
+        }
+    }
+    // A build for several ABIs splits the APK by ABI, as Google Play does for
+    // its bundle, so each APK carries one ABI's native libraries; one ABI
+    // keeps the single APK. The AAB still carries every ABI for Play.
+    if (prop("iufSplitAbis") == "true") {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include(*(prop("iufAbis") ?: "").split(',').filter { it.isNotEmpty() }.toTypedArray())
+                isUniversalApk = false
+            }
+        }
     }
     signingConfigs {
         create("release") {
@@ -63,7 +81,20 @@ android {
     // then they are compressed and the installer extracts them to
     // nativeLibraryDir, the one place the app may exec them from. AGP writes
     // android:extractNativeLibs into the manifest from this.
-    packaging { jniLibs { useLegacyPackaging = prop("iufExtractNativeLibs") == "true" } }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = prop("iufExtractNativeLibs") == "true"
+            // Splits set their own ABI filters, which AGP refuses beside ndk
+            // abiFilters, so keep other ABIs' dependency libraries out here too;
+            // otherwise the AAB carries an ABI Go was not built for.
+            val abis = (prop("iufAbis") ?: "").split(',').filter { it.isNotEmpty() }
+            if (abis.isNotEmpty()) {
+                for (abi in listOf("armeabi", "armeabi-v7a", "arm64-v8a", "x86", "x86_64", "mips", "mips64", "riscv64")) {
+                    if (abi !in abis) excludes += "lib/$abi/**"
+                }
+            }
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
