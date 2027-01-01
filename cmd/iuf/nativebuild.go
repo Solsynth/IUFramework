@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 
+	fetch "src.solsynth.dev/islandui/iuf/internal/download"
 	"src.solsynth.dev/islandui/iuf/internal/nativelib"
 )
 
@@ -135,6 +136,84 @@ func buildNative(dir string, lib nativelib.Library, goos, goarch, minMacOS strin
 			markInstalled(local, lib.Name, key)
 		}
 	}
+	t.done("Built " + what)
+	return out, nil
+}
+
+// buildGenerator builds the library l of p for goos/goarch with its
+// Generator, a Go program of the package, into the module's
+// .iuf/native/<goos>-<goarch> where go run and go test find it too. A build
+// of the same sources, or a local build that matches the published file's
+// SHA-256, is reused.
+func buildGenerator(p nativePackage, l nativelib.Library, target, goos, goarch, name string) (string, error) {
+	root, err := nativelib.ModuleRoot(p.dir)
+	if err != nil {
+		return "", err
+	}
+	local := nativelib.LocalDir(root, goos, goarch)
+	out := filepath.Join(local, name)
+	hash, err := nativelib.PathsHash(p.dir, l.Generator.SourcePaths())
+	if err != nil {
+		return "", err
+	}
+	key := "generator " + hash
+	if installed(local, l.Name, key) && fileExists(out) {
+		return out, nil
+	}
+	// A local build from go generate, before iuf knew the library, whose
+	// bytes are those the manifest names and whose sources are these. A
+	// stamp of another build means the local file was built from other
+	// sources.
+	if _, err := os.Stat(installStamp(local, l.Name)); errors.Is(err, os.ErrNotExist) {
+		if f, ok := l.Files[target]; ok && f.SHA256 != "" && f.SourceHash == hash {
+			if sum, err := fetch.FileSHA256(out); err == nil && sum == f.SHA256 {
+				markInstalled(local, l.Name, key)
+				return out, nil
+			}
+		}
+	}
+	goDir := filepath.ToSlash(filepath.Clean(filepath.FromSlash(l.Generator.Go)))
+	if !strings.HasPrefix(goDir, ".") {
+		goDir = "./" + goDir
+	}
+	what := fmt.Sprintf("%s for %s/%s", l.Name, goos, goarch)
+	t := con.start("Building " + what)
+	if err := os.MkdirAll(local, 0o755); err != nil {
+		t.fail()
+		return "", fmt.Errorf("building %s: %w", what, err)
+	}
+	markInstalled(local, l.Name, "")
+	tmpFile, err := os.CreateTemp(local, ".generator-*")
+	if err != nil {
+		t.fail()
+		return "", fmt.Errorf("building %s: %w", what, err)
+	}
+	tmp := tmpFile.Name()
+	tmpFile.Close()
+	_ = os.Remove(tmp)
+	defer os.Remove(tmp)
+	cmd := goCommand(p.dir, nil, "run", goDir, "-target", target, "-out", tmp)
+	cmd.WaitDelay = waitDelay
+	prog := &progress{t: t}
+	cmd.Stdout, cmd.Stderr = prog, prog
+	if err := waited(cmd.Run()); err != nil {
+		t.fail()
+		return "", fmt.Errorf("building %s with %s: %w\n%s", what, goDir, err, tail(prog.String(), 40))
+	}
+	info, err := os.Stat(tmp)
+	if err != nil {
+		t.fail()
+		return "", fmt.Errorf("building %s with %s: no library at %s: %w", what, goDir, tmp, err)
+	}
+	if info.IsDir() {
+		t.fail()
+		return "", fmt.Errorf("building %s with %s: %s is a directory", what, goDir, tmp)
+	}
+	if err := replaceFile(tmp, out); err != nil {
+		t.fail()
+		return "", fmt.Errorf("building %s: %w", what, err)
+	}
+	markInstalled(local, l.Name, key)
 	t.done("Built " + what)
 	return out, nil
 }

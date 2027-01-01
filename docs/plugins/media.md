@@ -74,10 +74,14 @@ go run ./plugins/media/internal/libbuild -targets all
 gh release create libiufmedia-ffmpeg9.1 plugins/media/build/* --latest=false
 ```
 
-Local builds are also copied into the user's cache
-(`<cache>/iuf/natives/<sha256>/`), where `iuf build` and `iuf dev` take the
-library from, so an app packages before a release exists. They put it
-into the app, signed with the app on macOS. Programs that are not packaged
-apps download the published build of another machine, checked against its
-SHA-256, which is why the files of `plugins/media/build` belong in the
+The manifest also names the builder as the library's `generator`
+(`"go": "./internal/libbuild"` with `sources` of `./native` and
+`./internal/libbuild`): in a checkout of IUF, `iuf dev` and `iuf build` run
+`go run ./internal/libbuild -target <goos>-<goarch> -out <file>` when no
+local build of the current sources is there, and put the result into the
+module's `.iuf/native`, so an app packages before a release exists.
+Packages of a released IUF download the published file of each platform
+instead, checked against its SHA-256; local builds are also copied into
+the user's cache (`<cache>/iuf/natives/<sha256>/`), where `iuf build` and
+`iuf dev` take them from. The files of `plugins/media/build` belong in the
 release named by the manifest.

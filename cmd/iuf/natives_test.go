@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -238,6 +239,136 @@ func TestNativesFromSources(t *testing.T) {
 	defer goEnvCache.Store("GOMODCACHE", old)
 	if _, err := c.natives(runtime.GOOS, runtime.GOARCH); err == nil || !strings.Contains(err.Error(), "has no build for") {
 		t.Errorf("a package of the module cache: %v", err)
+	}
+}
+
+// TestNativesGenerator builds a library of the app's own package with its
+// generator when no published file is cached, reuses an unchanged build (or
+// one matching the published SHA-256), and rebuilds after a source change.
+func TestNativesGenerator(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go list and go run")
+	}
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := runtime.GOOS + "-" + runtime.GOARCH
+	name := nativelib.FileName("gen", runtime.GOOS)
+	want1 := "v1 " + target
+	sum := sha256.Sum256([]byte(want1))
+	writeFiles(t, dir, map[string]string{
+		"go.mod":                "module example.com/app\n\ngo 1.27\n",
+		"main.go":               "package main\n\nimport _ \"example.com/app/lib\"\n\nfunc main() {}\n",
+		"lib/lib.go":            "package lib\n",
+		"lib/native/source.txt": "v1\n",
+		"lib/buildgen/main.go": `package main
+
+import (
+	"flag"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func main() {
+	target := flag.String("target", "", "")
+	out := flag.String("out", "", "")
+	flag.Parse()
+	if *target == "" || *out == "" {
+		os.Exit(2)
+	}
+	raw, err := os.ReadFile(filepath.Join("native", "source.txt"))
+	if err != nil {
+		panic(err)
+	}
+	body := strings.TrimSpace(string(raw)) + " " + *target
+	if err := os.WriteFile(*out, []byte(body), 0o755); err != nil {
+		panic(err)
+	}
+	f, err := os.OpenFile("calls.txt", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		panic(err)
+	}
+	if _, err := f.WriteString(*target + "\n"); err != nil {
+		panic(err)
+	}
+	f.Close()
+}
+`,
+		"iuf.json": `{"name": "App"}`,
+	})
+	sourceHash, err := nativelib.PathsHash(filepath.Join(dir, "lib"), []string{"./native", "./buildgen"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := fmt.Sprintf(`{"libraries": [{"name": "gen", "generator": {"go": "./buildgen", "sources": ["./native", "./buildgen"]}, "files": {%q: {"name": %q, "sha256": %q, "sourceHash": %q}}}]}`,
+		target, name, hex.EncodeToString(sum[:]), sourceHash)
+	writeFiles(t, dir, map[string]string{"lib/" + pluginFile: manifest})
+	c, err := loadConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := nativelib.LocalDir(dir, runtime.GOOS, runtime.GOARCH)
+	wantPath := filepath.Join(local, name)
+	read := func() string {
+		t.Helper()
+		raw, err := os.ReadFile(wantPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	calls := func() int {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join(dir, "lib", "calls.txt"))
+		if errors.Is(err, os.ErrNotExist) {
+			return 0
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Count(string(raw), "\n")
+	}
+	list, err := c.natives(runtime.GOOS, runtime.GOARCH)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || list[0].name != name || list[0].path != wantPath {
+		t.Fatalf("natives = %+v, want %s", list, wantPath)
+	}
+	if got := read(); got != want1 || calls() != 1 {
+		t.Fatalf("build = %q with %d calls, want %q with 1", got, calls(), want1)
+	}
+	// Without the stamp, a local build matching the published SHA-256 is
+	// taken as it is, without running the generator again.
+	if err := os.Remove(installStamp(local, "gen")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.natives(runtime.GOOS, runtime.GOARCH); err != nil {
+		t.Fatal(err)
+	}
+	if read() != want1 || calls() != 1 {
+		t.Errorf("reused build = %q with %d calls, want 1 call", read(), calls())
+	}
+	// Changing the sources rebuilds it.
+	writeFiles(t, dir, map[string]string{"lib/native/source.txt": "v2\n"})
+	if _, err := c.natives(runtime.GOOS, runtime.GOARCH); err != nil {
+		t.Fatal(err)
+	}
+	want2 := "v2 " + target
+	if read() != want2 || calls() != 2 {
+		t.Errorf("rebuilt = %q with %d calls, want %q with 2", read(), calls(), want2)
+	}
+	// A platform without a published file is built by the generator too.
+	if err := os.Remove(wantPath); err != nil {
+		t.Fatal(err)
+	}
+	writeFiles(t, dir, map[string]string{"lib/" + pluginFile: `{"libraries": [{"name": "gen", "generator": {"go": "./buildgen", "sources": ["./native", "./buildgen"]}, "files": {}}]}`})
+	if _, err := c.natives(runtime.GOOS, runtime.GOARCH); err != nil {
+		t.Fatal(err)
+	}
+	if read() != want2 || calls() != 3 {
+		t.Errorf("unpublished target = %q with %d calls, want %q with 3", read(), calls(), want2)
 	}
 }
 

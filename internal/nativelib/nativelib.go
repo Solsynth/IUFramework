@@ -30,6 +30,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -50,6 +51,9 @@ type Library struct {
 	Name string `json:"name"`
 	// Build builds the library from sources next to the package.
 	Build *Build `json:"build,omitempty"`
+	// Generator builds the library with a Go program of the package, for
+	// libraries whose build is neither cargo, zig nor swift.
+	Generator *Generator `json:"generator,omitempty"`
 	// Release is the URL of the directory the files are published in,
 	// as https://github.com/<owner>/<repo>/releases/download/<tag>.
 	Release string `json:"release,omitempty"`
@@ -73,6 +77,30 @@ func (l Library) File(goos, goarch string) (File, bool) {
 		return f, ok
 	}
 	return File{}, false
+}
+
+// Generator is a Go program of a package that builds its native library
+// for one platform: the CLI runs `go run <Go> -target <goos>-<goarch> -out
+// <file>` in the package's directory and takes the file it writes. It
+// builds local packages when no cached build is there, before a release
+// exists.
+type Generator struct {
+	// Go is the directory of the program's main package, relative to
+	// the package's, as "./internal/libbuild".
+	Go string `json:"go"`
+	// Sources are the files and directories, relative to the package's,
+	// whose contents identify the build: editing them rebuilds the
+	// library. They default to Go.
+	Sources []string `json:"sources,omitempty"`
+}
+
+// SourcePaths returns the files and directories whose contents identify
+// the build: Sources, or Go when there are none.
+func (g *Generator) SourcePaths() []string {
+	if len(g.Sources) == 0 {
+		return []string{g.Go}
+	}
+	return g.Sources
 }
 
 // IsArchive reports whether a published file is a .tar.gz of the library
@@ -185,6 +213,67 @@ func SourceHash(dir string, b *Build) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
+// PathsHash returns the hash of the files and directories of paths,
+// relative to dir: each path's label, and the files under a directory
+// (but Skipped ones), with line endings as LF, so that checkouts on every
+// platform agree. It identifies what a library's Generator builds from.
+func PathsHash(dir string, paths []string) (string, error) {
+	clean := make([]string, 0, len(paths))
+	for _, p := range paths {
+		clean = append(clean, filepath.Clean(filepath.FromSlash(p)))
+	}
+	slices.Sort(clean)
+	clean = slices.Compact(clean)
+	h := sha256.New()
+	for _, rel := range clean {
+		path := filepath.Join(dir, rel)
+		info, err := os.Stat(path)
+		if err != nil {
+			return "", err
+		}
+		if !info.IsDir() {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return "", err
+			}
+			data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+			fmt.Fprintf(h, "%s\n%d\n", filepath.ToSlash(rel), len(data))
+			h.Write(data)
+			continue
+		}
+		walkErr := filepath.WalkDir(path, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if path != filepath.Join(dir, rel) && Skipped(d.Name()) {
+				if d.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if !d.Type().IsRegular() {
+				return nil
+			}
+			fileRel, err := filepath.Rel(dir, path)
+			if err != nil {
+				return err
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+			fmt.Fprintf(h, "%s\n%d\n", filepath.ToSlash(fileRel), len(data))
+			h.Write(data)
+			return nil
+		})
+		if walkErr != nil {
+			return "", walkErr
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
 // Tool returns the build's tool, "cargo", "zig" or "swift", and its
 // directory.
 func (b *Build) Tool() (tool, dir string) {
@@ -236,6 +325,22 @@ func Parse(data []byte) (Manifest, error) {
 			return m, fmt.Errorf("library %s is named twice", l.Name)
 		}
 		seen[l.Name] = true
+		if l.Build != nil && l.Generator != nil {
+			return m, fmt.Errorf("library %s: build and generator are alternatives", l.Name)
+		}
+		if g := l.Generator; g != nil {
+			if strings.TrimSpace(g.Go) == "" {
+				return m, fmt.Errorf("library %s: generator needs go", l.Name)
+			}
+			if filepath.IsAbs(filepath.FromSlash(g.Go)) || !filepath.IsLocal(filepath.FromSlash(g.Go)) {
+				return m, fmt.Errorf("library %s: generator go %q is not inside the package", l.Name, g.Go)
+			}
+			for _, src := range g.Sources {
+				if strings.TrimSpace(src) == "" || filepath.IsAbs(filepath.FromSlash(src)) || !filepath.IsLocal(filepath.FromSlash(src)) {
+					return m, fmt.Errorf("library %s: generator source %q is not inside the package", l.Name, src)
+				}
+			}
+		}
 		if b := l.Build; b != nil {
 			if n := btoi(b.Cargo != "") + btoi(b.Zig != "") + btoi(b.Swift != ""); n != 1 {
 				return m, fmt.Errorf("library %s: build needs one of cargo, zig and swift", l.Name)

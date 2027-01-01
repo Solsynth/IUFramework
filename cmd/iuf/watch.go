@@ -197,6 +197,11 @@ func listBuildInputs(c *Config) (*buildInputs, error) {
 						_, dir := l.Build.Tool()
 						in.natives = append(in.natives, filepath.Join(p.Dir, filepath.FromSlash(dir)))
 					}
+					if l.Generator != nil {
+						for _, src := range l.Generator.SourcePaths() {
+							in.natives = append(in.natives, filepath.Join(p.Dir, filepath.FromSlash(src)))
+						}
+					}
 				}
 			}
 		}

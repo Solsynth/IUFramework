@@ -88,6 +88,10 @@ func (c *Config) nativesOfTarget(pkgs []nativePackage, goos, goarch, targetPrefi
 					path, err := buildNative(p.dir, l, goos, goarch, c.MacOS.MinimumSystemVersion)
 					return name, path, err
 				}
+				if p.local && l.Generator != nil {
+					path, err := buildGenerator(p, l, target, goos, goarch, name)
+					return name, path, err
+				}
 				if !ok {
 					return "", "", &missingNativeError{
 						pkgDir:  p.dir,

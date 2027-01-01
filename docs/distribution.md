@@ -307,7 +307,10 @@ built from, download each library once into the user's cache
 the top of the app's resources under its name, signed like the other
 code there; a universal macOS app gets both architectures in one file.
 The package loads it from `PathResources`. Building for a platform the
-package has no file for fails.
+package has no file for fails. A package whose library is built by its own
+Go program names it as `generator` instead of publishing `files` first
+(see [the manifest](native-modules.md#iuf-pluginjson)); local checkouts of
+the package build it, while apps using a released package download it.
 
 ## macOS
 

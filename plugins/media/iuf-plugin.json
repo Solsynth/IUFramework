@@ -2,21 +2,31 @@
   "libraries": [
     {
       "name": "iufmedia",
+      "generator": {
+        "go": "./internal/libbuild",
+        "sources": [
+          "./native",
+          "./internal/libbuild"
+        ]
+      },
       "files": {
         "darwin-arm64": {
           "name": "libiufmedia.dylib",
           "url": "https://src.solsynth.dev/islandui/iuf/releases/download/libiufmedia-ffmpeg9.1/iufmedia-darwin-arm64.dylib",
-          "sha256": "dbc374b70136d3862b248d438d096527c11760c750eb0042f70000e104de2185"
+          "sha256": "dbc374b70136d3862b248d438d096527c11760c750eb0042f70000e104de2185",
+          "sourceHash": "3b3764d94b04aadbfc4fd4dbcb8c2a9492527fda8c3ae9d8537f2fa0985a9fcd"
         },
         "linux-amd64": {
           "name": "libiufmedia.so",
           "url": "https://src.solsynth.dev/islandui/iuf/releases/download/libiufmedia-ffmpeg9.1/iufmedia-linux-amd64.so",
-          "sha256": "0580d4e274115788a7f7fc8a9d6abaebf3e35b94e75f8409c5be08dc82359c2d"
+          "sha256": "0580d4e274115788a7f7fc8a9d6abaebf3e35b94e75f8409c5be08dc82359c2d",
+          "sourceHash": "3b3764d94b04aadbfc4fd4dbcb8c2a9492527fda8c3ae9d8537f2fa0985a9fcd"
         },
         "windows-amd64": {
           "name": "iufmedia.dll",
           "url": "https://src.solsynth.dev/islandui/iuf/releases/download/libiufmedia-ffmpeg9.1/iufmedia-windows-amd64.dll",
-          "sha256": "b5e00bb66eff47adf7203fa828c992a727e515528f471b719a12286b92b420b0"
+          "sha256": "b5e00bb66eff47adf7203fa828c992a727e515528f471b719a12286b92b420b0",
+          "sourceHash": "3b3764d94b04aadbfc4fd4dbcb8c2a9492527fda8c3ae9d8537f2fa0985a9fcd"
         }
       }
     }

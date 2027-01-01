@@ -22,6 +22,13 @@ func TestParse(t *testing.T) {
 	if l.FileName("linux", "amd64") != "libadder.so" || l.FileName("windows", "arm64") != "adder.dll" {
 		t.Error("FileName")
 	}
+	gen, err := Parse([]byte(`{"libraries": [{"name": "iufmedia", "generator": {"go": "./internal/libbuild", "sources": ["./native", "./internal/libbuild"]}}]}`))
+	if err != nil {
+		t.Fatalf("Parse generator: %v", err)
+	}
+	if l, ok := gen.Lookup("iufmedia"); !ok || l.Generator == nil || l.Generator.Go != "./internal/libbuild" || len(l.Generator.SourcePaths()) != 2 {
+		t.Errorf("generator = %+v, %v", l, ok)
+	}
 	for _, bad := range []string{
 		`{"libraries": [{"name": ""}]}`,
 		`{"libraries": [{"name": "../x"}]}`,
@@ -33,6 +40,10 @@ func TestParse(t *testing.T) {
 		`{"libraries": [{"name": "x", "build": {"zig": "../elsewhere"}}]}`,
 		`{"libraries": [{"name": "x", "build": {"zig": "/abs"}}]}`,
 		`{"libraries": [{"name": "x", "files": {"linux-amd64": {"name": "..", "sha256": "` + sum + `"}}}]}`,
+		`{"libraries": [{"name": "x", "generator": {}}]}`,
+		`{"libraries": [{"name": "x", "generator": {"go": "../elsewhere"}}]}`,
+		`{"libraries": [{"name": "x", "generator": {"go": "./gen", "sources": ["/abs"]}}]}`,
+		`{"libraries": [{"name": "x", "build": {"cargo": "./rust"}, "generator": {"go": "./gen"}}]}`,
 		`{"libraries": [{"name": "x", "files": {"linux-amd64": {"name": "x.so", "sha256": "` + strings.ToUpper(sum) + `"}}}]}`,
 		`{"libraries": [{"name": "x", "files": {"linux-amd64": {"name": "x.so", "sha256": "../../etc"}}}]}`,
 	} {
@@ -255,6 +266,54 @@ func TestSourceHash(t *testing.T) {
 
 	if _, err := SourceHash(filepath.Join(dirLF, "does-not-exist"), b); err == nil {
 		t.Error("SourceHash on a missing directory succeeded")
+	}
+}
+
+// TestPathsHash checks that PathsHash hashes the chosen files and
+// directories (but skipped entries), normalizes CRLF, and changes with
+// either.
+func TestPathsHash(t *testing.T) {
+	dir := t.TempDir()
+	write := func(rel, body string) {
+		t.Helper()
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("native/a.c", "int a() {\n return 1;\n}\n")
+	write("gen/main.go", "package main\n")
+	write("gen/target/cache.o", "object")
+	write("testdata/sample.bin", "not hashed")
+	paths := []string{"./native", "gen/main.go", "native"}
+	h, err := PathsHash(dir, paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h) != 64 {
+		t.Fatalf("hash = %q", h)
+	}
+	// Order and duplicates do not change the hash; skipped files do not.
+	write("gen/target/other.o", "more")
+	h2, err := PathsHash(dir, []string{"gen/main.go", "./native"})
+	if err != nil || h2 != h {
+		t.Errorf("order, duplicate or skipped entries changed the hash: %s vs %s, %v", h2, h, err)
+	}
+	// CRLF is normalized.
+	write("native/a.c", "int a() {\r\n return 1;\r\n}\r\n")
+	hCRLF, err := PathsHash(dir, paths)
+	if err != nil || hCRLF != h {
+		t.Errorf("CRLF changed the hash: %s vs %s, %v", hCRLF, h, err)
+	}
+	write("native/a.c", "int a() {\n return 2;\n}\n")
+	if hChanged, err := PathsHash(dir, paths); err != nil || hChanged == h {
+		t.Errorf("changed source kept the hash: %s, %v", hChanged, err)
+	}
+	if _, err := PathsHash(dir, []string{"missing"}); err == nil {
+		t.Error("PathsHash on a missing path succeeded")
 	}
 }
 

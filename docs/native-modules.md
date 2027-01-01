@@ -1581,6 +1581,38 @@ directory; leave it out for a library you publish by other means.
 Name exactly one of `cargo`, `zig` and `swift`, a directory inside the
 package.
 
+**generator** builds the library with a Go program of the package, for a
+library whose build is neither Cargo, Zig nor Swift (such as the
+[media plugin](plugins/media.md), which builds a decode-only FFmpeg):
+
+```json
+{
+  "libraries": [
+    {
+      "name": "iufmedia",
+      "generator": { "go": "./internal/libbuild", "sources": ["./native", "./internal/libbuild"] },
+      "files": { "darwin-arm64": { "name": "libiufmedia.dylib", "url": "https://…", "sha256": "…" } }
+    }
+  ]
+}
+```
+
+`go` is the directory of the Go main package, inside the package's
+directory. `sources` are the files and directories whose contents identify
+the build, relative to the package's directory (they default to `go`): the
+CLI rebuilds the library when they change. It runs
+
+```sh
+go run <go> -target <goos>-<goarch> -out <file>
+```
+
+in the package's directory, takes the file the program writes and keeps it
+in the module's `.iuf/native/<goos>-<goarch>`. For local packages (the
+app's own, or a module replaced by a directory), `iuf dev` and `iuf build`
+build with the generator when no local build of the sources is there, even
+before a release exists; packages from the module cache download the
+published files instead. `build` and `generator` are alternatives.
+
 **release** is the URL of the directory the published files go into, as
 `https://github.com/<owner>/<repo>/releases/download/<tag>` for a GitHub
 release, which `-release` sets and later runs reuse. Apps never read it:

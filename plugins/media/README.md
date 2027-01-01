@@ -25,3 +25,5 @@ builds its decode libraries, links `native/iuf_media.c` against them,
 writes `plugins/media/build/` and `plugins/media/iuf-plugin.json`, and
 puts the host build into the module's `.iuf/native` for `go run` and
 `go test` and into the user's library cache for `iuf build` and `iuf dev`.
+In a checkout of IUF, `iuf dev` and `iuf build` run the builder themselves
+when the sources changed, through the manifest's `generator`.

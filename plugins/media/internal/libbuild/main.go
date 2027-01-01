@@ -6,6 +6,11 @@
 //
 //	go generate ./plugins/media
 //
+// With -target <goos>-<goarch> and -out <file> it builds only that
+// platform into that file, leaving the manifest, the user's cache and the
+// module's .iuf/native alone: this is how the CLI runs it as the package's
+// generator (iuf-plugin.json's "generator") for iuf dev and iuf build.
+//
 // By default it builds for this machine and puts the result into the
 // module's .iuf/native/<goos>-<goarch>, where `go run` and `go test` find
 // it, and into plugins/media/build for publishing. With -targets it builds
@@ -23,6 +28,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -120,8 +126,9 @@ var symbols = []string{
 
 func main() {
 	targetList := flag.String("targets", "host", `platforms to build: "host", "all", or a comma-separated list as darwin-arm64`)
+	target := flag.String("target", "", "a single platform to build into -out <file>, without writing iuf-plugin.json, the cache or .iuf/native")
 	cache := flag.String("cache", "", "the cache directory for FFmpeg's sources and builds (the user's cache by default)")
-	out := flag.String("out", "", `where the built libraries go (the package's build directory by default)`)
+	out := flag.String("out", "", `where the built libraries go (the package's build directory by default), or the file -target writes`)
 	ffmpegPrefix := flag.String("ffmpeg", "", "a host FFmpeg prefix with static libraries and headers to link instead of building one")
 	jobs := flag.Int("jobs", runtime.NumCPU(), "how many compiler jobs make runs")
 	rebuild := flag.Bool("rebuild", false, "rebuild FFmpeg even when its libraries are there")
@@ -137,6 +144,44 @@ func main() {
 			dir = os.TempDir()
 		}
 		*cache = filepath.Join(dir, "iuf", "media-ffmpeg")
+	}
+	if *target != "" {
+		if *out == "" {
+			log.Fatal("-target needs -out <file>")
+		}
+		chosen, err := selectTargets(*target)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if len(chosen) != 1 {
+			log.Fatal("-target builds one platform; use -targets for several")
+		}
+		if *ffmpegPrefix != "" && (chosen[0].goos != runtime.GOOS || chosen[0].goarch != runtime.GOARCH) {
+			log.Fatal("-ffmpeg is only for a host build")
+		}
+		if *ffmpegPrefix == "" {
+			if err := ensureSources(*cache); err != nil {
+				log.Fatal(err)
+			}
+		}
+		if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
+			log.Fatal(err)
+		}
+		t := chosen[0]
+		log.Printf("building %s/%s", t.goos, t.goarch)
+		prefix := *ffmpegPrefix
+		if prefix == "" {
+			prefix = filepath.Join(*cache, "prefix", t.goos+"-"+t.goarch)
+			if *rebuild || !exists(filepath.Join(prefix, "lib", "libavformat.a")) {
+				if err := buildFFmpeg(pkgDir, *cache, prefix, t, *jobs); err != nil {
+					log.Fatal(err)
+				}
+			}
+		}
+		if err := buildLibrary(pkgDir, prefix, t, *out); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 	if *out == "" {
 		*out = filepath.Join(pkgDir, "build")
@@ -169,6 +214,10 @@ func main() {
 	if files == nil {
 		files = map[string]nativelib.File{}
 	}
+	sourceHash, err := nativelib.PathsHash(pkgDir, []string{"./native", "./internal/libbuild"})
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	for _, t := range chosen {
 		log.Printf("building %s/%s", t.goos, t.goarch)
@@ -194,9 +243,10 @@ func main() {
 		}
 		target := t.goos + "-" + t.goarch
 		f := nativelib.File{
-			Name:   t.name,
-			SHA256: sum,
-			URL:    release + "/iufmedia-" + target + filepath.Ext(t.name),
+			Name:       t.name,
+			SHA256:     sum,
+			SourceHash: sourceHash,
+			URL:        release + "/iufmedia-" + target + filepath.Ext(t.name),
 		}
 		files[target] = f
 		// The CLI packages a library from the user's cache when the
@@ -229,12 +279,22 @@ func main() {
 		}
 	}
 
-	manifest.Libraries = upsert(manifest.Libraries, nativelib.Library{Name: libraryName, Files: files})
+	manifest.Libraries = upsert(manifest.Libraries, nativelib.Library{
+		Name: libraryName,
+		Generator: &nativelib.Generator{
+			Go:      "./internal/libbuild",
+			Sources: []string{"./native", "./internal/libbuild"},
+		},
+		Files: files,
+	})
 	raw, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		log.Fatal(err)
 	}
 	raw = append(raw, '\n')
+	if old, err := os.ReadFile(manifestPath); err == nil && bytes.Equal(old, raw) {
+		return
+	}
 	if err := os.WriteFile(manifestPath, raw, 0o644); err != nil {
 		log.Fatal(err)
 	}

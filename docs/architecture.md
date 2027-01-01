@@ -6815,8 +6815,10 @@ make it work, and phones a fourth:
   cargo, a Zig package for zig build) and its published files, one per
   platform with its URL and SHA-256, as the terminal plugin names
   libghostty-vt: `go list -deps` of the target finds them. A library with
-  `build` in a package outside the module cache and `vendor` (the app's
-  own, or a module replaced by a directory) whose sources are there is
+  `build` or a `generator` (a Go program that writes the target's library,
+  called as `go run <go> -target <goos>-<goarch> -out <file>`, hashed over
+  its `sources`) in a package outside the module cache and `vendor` (the
+  app's own, or a module replaced by a directory) whose sources are there is
   built for the target (`nativebuild.go`), unless its published file for
   the target was built from these sources (its `sourceHash`, the
   SHA-256 of the build directory's files but `nativelib.Skipped` ones,
