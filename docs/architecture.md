@@ -4744,8 +4744,23 @@ closed window is retained.
   (`ui/touches.go`), phone scroll/fling/rubber-band physics (`ui/touch.go`,
   linked only on iOS/Android/js via `ui/touch_mobile.go`).
 - **The inspector** (`ui/inspector.go`, `inspector_panel.go`,
-  `inspector_style.go`, `inspector_values.go`, `inspector_overlay.go`;
-  docs/ui/inspector.md), as Chrome's developer tools. A window whose
+  `inspector_style.go`, `inspector_values.go`, `inspector_overlay.go`,
+  `inspector_components.go`, `inspector_network.go`, `inspector_kit.go`;
+  docs/ui/inspector.md), as Chrome's developer tools. An element's making
+  notes the call stack's return addresses (`inspSrc`, when DevTools are
+  on); besides the location the Styles tab shows, the tree reads them as
+  the app's components: the functions outside package ui that made it,
+  closures under what wrote them, unexported helpers part of their
+  package's component, wrapped around its tag and nested where their
+  stacks nest (`splitComps`; `walk` adds the synthetic rows, opened and
+  chosen as elements are). The Network tab lists the requests of
+  transports wrapped for it (`ui/inspectnet.Transport`; `ui/netimage`'s
+  own), reported by `internal/netrecord` to `inspNetEvent` on the request's
+  goroutine and posted to the panel on the main thread; nothing is
+  recorded while no panel is open. The panel's styles and controls come
+  from a `ui.InspectorKit` (`SetInspectorKit`), plain by default and
+  `blueprints/iui`'s when an app imports the blueprint (its `init`
+  registers it). A window whose
   DevTools are on (`surface.Conn.DevTools`, from `PageOptions.DevTools`)
   gets one (`inspectorAttach`), which opens for the Toggle Developer Tools
   item (`Conn.ToggleDevTools`), F12, or Alt+Cmd+I (Ctrl+Shift+I), and

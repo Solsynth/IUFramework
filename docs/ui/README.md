@@ -151,8 +151,9 @@ moves code written for the `ui` before 1.0, whose views ran every frame.
   the view, and vibrancy.
 - [Testing](testing.md): running a view without a window, as fast as a unit
   test, and budgets of the work a change does.
-- [Inspector](inspector.md): the elements of a window, their styles and the
-  work frames do, beside the content.
+- [Inspector](inspector.md): the elements and components of a window, their
+  styles, the requests the app made and the work frames do, beside the
+  content.
 - [Rendering](rendering.md): how IUF draws, on the GPU or the CPU.
 - [Browsers](browsers.md): the same app in a page, compiled to
   WebAssembly and drawn with WebGL 2.
@@ -273,6 +274,8 @@ moves code written for the `ui` before 1.0, whose views ran every frame.
 ## Navigation
 
 - [Tabs](tabs.md): a row of tabs choosing a page.
+- [Pill header](pill.md): a floating split header of leading, title and
+  trailing capsules.
 - [Sidebar](sidebar.md): a source list of items in sections, as Finder's.
 - [Breadcrumbs](breadcrumbs.md): a path whose items take the user back.
 - [Back and forward buttons](history-buttons.md): buttons going through a
@@ -315,5 +318,7 @@ moves code written for the `ui` before 1.0, whose views ran every frame.
 - [Image](image.md): bitmaps and SVGs in their own colors.
 - [Video](video.md): video files and streams played by the system's media
   engine, and animated GIFs and PNGs.
+- [Lightbox](lightbox.md): IslandUI's full-window media viewer for pictures
+  and videos.
 - [Icon](icon.md): SVG icons in the color of the text.
 - [Avatar](avatar.md): a picture of a person, or their initials.

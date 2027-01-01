@@ -2,8 +2,10 @@
 
 The inspector shows the elements of a window of native UI in a panel
 docked beside the content, as Chrome's developer tools show a page's: the
-tree of elements as markup, the style of the one chosen, written in Go,
-highlighted over the content, the work each frame does, and issues.
+tree of elements as markup with the app's components around what they
+made, the style of the one chosen, written in Go, highlighted over the
+content, the HTTP requests the app made, the work each frame does, and
+issues.
 
 Windows whose developer tools are on open it with View → Toggle Developer
 Tools, `F12`, or `Alt+Cmd+I` on macOS and `Ctrl+Shift+I` elsewhere, and
@@ -42,6 +44,28 @@ opens or closes everything inside. Layers above the view (dialogs,
 popovers, menus drawn in the window) follow the view's root as
 `<Layer>`.
 
+### Components
+
+An element made by a function outside package `ui` shows under a node of
+that function, as Flutter's widget inspector shows the app's widgets: a
+component in IUF is a plain Go function making elements, such as the
+`iui` blueprint's `iui.TitleBar` or an app's `todos`, and the tree wraps
+what it made in `<iui.TitleBar>` or `<main.todos>`. The name is the
+package's last name and the function's, methods as `pkg.Type.Method`.
+Closures stand for the function that wrote them, so an element made later
+by a `Show` branch, a `For` row or a `Dynamic` belongs to the component
+that wrote the callback. An unexported helper of a package under an
+exported function of the same package (a widget's own helpers) is part of
+that component, not one of its own.
+
+Components are read from the call stack when an element is made, which
+windows with developer tools note already for [Where an element is
+made](#where-an-element-is-made). A component's node opens and closes as
+an element's does; choosing it chooses the element inside it, whose style
+shows and which the overlay outlines; the find bar matches components by
+name too. A build with `-trimpath` or an element made without developer
+tools shows none.
+
 - Hovering a row highlights its element over the content, as Chrome does:
   its content in blue, padding in green and border in yellow, with its
   size.
@@ -61,7 +85,8 @@ popovers, menus drawn in the window) follow the view's root as
 ## Copying
 
 `Cmd+C` (`Ctrl+C`) in the tree copies the element chosen as markup, with
-everything inside it open and nothing cut short, for an issue or a chat:
+everything inside it open and nothing cut short, for an issue or a chat.
+It shows the elements, not the components' nodes:
 
 ```
 <Column key="app">
@@ -74,8 +99,8 @@ everything inside it open and nothing cut short, for an issue or a chat:
 
 A row's context menu copies its element, or its styles as the Styles tab
 shows them, in Go, the fields turned off as comments. **Copy** in
-Performance copies the counts as a table of text, and in Issues the
-issues, one a line.
+Performance copies the counts as a table of text, in Network the requests
+as a table, and in Issues the issues, one a line.
 
 ## Styles
 
@@ -157,6 +182,34 @@ them hatched: the gaps, and the room the children leave. A grid shows its
 tracks instead, their lines numbered from 1 as `ColumnStart` and
 `RowStart` count them, and its gaps hatched.
 
+## Network
+
+**Network** lists the HTTP requests the app made while the panel was
+open, as Chrome's Network tab does: each row shows the method, the status
+(`…` while in flight, `ERR` when it failed), the URL, how long it took
+and the size of the response. Choosing a request shows its general
+details (URL, method, status, start, duration, sizes, and the app's call
+that made it when known, as `main.go:42`), its request headers and its
+response headers. **Clear** leaves the requests shown so far out, so the
+requests from then on show; **Copy** copies the table as text.
+
+The requests shown are those of transports wrapped for the inspector:
+`ui/inspectnet.Transport` wraps an `http.Client`'s transport, and the
+images `ui/netimage` loads are wrapped already:
+
+```go
+client := &http.Client{
+	Timeout:   10 * time.Second,
+	Transport: inspectnet.Transport(netproxy.Transport()),
+}
+```
+
+A transport not wrapped (a plain `http.Get`, a client of another HTTP
+library) is not seen, so an app sends what it chooses to the tab. Nothing
+is recorded while no panel is open; requests that began before the panel
+opened are not listed, and a request is listed as it starts, with its
+status and size as they come.
+
 ## Performance and issues
 
 **Performance** shows the work of the view's last frames, counted as the
@@ -200,3 +253,14 @@ and paints it and its ancestors. The inspector's own work is left out.
   Windows with developer tools log each place once.
 - Two elements under one parent given the same `Key`: automation finds
   one of them by it.
+
+## Skins
+
+The panel's look and controls come from a `ui.InspectorKit`: its styles
+(`ui.InspectorLook`), its buttons, its tabs and its value field. Package
+ui's is plain, drawn with the window's theme. An app that imports
+`blueprints/iui` gets the IslandUI blueprint's: its `Base100` panel,
+tonal buttons, capsule tabs and filled fields, matching the parts of its
+views, registered in the blueprint's `init` with `ui.SetInspectorKit`. A
+design system of your own does the same, and `ui.SetInspectorKit(nil)`
+goes back to the default.

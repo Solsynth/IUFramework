@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"src.solsynth.dev/islandui/iuf/internal/netrecord"
 	"src.solsynth.dev/islandui/iuf/netproxy"
 )
 
@@ -75,7 +76,7 @@ func newDefaultClient(proxy func(*http.Request) (*url.URL, error)) *http.Client 
 	}
 
 	return &http.Client{
-		Transport:     &safeTransport{proxy: proxy, direct: direct, via: via},
+		Transport:     netrecord.Transport(&safeTransport{proxy: proxy, direct: direct, via: via}),
 		CheckRedirect: checkRedirect,
 	}
 }

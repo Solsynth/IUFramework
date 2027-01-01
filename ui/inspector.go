@@ -68,15 +68,19 @@ const inspHistory = 120
 // The tabs of the panel.
 const (
 	inspElements = iota
+	inspNetwork
 	inspPerformance
 	inspIssues
 )
 
 // inspKey keys a row of the tree: an element's opening tag, or its
-// closing one.
+// closing one; or, for a component of the app that made the element, its
+// wrapper around it, comp naming the wrappers from the outermost down to
+// it (component rows have no node of their own).
 type inspKey struct {
 	id    nodeID
 	close bool
+	comp  string
 }
 
 // inspRow is a row of the tree, as it shows.
@@ -124,14 +128,18 @@ type inspector struct {
 	panelEl        Element
 	overlayEl      Element
 	tree           *ListElement[inspRow, inspKey]
+	// tagW caches how wide the tree's tag texts are (treeWidth).
+	tagW map[string]float32
 	// tracks are where grids' tracks went, by grid.
 	tracks map[nodeID]*inspTracks
 	// src are where the app made each element, as the return addresses
-	// of the calls on the stack then, by node (made); openable whether
-	// the last location shown is a file here.
-	src      []inspSrc
-	sourceOf func(id nodeID) string
-	openable openableSource
+	// of the calls on the stack then, by node (made); compNames interns
+	// the names of the components the tree shows. openable whether the
+	// last location shown is a file here.
+	src       []inspSrc
+	compNames map[string]string
+	sourceOf  func(id nodeID) string
+	openable  openableSource
 	// find is the tree's find bar.
 	find inspFind
 	// warnings are the inspector's own issues, as an editor that would
@@ -147,13 +155,15 @@ type inspector struct {
 
 	// rows are the rows of the tree; sel the row chosen, whose element
 	// the Styles tab shows; opened the elements the user opened or
-	// closed. hovered is the element under the pointer in the tree or,
-	// picking, in the window.
-	rows    *Signal[[]inspRow]
-	sel     *Signal[inspKey]
-	opened  map[nodeID]bool
-	hovered nodeID
-	hovGen  uint32
+	// closed, compOpen the components' wrappers around them the user
+	// closed (open by default). hovered is the element under the pointer
+	// in the tree or, picking, in the window.
+	rows     *Signal[[]inspRow]
+	sel      *Signal[inspKey]
+	opened   map[nodeID]bool
+	compOpen map[inspKey]bool
+	hovered  nodeID
+	hovGen   uint32
 	// reveal scrolls the tree to the row chosen once it shows.
 	reveal bool
 
@@ -199,6 +209,14 @@ type inspector struct {
 	// lit fingerprints what the overlay painted, which it paints again
 	// when it changed.
 	lit string
+
+	// The Network tab: netRows are the requests made while the panel is
+	// open, from netFrom (the log's mark as it opened) on; netVer counts
+	// their changes and netSel is the request chosen, 0 for none.
+	netVer  *Signal[int]
+	netSel  *Signal[uint64]
+	netRows *Signal[[]inspNetItem]
+	netFrom uint64
 
 	// remakes counts what the view's Dynamics make anew (remakes.go).
 	remakes *remakeLog
@@ -253,6 +271,9 @@ func newInspector(e *engine) *inspector {
 		perfVer:    NewSignal(0),
 		issues:     NewSignalFunc[[]string](nil, slices.Equal),
 		width:      inspectorWidth,
+		netVer:     NewSignal(0),
+		netSel:     NewSignal[uint64](0),
+		netRows:    NewSignalFunc[[]inspNetItem](nil, slices.Equal),
 	}
 	in.sourceOf = in.source
 	in.find = inspFind{open: NewSignal(false), query: NewSignal(""), current: NewSignal(0), count: NewSignal(0)}
@@ -284,6 +305,14 @@ func (in *inspector) show() {
 	}
 	in.open = true
 	in.opened = map[nodeID]bool{}
+	in.compOpen = nil
+	in.netFrom = inspNetMark()
+	in.netSel.Set(0)
+	if in.netRows.Peek() != nil {
+		in.netRows.Set(nil)
+	}
+	in.netVer.Set(in.netVer.Peek() + 1)
+	inspNetListen(in)
 	in.base = in.stats()
 	in.updateDock()
 	in.overlay = &layer{flags: layerFill | layerNoInput | layerTop | layerUncounted}
@@ -298,6 +327,7 @@ func (in *inspector) show() {
 	})
 	in.panel.panel = in.panelEl.id
 	in.refresh()
+	in.refreshNet()
 }
 
 // close closes the panel. What the Styles tab changed, and the states
@@ -308,6 +338,7 @@ func (in *inspector) close() {
 		return
 	}
 	in.open = false
+	inspNetUnlisten(in)
 	in.picking.Set(false)
 	in.hovered = 0
 	edits, forced := in.edits, in.forcedOn
@@ -326,10 +357,13 @@ func (in *inspector) close() {
 	e.popLayer(in.panel)
 	e.popLayer(in.overlay)
 	in.panel, in.overlay = nil, nil
+	in.compOpen = nil
 	in.tree = nil
 	in.editing.Set(inspEditing{})
 	in.sel.Set(inspKey{})
 	in.rows.Set(nil)
+	in.netSel.Set(0)
+	in.netRows.Set(nil)
 	in.details = inspDetails{}
 	if e.dock != 0 || e.dockH != 0 {
 		e.dock, e.dockH = 0, 0
@@ -541,6 +575,7 @@ func (in *inspector) choose(id nodeID) {
 	for a := e.n(id).parent; a != 0; a = e.n(a).parent {
 		in.opened[a] = true
 	}
+	in.openComps(id)
 	in.editing.Set(inspEditing{})
 	in.sel.Set(inspKey{id: id})
 	in.reveal = true
@@ -634,6 +669,7 @@ func (in *inspector) refresh() {
 	}
 	in.perfVer.Set(in.frames)
 	in.issues.Set(in.listIssues())
+	in.refreshNet()
 }
 
 // snapshot returns the rows of the tree: the view's root, then the
@@ -642,33 +678,65 @@ func (in *inspector) snapshot() []inspRow {
 	e := in.e
 	rows := make([]inspRow, 0, len(in.rows.Peek()))
 	in.dupes = in.dupes[:0]
-	rows = in.walk(rows, e.root, 0)
+	rows = in.walk(rows, e.root, 0, 0, nil)
 	for _, l := range e.layers {
 		if !in.ours(l) && !l.ghost {
-			rows = in.walk(rows, l.root, 0)
+			rows = in.walk(rows, l.root, 0, 0, nil)
 		}
 	}
 	return rows
 }
 
 // walk adds the rows of id and of what is inside it, as far as the tree
-// shows.
-func (in *inspector) walk(rows []inspRow, id nodeID, depth int) []inspRow {
+// shows, under the components ctx names: the components that made id
+// which its parent's making did not wrap its tag, and the context of what
+// is inside it. depth indents the rows (components add to it), level
+// counts the elements alone, which decides what starts open.
+func (in *inspector) walk(rows []inspRow, id nodeID, depth, level int, ctx []string) []inspRow {
+	added, next := splitComps(ctx, in.compPath(id))
+	opened := len(added)
+	for i, name := range added {
+		key := inspKey{id: id, comp: compKey(added[:i+1])}
+		open := true
+		if v, ok := in.compOpen[key]; ok {
+			open = v
+		}
+		if !open {
+			rows = append(rows, inspRow{key: key, depth: depth + i, kids: true, tag: "<" + name + ">…</" + name + ">"})
+			opened = i
+			break
+		}
+		rows = append(rows, inspRow{key: key, depth: depth + i, kids: true, open: true, tag: "<" + name + ">"})
+	}
+	if opened == len(added) {
+		rows = in.walkElement(rows, id, depth+len(added), level, next)
+	}
+	for i := opened - 1; i >= 0; i-- {
+		rows = append(rows, inspRow{key: inspKey{id: id, comp: compKey(added[:i+1]), close: true}, depth: depth + i, tag: "</" + added[i] + ">"})
+	}
+	return rows
+}
+
+// walkElement adds the rows of element id and of what is inside it.
+func (in *inspector) walkElement(rows []inspRow, id nodeID, depth, level int, ctx []string) []inspRow {
 	e := in.e
 	n := e.n(id)
 	name := in.tagOf(id)
 	attrs := in.attrs(id)
 	r := inspRow{key: inspKey{id: id}, depth: depth, kids: n.first != 0}
-	r.open = r.kids && in.isOpen(id, depth)
+	r.open = r.kids && in.isOpen(id, level)
 	r.grid = n.kind != kindText && e.style(id).isGrid()
 	r.badge = in.flowKids(id) >= 2 || r.grid && n.first != 0
 	r.layout = in.layoutOn[id]
 	// An element holding a text alone shows it inline, as a button's
-	// label, until it is opened.
+	// label, until it is opened, unless the text was made in another
+	// component, which shows around it.
 	if f := n.first; f != 0 && e.n(f).next == 0 && e.n(f).kind == kindText && !in.opened[id] {
-		r.kids, r.open = false, false
-		r.tag = "<" + name + attrs + ">" + clip(e.texts[f], 40) + "</" + name + ">"
-		return append(rows, r)
+		if added, _ := splitComps(ctx, in.compPath(f)); len(added) == 0 {
+			r.kids, r.open = false, false
+			r.tag = "<" + name + attrs + ">" + clip(e.texts[f], 40) + "</" + name + ">"
+			return append(rows, r)
+		}
 	}
 	switch {
 	case n.kind == kindText:
@@ -695,18 +763,18 @@ func (in *inspector) walk(rows []inspRow, id nodeID, depth int) []inspRow {
 			}
 			keys[k] = true
 		}
-		rows = in.walk(rows, c, depth+1)
+		rows = in.walk(rows, c, depth+1, level+1, ctx)
 	}
 	return append(rows, inspRow{key: inspKey{id: id, close: true}, depth: depth, tag: "</" + name + ">"})
 }
 
 // isOpen reports whether the tree shows what is inside id: what the user
 // chose, else whether it is near the root.
-func (in *inspector) isOpen(id nodeID, depth int) bool {
+func (in *inspector) isOpen(id nodeID, level int) bool {
 	if v, ok := in.opened[id]; ok {
 		return v
 	}
-	return depth < 3
+	return level < 3
 }
 
 // flowKids counts the children id lays out.
@@ -1283,17 +1351,22 @@ func (in *inspector) warn(msg string) {
 	in.issues.Set(in.listIssues())
 }
 
-// inspSrcDepth is how many calls made notes of an element's making:
-// enough to reach out of package ui's constructors and helpers.
-const inspSrcDepth = 8
+// inspSrcDepth is how many calls made notes of an element's making: the
+// constructors and Children callbacks of package ui, the components that
+// called this one and the runtime's frames in between.
+const inspSrcDepth = 24
 
 // inspSrc is where the app made a node of a generation: the return
-// addresses of the calls on the stack, which source reads only for the
-// element chosen.
+// addresses of the calls on the stack, which source reads for the element
+// chosen and compPath for the components the tree shows around it.
 type inspSrc struct {
 	gen uint32
 	n   uint8
 	pc  [inspSrcDepth]uintptr
+	// comp is the components that made the node, outermost first, read
+	// from pc once (comped).
+	comp   []string
+	comped bool
 }
 
 // made notes where the app makes node id, cheaply: the stack's return
@@ -1305,6 +1378,7 @@ func (in *inspector) made(id nodeID) {
 	s := &in.src[id]
 	s.gen = in.e.n(id).gen
 	s.n = uint8(runtime.Callers(3, s.pc[:]))
+	s.comp, s.comped = s.comp[:0], false
 }
 
 // uiPackage prefixes the names of the functions of package ui.

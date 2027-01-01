@@ -257,6 +257,42 @@ func TestInspectorTreeChosenRow(t *testing.T) {
 	}
 }
 
+// A row wider than the panel scrolls the tree sideways.
+func TestInspectorTreeScrollsSideways(t *testing.T) {
+	long := strings.Repeat("k", 120)
+	tt, in := inspected(func() {
+		Column().Key("outer").Children(func() {
+			Column().Key("mid").Children(func() {
+				Column().Key("fold").Children(func() {
+					Column().Key(long).Children(func() { Text("In"); Box() })
+				})
+			})
+		})
+	})
+	openInspector(tt, in)
+	// The long row is inside one the tree keeps closed until opened.
+	handle(func() { in.setOpen(keyedNode(tt, "fold"), true, false) })
+	tt.Frame()
+	tt.Frame()
+	tag := "<Column key=\"" + long + "\">…</Column>"
+	before, ok := tt.Find(tag)
+	if !ok {
+		t.Fatalf("no long row: %q", tt.Texts())
+	}
+	if in.tree.v.side == nil || in.tree.v.side.room(in.tree.v.w) <= 0 {
+		t.Fatalf("the tree does not scroll sideways: %+v", in.tree.v.side)
+	}
+	tt.Scroll(Point{800, before.Y + before.H/2}, 80, 0)
+	tt.Frame()
+	if in.tree.ScrollX() <= 0 {
+		t.Errorf("the wheel did not scroll the tree sideways")
+	}
+	after, _ := tt.Find(tag)
+	if after.X >= before.X {
+		t.Errorf("the row stayed at %v, scrolled sideways", after)
+	}
+}
+
 // Every role has a name in the tree and the Properties, landmarks and
 // the roles of deleted and inserted content included.
 func TestInspectorRoleNames(t *testing.T) {

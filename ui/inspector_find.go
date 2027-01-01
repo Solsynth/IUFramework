@@ -72,6 +72,14 @@ func (in *inspector) findMatches(q string) []nodeID {
 		if x := e.ext[id]; !hit && x != nil {
 			hit = strings.Contains(strings.ToLower(x.label), q)
 		}
+		if !hit {
+			for _, name := range in.compPath(id) {
+				if strings.Contains(strings.ToLower(name), q) {
+					hit = true
+					break
+				}
+			}
+		}
 		if hit {
 			out = append(out, id)
 		}
@@ -106,14 +114,36 @@ func (in *inspector) treeKey(k KeyEvent) bool {
 	}
 	var row inspRow
 	found := false
+	sel := in.sel.Peek()
 	for _, r := range in.rows.Peek() {
-		if r.key == (inspKey{id: id}) {
+		if r.key == sel && !r.key.close {
 			row, found = r, true
 			break
 		}
 	}
 	if !found {
+		for _, r := range in.rows.Peek() {
+			if r.key == (inspKey{id: id}) {
+				row, found = r, true
+				break
+			}
+		}
+	}
+	if !found {
 		return false
+	}
+	// A component's wrapper around an element: Left closes it or chooses
+	// the element inside; Right opens it or chooses the element.
+	if row.key.comp != "" {
+		switch {
+		case k.Key == KeyLeft && row.open:
+			in.setCompOpen(row.key, false)
+		case k.Key == KeyRight && !row.open:
+			in.setCompOpen(row.key, true)
+		default:
+			in.choose(id)
+		}
+		return true
 	}
 	switch {
 	case k.Key == KeyLeft && row.kids && row.open:
