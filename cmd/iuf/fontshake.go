@@ -24,11 +24,37 @@ const (
 	iuiImportPath = "src.solsynth.dev/islandui/iuf/blueprints/iui"
 )
 
-// iconFontOverlay adds to overlay the shaken copies of the Material Symbols
-// fonts that the app's targets build from package icons: the glyphs its
-// sources reference through blueprints/iui's icon variables or through the
-// icons package's constants directly. It does nothing when the app does not
-// use package icons.
+// iconShapes are the shape parts of Material Symbols' font files:
+// MaterialSymbolsOutlined.ttf, MaterialSymbolsRoundedFilled.ttf and so on.
+var iconShapes = [...]string{"Outlined", "Rounded", "Sharp"}
+
+// iconFontFile returns the file name of the Material Symbols font of shape
+// and fill.
+func iconFontFile(shape string, filled bool) string {
+	if filled {
+		return "MaterialSymbols" + shape + "Filled.ttf"
+	}
+	return "MaterialSymbols" + shape + ".ttf"
+}
+
+// hasIconFonts reports whether dir is the icons package, with all six
+// Material Symbols fonts.
+func hasIconFonts(dir string) bool {
+	for _, shape := range iconShapes {
+		for _, filled := range [...]bool{false, true} {
+			if !fileExists(filepath.Join(dir, "material", iconFontFile(shape, filled))) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// iconFontOverlay adds to overlay the shaken copies of the six Material
+// Symbols fonts that the app's targets build from package icons: the glyphs
+// its sources reference through blueprints/iui's icon variables or through
+// the icons package's constants directly. It does nothing when the app does
+// not use package icons.
 func iconFontOverlay(c *Config, targets []string, work string, overlay map[string]string) error {
 	var dirs []string
 	seenTarget := map[string]bool{}
@@ -51,8 +77,7 @@ func iconFontOverlay(c *Config, targets []string, work string, overlay map[strin
 	}
 	var iconsDir string
 	for _, dir := range dirs {
-		if fileExists(filepath.Join(dir, "material", "MaterialSymbolsOutlined.ttf")) &&
-			fileExists(filepath.Join(dir, "material", "MaterialSymbolsOutlinedFilled.ttf")) {
+		if hasIconFonts(dir) {
 			iconsDir = dir
 			break
 		}
@@ -87,8 +112,8 @@ func iconFontOverlay(c *Config, targets []string, work string, overlay map[strin
 		}
 	}
 	for name := range direct {
-		// Which of the two families the code draws with is not known here,
-		// so both hold the glyph.
+		// Which family a direct codepoint is drawn in is not known here, so
+		// every shape of both fills holds the glyph.
 		cp := consts[name]
 		outlined = append(outlined, cp)
 		filled = append(filled, cp)
@@ -105,27 +130,28 @@ func iconFontOverlay(c *Config, targets []string, work string, overlay map[strin
 	if err := os.MkdirAll(fontDir, 0o755); err != nil {
 		return err
 	}
-	for _, f := range []struct {
-		name string
-		cps  []rune
-	}{
-		{"MaterialSymbolsOutlined.ttf", outlined},
-		{"MaterialSymbolsOutlinedFilled.ttf", filled},
-	} {
-		source := filepath.Join(iconsDir, "material", f.name)
-		data, err := os.ReadFile(source)
-		if err != nil {
-			return err
+	fills := [...]struct {
+		filled bool
+		cps    []rune
+	}{{false, outlined}, {true, filled}}
+	for _, shape := range iconShapes {
+		for _, f := range fills {
+			name := iconFontFile(shape, f.filled)
+			source := filepath.Join(iconsDir, "material", name)
+			data, err := os.ReadFile(source)
+			if err != nil {
+				return err
+			}
+			shaken, err := fontsubset.TTF(data, f.cps)
+			if err != nil {
+				return fmt.Errorf("%s: %w", source, err)
+			}
+			out := filepath.Join(fontDir, name)
+			if err := os.WriteFile(out, shaken, 0o644); err != nil {
+				return err
+			}
+			overlay[source] = out
 		}
-		shaken, err := fontsubset.TTF(data, f.cps)
-		if err != nil {
-			return fmt.Errorf("%s: %w", source, err)
-		}
-		out := filepath.Join(fontDir, f.name)
-		if err := os.WriteFile(out, shaken, 0o644); err != nil {
-			return err
-		}
-		overlay[source] = out
 	}
 	return nil
 }

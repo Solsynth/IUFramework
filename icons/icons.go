@@ -1,20 +1,19 @@
-// Package icons holds Google's Material Symbols (Outlined) icon fonts and
-// the codepoints of their glyphs.
+// Package icons holds Google's Material Symbols icon fonts and the
+// codepoints of their glyphs.
 //
-// The fonts are the static instances at the 24px optical size and 400
-// weight: OutlinedFamily has FILL 0 and FilledFamily FILL 1. The generated
-// material_gen.go names every icon the fonts recognize, as their ligatures
-// name them (two names such as location_on and place may share a glyph),
-// with the glyph's codepoint. Draw one as text in either family after
-// registering the fonts with ui.RegisterFont:
+// Material Symbols comes in three shapes—Outlined, Rounded and Sharp—and
+// two fills, FILL 0 and FILL 1. The six fonts are the static instances at
+// the 24px optical size and 400 weight. The generated material_gen.go names
+// every icon the fonts recognize, as their ligatures name them (two names
+// such as location_on and place may share a glyph), with the glyph's
+// codepoint, the same in every shape and fill. Register the fonts and draw
+// an icon as text in its family:
 //
-//	outlined, filled := icons.Fonts()
-//	if err := ui.RegisterFont(outlined, icons.OutlinedFamily); err != nil {
+//	if err := icons.Register(ui.RegisterFont); err != nil {
 //		log.Fatal(err)
 //	}
-//	if err := ui.RegisterFont(filled, icons.FilledFamily); err != nil {
-//		log.Fatal(err)
-//	}
+//	// Draw icons.MaterialStar in ui's text with
+//	// s.Font(icons.Rounded.Family(true)).
 //
 // The blueprints/iui package registers them for its Icon, and production
 // builds of iuf build shake the fonts down to the glyphs the app uses.
@@ -28,19 +27,88 @@ import _ "embed"
 
 //go:generate go run ./internal/gen
 
-// The font families of the Material Symbols fonts, as ui.RegisterFont
-// registers them.
+// Shape is a Material Symbols shape: the family of its glyph outlines.
+type Shape uint8
+
+// Material Symbols' three shapes.
 const (
-	OutlinedFamily = "Material Symbols Outlined"
-	FilledFamily   = "Material Symbols Outlined Filled"
+	Outlined Shape = iota
+	Rounded
+	Sharp
 )
+
+var shapes = [...]Shape{Outlined, Rounded, Sharp}
+
+// Family returns the font family of s's font, filled or not, as
+// ui.RegisterFont registers it.
+func (s Shape) Family(filled bool) string {
+	switch s {
+	case Rounded:
+		if filled {
+			return "Material Symbols Rounded Filled"
+		}
+		return "Material Symbols Rounded"
+	case Sharp:
+		if filled {
+			return "Material Symbols Sharp Filled"
+		}
+		return "Material Symbols Sharp"
+	default:
+		if filled {
+			return "Material Symbols Outlined Filled"
+		}
+		return "Material Symbols Outlined"
+	}
+}
+
+// Register registers the six fonts of Material Symbols through register, as
+// ui.RegisterFont does, and returns the first error.
+func Register(register func(data []byte, family string) error) error {
+	for _, s := range shapes {
+		for _, filled := range [...]bool{false, true} {
+			if err := register(Font(s, filled), s.Family(filled)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// Font returns the TrueType data of s's font, filled or not.
+func Font(s Shape, filled bool) []byte {
+	switch s {
+	case Rounded:
+		if filled {
+			return roundedFilledFont
+		}
+		return roundedFont
+	case Sharp:
+		if filled {
+			return sharpFilledFont
+		}
+		return sharpFont
+	default:
+		if filled {
+			return outlinedFilledFont
+		}
+		return outlinedFont
+	}
+}
 
 //go:embed material/MaterialSymbolsOutlined.ttf
 var outlinedFont []byte
 
 //go:embed material/MaterialSymbolsOutlinedFilled.ttf
-var filledFont []byte
+var outlinedFilledFont []byte
 
-// Fonts returns the TrueType data of the two Material Symbols fonts, for
-// OutlinedFamily (FILL 0) and FilledFamily (FILL 1).
-func Fonts() (outlined, filled []byte) { return outlinedFont, filledFont }
+//go:embed material/MaterialSymbolsRounded.ttf
+var roundedFont []byte
+
+//go:embed material/MaterialSymbolsRoundedFilled.ttf
+var roundedFilledFont []byte
+
+//go:embed material/MaterialSymbolsSharp.ttf
+var sharpFont []byte
+
+//go:embed material/MaterialSymbolsSharpFilled.ttf
+var sharpFilledFont []byte

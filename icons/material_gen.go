@@ -3,8 +3,8 @@
 package icons
 
 // Material Symbols icon codepoints, by icon name, generated from the
-// fonts' cmaps and ligatures. Draw one with OutlinedFamily, or
-// FilledFamily for FILL 1.
+// fonts' cmaps and ligatures. All six shapes and fills share them: draw
+// one in the family Shape.Family names.
 const (
 	Material10k                                   rune = 0xe951
 	Material10mp                                  rune = 0xe952

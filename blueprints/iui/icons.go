@@ -6,13 +6,15 @@ import (
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 
-// The blueprint's icons are Google Material Symbols (Outlined), drawn from
-// the fonts of package icons instead of per-icon SVGs: the outlined font
-// (FILL 0) or the filled one (FILL 1), at the library's 24px optical size
-// and 400 weight. Package icons generates each icon's codepoint from the
-// fonts' own tables. The glyphs draw in the text color, as text does, so a
-// component's TextColor styles them too. Production builds of iuf build
-// shake the fonts down to the icons the app uses.
+// The blueprint's icons are Google Material Symbols, drawn from the fonts
+// of package icons instead of per-icon SVGs: the Outlined, Rounded and
+// Sharp shapes, each in FILL 0 and FILL 1, at the library's 24px optical
+// size and 400 weight. Outlined FILL 0 is the default; Icon.Shape picks the
+// shape and the filled glyphs use FILL 1. Package icons generates each
+// icon's codepoint from the fonts' own tables. The glyphs draw in the text
+// color, as text does, so a component's TextColor styles them too.
+// Production builds of iuf build shake the fonts down to the icons the app
+// uses.
 //
 // Source: https://fonts.google.com/icons (Apache License 2.0, see
 // icons/material/LICENSE). To add an icon, declare it below with its
@@ -20,21 +22,18 @@ import (
 // new ones.
 
 func init() {
-	outlined, filled := icons.Fonts()
-	if err := ui.RegisterFont(outlined, icons.OutlinedFamily); err != nil {
-		panic("iui: icon font: " + err.Error())
-	}
-	if err := ui.RegisterFont(filled, icons.FilledFamily); err != nil {
-		panic("iui: filled icon font: " + err.Error())
+	if err := icons.Register(ui.RegisterFont); err != nil {
+		panic("iui: icon fonts: " + err.Error())
 	}
 }
 
-// Icon is one glyph of the blueprint's Material Symbols font, outlined or
-// filled, or an SVG icon wrapped by SVGIcon. The zero Icon shows no icon.
+// Icon is one glyph of the blueprint's Material Symbols fonts, in any shape
+// and fill, or an SVG icon wrapped by SVGIcon. The zero Icon shows no icon.
 type Icon struct {
 	svg    *ui.SVG
 	glyph  rune
 	filled bool
+	shape  icons.Shape
 }
 
 // SVGIcon wraps an SVG as an Icon, for a component taking an icon the
@@ -47,11 +46,13 @@ func (ic Icon) empty() bool { return ic.svg == nil && ic.glyph == 0 }
 // Empty reports whether ic draws no glyph.
 func (ic Icon) Empty() bool { return ic.empty() }
 
-func (ic Icon) family() string {
-	if ic.filled {
-		return icons.FilledFamily
-	}
-	return icons.OutlinedFamily
+func (ic Icon) family() string { return ic.shape.Family(ic.filled) }
+
+// Shape returns ic drawn in Material Symbols' shape: icons.Outlined,
+// icons.Rounded or icons.Sharp. Filled icons stay filled.
+func (ic Icon) Shape(shape icons.Shape) Icon {
+	ic.shape = shape
+	return ic
 }
 
 // Element returns the element drawing ic at size, inheriting the text color

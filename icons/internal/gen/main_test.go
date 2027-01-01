@@ -10,15 +10,15 @@ import (
 // TestUpToDate checks that material_gen.go was generated from the fonts as
 // they are: go generate ./icons.
 func TestUpToDate(t *testing.T) {
-	outlined, err := os.ReadFile(filepath.Join("..", "..", outlinedPath))
-	if err != nil {
-		t.Fatal(err)
+	fonts := make([][]byte, len(fontPaths))
+	for i, path := range fontPaths {
+		data, err := os.ReadFile(filepath.Join("..", "..", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		fonts[i] = data
 	}
-	filled, err := os.ReadFile(filepath.Join("..", "..", filledPath))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := generate(outlined, filled)
+	want, err := generate(fonts)
 	if err != nil {
 		t.Fatal(err)
 	}
