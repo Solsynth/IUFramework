@@ -1,6 +1,9 @@
 package terminal
 
 import (
+	"math"
+	"time"
+
 	"src.solsynth.dev/islandui/iuf/plugins/terminal/internal/vt"
 	"src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
@@ -134,4 +137,104 @@ func cursorStyleOf(s vt.CursorStyle) CursorStyle {
 		return CursorUnderline
 	}
 	return CursorBlock
+}
+
+// GlideCursor returns a CursorPainter that eases the cursor between cells
+// over d, as the Flutter app's animated cursor does. A zero or negative d
+// draws the cursor in place. The painter animates only while it paints and
+// drives its own frames, so no timers run once the cursor rests.
+func GlideCursor(d time.Duration) CursorPainter {
+	if d <= 0 {
+		d = 90 * time.Millisecond
+	}
+	var st glideCursor
+	st.d = d
+	return st.paint
+}
+
+type glideCursor struct {
+	d        time.Duration
+	have     bool
+	grid     ui.Rect
+	from     ui.Rect
+	to       ui.Rect
+	start    time.Time
+	moving   bool
+	finished bool
+}
+
+func (g *glideCursor) paint(p *ui.Painter, c CursorPaint) {
+	if !c.Shown {
+		return
+	}
+	now := p.Now()
+	cur := g.at(now, c)
+	if c.Layer == CursorUnder {
+		if c.Style == CursorBlock && !c.Focused {
+			p.Border(cur, c.Color, 1, 0)
+		} else {
+			p.Fill(cur, c.Color, 0)
+		}
+		if g.moving {
+			p.RepaintNext()
+		}
+		return
+	}
+	if c.Layer == CursorOver && c.Style == CursorBlock && c.Focused {
+		c.DrawText(p, cur, c.TextColor)
+	}
+}
+
+// at advances the glide to now and returns the cursor shape in the cell's
+// place relative to the grid.
+func (g *glideCursor) at(now time.Time, c CursorPaint) ui.Rect {
+	cell := c.Cell
+	if !g.have || g.grid != c.Grid {
+		g.have = true
+		g.grid = c.Grid
+		g.from, g.to = cell, cell
+		g.moving = false
+	} else if g.to != cell {
+		prev := g.value(now)
+		g.from = prev
+		g.to = cell
+		g.start = now
+		g.moving = g.from != g.to
+	}
+	cur := g.value(now)
+	if !g.moving {
+		cur = g.to
+	}
+	scaleW := float32(1)
+	if c.Cell.W > 0 {
+		scaleW = cur.W / c.Cell.W
+	}
+	shape := ui.Rect{
+		X: cur.X + (c.Rect.X - c.Cell.X),
+		Y: cur.Y + (c.Rect.Y - c.Cell.Y),
+		W: c.Rect.W * scaleW,
+		H: c.Rect.H,
+	}
+	return shape
+}
+
+func (g *glideCursor) value(now time.Time) ui.Rect {
+	if !g.moving {
+		return g.to
+	}
+	t := float64(now.Sub(g.start)) / float64(g.d)
+	if t >= 1 {
+		g.moving = false
+		return g.to
+	}
+	if t < 0 {
+		t = 0
+	}
+	e := 1 - math.Pow(1-t, 3)
+	return ui.Rect{
+		X: g.from.X + (g.to.X-g.from.X)*float32(e),
+		Y: g.from.Y + (g.to.Y-g.from.Y)*float32(e),
+		W: g.from.W + (g.to.W-g.from.W)*float32(e),
+		H: g.from.H + (g.to.H-g.from.H)*float32(e),
+	}
 }

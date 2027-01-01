@@ -94,7 +94,11 @@ func Dialog(open *ui.Signal[bool], o DialogOptions, body func()) {
 			ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(1), s.Background(LineSoft), s.NoShrink(true)))
 			sv := ScrollView(ScrollOptions{Extent: 20, Color: Base100}, func() {
 				if body != nil {
-					body()
+					ui.Box().Style(s.Of(
+						s.Width(s.Fill), s.Padding(12, 20, 20), s.Direction(s.Vertical),
+					)).Children(func() {
+						body()
+					})
 				}
 			})
 			sv.Style(s.Of(s.Grow(1), s.Width(s.Fill), s.MinHeight(0)))
