@@ -191,10 +191,10 @@ a browser opens the app with is.
   history and out to the right going back, whatever the paths, as from
   `/explore` to `/item/42`, as a phone's navigation stack does. A page
   fades in with `Replace` and slides in with `ReplaceForward` or `Reset`.
-- `ui.PageSlideFade` goes as `ui.PageSlide`, but as Android's own
-  activities do: the page in front comes in from 96 DIPs away as it fades
-  in, the page below moving 96 DIPs the other way, and goes back out the
-  same way. A gesture going back slides as `ui.PageSlide`.
+- `ui.PageSlideFade` goes as `ui.PageSlide`, with a shorter 56 DIP travel:
+  the page in front comes in from 56 DIPs away as it fades in, the page
+  below moving 56 DIPs the other way, and goes back out the same way. A
+  gesture going back slides as `ui.PageSlide`.
 - `ui.PageSlideUp` slides the incoming page up from the bottom going
   forward and slides the outgoing page back down going back, as a modal
   sheet or full-screen dialog does. `Replace` and reduced motion fade in
@@ -219,10 +219,10 @@ a browser opens the app with is.
   [Transitions](transitions.md#shared-elements-match)).
 
 `Router.Animation`, if set, is how pages move: by default they ease out
-over 250 ms as they slide, 150 ms as they fade, and 300 ms as they fade
+over 260 ms as they slide, 160 ms as they fade, and 280 ms as they fade
 into each other or run `ui.PageScale`, `ui.PageFadeThrough`,
 `ui.PageSharedAxisX` or `ui.PageSharedAxisY`; `ui.PageSlideFade` takes
-450 ms, on Material's standard curve, as Android does. `Router.ExitAnimation`,
+300 ms, on Material 3's standard curve. `Router.ExitAnimation`,
 if set, overrides `Router.Animation` when going back. Where the desktop
 asks for less motion, pages fade, and `c.DisableAnimations()` shows the
 next page at once. While a page goes away, it takes no clicks or focus. In

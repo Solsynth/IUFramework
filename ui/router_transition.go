@@ -252,24 +252,24 @@ func (pg *routePage) resolveAnimation(kind PageTransition, dir int, back bool, o
 func defaultPageAnimation(kind PageTransition, dir int) Animation {
 	switch kind {
 	case PageMatch:
-		return Animation{Duration: matchTime, Ease: EaseOut}
+		return Animation{Duration: matchTime, Ease: EaseM3Standard}
 	case PageSlideFade:
 		if dir == 0 {
-			return Animation{Duration: fadeTime, Ease: EaseOut}
+			return Animation{Duration: fadeTime, Ease: EaseOutQuart}
 		}
-		// Material 3's emphasized easing, as Jetpack Compose draws
-		// Android's fast_out_extra_slow_in.
+		// Material 3's standard easing: smooth launch from rest, fast mid-travel,
+		// and a long, silky deceleration tail.
 		return Animation{Duration: slideFadeTime, Ease: EaseM3Standard}
 	case PageScale, PageFadeThrough, PageSharedAxisX, PageSharedAxisY:
 		if dir == 0 && kind != PageFadeThrough {
-			return Animation{Duration: fadeTime, Ease: EaseOut}
+			return Animation{Duration: fadeTime, Ease: EaseOutQuart}
 		}
 		return Animation{Duration: materialPageTime, Ease: EaseM3Standard}
 	}
 	if dir == 0 {
-		return Animation{Duration: fadeTime, Ease: EaseOut}
+		return Animation{Duration: fadeTime, Ease: EaseOutQuart}
 	}
-	return Animation{Duration: slideTime, Ease: EaseOut}
+	return Animation{Duration: slideTime, Ease: EaseOutQuart}
 }
 
 // runCustomTransition executes a user-supplied PageTransitionSpec.
@@ -399,6 +399,6 @@ func withY(s cstyle, y float32) cstyle {
 
 // Durations and distances for the Material-style page transitions.
 const (
-	materialPageTime   = 300 * time.Millisecond
+	materialPageTime   = 280 * time.Millisecond
 	sharedAxisDistance = 30
 )

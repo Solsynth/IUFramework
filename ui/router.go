@@ -219,11 +219,11 @@ const (
 	// ReplaceForward or Reset. Where the desktop asks for less motion,
 	// they all fade.
 	PageSlide
-	// PageSlideFade goes as PageSlide, but as Android's own activities
-	// do: the page in front comes in from 96 DIPs away as it fades in, the
-	// page under it moving 96 DIPs the other way, and goes back out the
-	// same way. A gesture going back slides as PageSlide, following the
-	// finger; Android's back key goes back with the fade.
+	// PageSlideFade goes as PageSlide, but with a shorter travel: the page in
+	// front comes in from 56 DIPs away as it fades in, the page under it
+	// moving 56 DIPs the other way, and goes back out the same way. A gesture
+	// going back slides as PageSlide, following the finger; Android's back
+	// key goes back with the fade.
 	PageSlideFade
 	// PageSlideUp slides the incoming page up from the bottom going forward
 	// and slides the outgoing page back down going back, as a modal sheet or
@@ -251,15 +251,14 @@ const (
 
 // How long pages take to slide, to fade in, and to fade into each other.
 const (
-	slideTime     = 250 * time.Millisecond
-	slideFadeTime = 450 * time.Millisecond
-	fadeTime      = 150 * time.Millisecond
-	matchTime     = 300 * time.Millisecond
+	slideTime     = 260 * time.Millisecond
+	slideFadeTime = 300 * time.Millisecond
+	fadeTime      = 160 * time.Millisecond
+	matchTime     = 280 * time.Millisecond
 )
 
-// slideFadeDistance is how far PageSlideFade moves pages, in DIPs, as
-// Android's activity_open_enter and activity_close_exit do.
-const slideFadeDistance = 96
+// slideFadeDistance is how far PageSlideFade moves pages, in DIPs.
+const slideFadeDistance = 56
 
 // routeEntry is an entry of the history: a location of a page.
 type routeEntry struct {
