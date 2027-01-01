@@ -46,14 +46,30 @@ func (cv *Canvas) Size() (w, h int) { return cv.img.W, cv.img.H }
 // wherever it shows: the renderers draw again what shows it, though what
 // shows it paints nothing anew.
 func (cv *Canvas) Draw(p *Painter, fn func(cp *Painter)) {
+	cv.DrawScaled(p, 1, fn)
+}
+
+// DrawScaled draws the canvas anew at scale pixels per DIP, so fn paints in
+// DIPs (0..w/scale, 0..h/scale) while rasterizing crisp text and paths at the
+// requested display density. When scale <= 0, it uses p.Scale() (or 1).
+func (cv *Canvas) DrawScaled(p *Painter, scale float32, fn func(cp *Painter)) {
+	if scale <= 0 {
+		scale = p.scale
+		if scale <= 0 {
+			scale = 1
+		}
+	}
 	if e := p.e; e.painting {
-		e.canvasDraws = append(e.canvasDraws, canvasDraw{cv.img, func() { cv.Draw(&e.painter, fn) }})
+		e.canvasDraws = append(e.canvasDraws, canvasDraw{cv.img, func() { cv.DrawScaled(&e.painter, scale, fn) }})
 	}
 	s := cv.img.Scene
 	s.Reset(cv.img.W, cv.img.H, scene.Color{})
-	s.Scale = 1
+	s.Scale = scale
 	s.MaskAtlas, s.ColorAtlas, s.Text = p.s.MaskAtlas, p.s.ColorAtlas, p.s.Text
-	cp := &Painter{e: p.e, s: s, prev: s, scale: 1, opacity: 1, clip: Rect{W: float32(cv.img.W), H: float32(cv.img.H)}}
+	cp := &Painter{
+		e: p.e, s: s, prev: s, scale: scale, opacity: 1,
+		clip: Rect{W: float32(cv.img.W) / scale, H: float32(cv.img.H) / scale},
+	}
 	fn(cp)
 	cv.keep()
 	cv.img.Changed()

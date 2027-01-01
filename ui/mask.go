@@ -169,6 +169,28 @@ func (p *Painter) pushMask(id nodeID, r Rect, radius float32, box Rect) {
 	p.pushMaskLayers(id, layers, r, radius, box)
 }
 
+// ClipMask clips what fn paints to r, masked by the alpha of g across r.
+// Only non-Stripes gradients are supported; a nil or Stripes gradient clips
+// to r without masking.
+func (p *Painter) ClipMask(r Rect, g Gradient, fn func()) {
+	clip := p.clip
+	p.clip = p.clip.Intersect(r)
+	if g != nil {
+		if _, stripes := g.(Stripes); !stripes {
+			op := scene.Op{Kind: scene.OpPushClip, Rect: p.snap(r)}
+			g.paintOp(p, &op)
+			op.Rect = p.snap(r)
+			p.add(op)
+			defer func() { p.popClip(); p.clip = clip }()
+			fn()
+			return
+		}
+	}
+	p.pushClip(r, 0)
+	defer func() { p.popClip(); p.clip = clip }()
+	fn()
+}
+
 // maskLayersMax is the largest width and height of the mask of layers,
 // in pixels: larger elements are masked by one drawn smaller, stretched.
 const maskLayersMax = 4096

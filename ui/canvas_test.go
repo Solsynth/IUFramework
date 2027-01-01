@@ -290,3 +290,54 @@ func TestCanvasDrawnOnceAsAtlasesMakeRoom(t *testing.T) {
 		t.Error("drawn as the atlases made room, the canvas shows something else")
 	}
 }
+
+func TestCanvasDrawScaledAndClipMask(t *testing.T) {
+	cv := NewCanvas(64, 32)
+	tt := NewTester(func() {
+		Box().Style(style.Width(s(32)), style.Height(s(16)), style.Background(style.RGB(255, 255, 255))).Draw(func(p *Painter, r Rect) {
+			cv.DrawScaled(p, 2, func(cp *Painter) {
+				// Half-width fill in DIPs (0..16) -> 0..32 pixels in the 64px canvas.
+				cp.Fill(Rect{W: 16, H: 16}, style.RGB(255, 0, 0), 0)
+				// Gradient clip mask on right half: solid at left, transparent at right.
+				mask := LinearGradient{
+					Angle: 90,
+					Stops: []GradientStop{
+						{Color: style.RGB(0, 0, 0), At: 0},
+						{Color: style.Transparent, At: 1},
+					},
+				}
+				cp.ClipMask(Rect{X: 16, W: 16, H: 16}, mask, func() {
+					cp.Fill(Rect{X: 16, W: 16, H: 16}, style.RGB(0, 0, 255), 0)
+				})
+			})
+			p.Image(cv.Bitmap(), r, FillBox)
+		})
+	}, 32, 16)
+	img := tt.Image()
+	if got := img.RGBAAt(4, 8); got.R < 240 || got.G > 20 || got.B > 20 {
+		t.Errorf("left half DIP fill = %v, want red", got)
+	}
+	leftBlue := img.RGBAAt(17, 8)
+	rightWhite := img.RGBAAt(31, 8)
+	if leftBlue.R >= rightWhite.R || leftBlue.R > 60 {
+		t.Errorf("ClipMask gradient did not fade blue: left=%v right=%v", leftBlue, rightWhite)
+	}
+	if rightWhite.R < 200 || rightWhite.G < 200 {
+		t.Errorf("ClipMask right edge = %v, want near-white background", rightWhite)
+	}
+}
+
+func TestLerpAndInterval(t *testing.T) {
+	if got := Lerp(10, 30, 0.25); got != 15 {
+		t.Errorf("Lerp(10,30,0.25) = %v, want 15", got)
+	}
+	if got := Interval(0.2, 0.2, 0.8, EaseOutCubic); got != 0 {
+		t.Errorf("Interval at start = %v, want 0", got)
+	}
+	if got := Interval(0.8, 0.2, 0.8, EaseOutCubic); got != 1 {
+		t.Errorf("Interval at end = %v, want 1", got)
+	}
+	if got := Interval(0.5, 0.2, 0.8, Linear); got < 0.49 || got > 0.51 {
+		t.Errorf("Interval midpoint = %v, want 0.5", got)
+	}
+}

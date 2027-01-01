@@ -297,6 +297,32 @@ func solveSpring(x, v, m, k, c, dt float64) (float64, float64) {
 // to how far its value has gone, as CSS's timing functions do.
 type Easing func(t float32) float32
 
+// Lerp returns the linear interpolation from a to b at t.
+func Lerp(a, b, t float32) float32 { return a + (b-a)*t }
+
+// Interval maps t from the sub-range [start, end] to [0, 1] and applies ease
+// when non-nil, landing on exactly 0 and 1 at the endpoints so callers can
+// compare against 0 or 1 without floating-point drift.
+func Interval(t, start, end float32, ease Easing) float32 {
+	if end <= start {
+		if t >= end {
+			return 1
+		}
+		return 0
+	}
+	u := (t - start) / (end - start)
+	if u <= 1e-6 {
+		return 0
+	}
+	if u >= 1-1e-6 {
+		return 1
+	}
+	if ease != nil {
+		return ease(u)
+	}
+	return u
+}
+
 // Linear moves at one speed.
 func Linear(t float32) float32 { return t }
 
