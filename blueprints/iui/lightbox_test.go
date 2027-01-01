@@ -1,7 +1,11 @@
 package iui_test
 
 import (
+	"bytes"
+	"errors"
 	"image"
+	"image/color"
+	"image/gif"
 	"testing"
 	"time"
 
@@ -149,6 +153,138 @@ func TestLightboxRotateAnimates(t *testing.T) {
 	}
 	if got := pixelAt(tt.Image(), 120, 200); !nearRGB(got, stage) {
 		t.Errorf("reset view left the picture turned: pixel = %v, want %v", got, stage)
+	}
+}
+
+// solidGIF returns a two-frame GIF, a tenth of a second per frame, for the
+// Lightbox's video player tests.
+func solidGIF(t *testing.T) []byte {
+	t.Helper()
+	g := &gif.GIF{Config: image.Config{Width: 4, Height: 4}}
+	for _, c := range []color.RGBA{{255, 0, 0, 255}, {0, 255, 0, 255}} {
+		f := image.NewPaletted(image.Rect(0, 0, 4, 4), color.Palette{c})
+		g.Image = append(g.Image, f)
+		g.Delay = append(g.Delay, 10)
+		g.Disposal = append(g.Disposal, gif.DisposalNone)
+	}
+	var b bytes.Buffer
+	if err := gif.EncodeAll(&b, g); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func TestLightboxPlaysVideoAndClosesOnLeave(t *testing.T) {
+	state := ui.NewSignal[*iui.LightboxState](nil)
+	gifData := solidGIF(t)
+	var player *ui.VideoPlayer
+	opened := 0
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#ffffff")))
+		iui.Lightbox(state, iui.LightboxOptions{
+			Labels: iui.LightboxLabels{
+				Close: "Close", Next: "Next", Previous: "Previous",
+				Play: "Play", Pause: "Pause", Mute: "Mute", Unmute: "Unmute",
+				Seek: "Seek", Video: "Video", Image: "Image",
+				VideoFailed: "Couldn't play this video",
+			},
+		})
+	}, 600, 400)
+	defer tt.Close()
+
+	state.Set(&iui.LightboxState{Items: []iui.LightboxItem{
+		{
+			Title: "clip.mp4", Width: 1600, Height: 900, Meta: "Video · 1.2 MB",
+			Video: func() (*ui.VideoPlayer, error) {
+				opened++
+				d, err := ui.NewGIFDecoder(gifData)
+				if err != nil {
+					return nil, err
+				}
+				p, err := ui.NewVideoPlayer(d)
+				player = p
+				return p, err
+			},
+		},
+		{URL: "https://127.0.0.1:1/b.jpg", Title: "second.jpg", Width: 1000, Height: 1000},
+	}})
+	tt.Advance(100 * time.Millisecond)
+	if opened != 1 || player == nil {
+		t.Fatalf("video player opened %d times, player=%v", opened, player)
+	}
+	if !tt.HasText("clip.mp4") || !tt.HasText("Video · 1.2 MB") {
+		t.Fatalf("video lightbox texts = %q", tt.Texts())
+	}
+	if tt.HasText("Zoom in") {
+		t.Error("video lightbox showed the picture transform controls")
+	}
+	if !tt.HasText("Pause") || !tt.HasText("Mute") || !tt.HasText("Seek") {
+		t.Fatalf("video controls missing: %q", tt.Texts())
+	}
+	if !player.Playing() {
+		t.Error("video did not autoplay in the lightbox")
+	}
+	if err := tt.Click("Pause"); err != nil {
+		t.Fatalf("pause: %v", err)
+	}
+	if player.Playing() {
+		t.Error("Pause did not stop the video")
+	}
+	tt.Frame()
+	if err := tt.Click("Play"); err != nil {
+		t.Fatalf("play: %v", err)
+	}
+	if !player.Playing() {
+		t.Error("Play did not resume the video")
+	}
+	if err := tt.Click("Mute"); err != nil {
+		t.Fatalf("mute: %v", err)
+	}
+	if !player.Muted() {
+		t.Error("Mute did not mute the video")
+	}
+	tt.Frame()
+	if err := tt.Click("Unmute"); err != nil {
+		t.Fatalf("unmute: %v", err)
+	}
+	if player.Muted() {
+		t.Error("Unmute did not restore sound")
+	}
+
+	// Leaving the video closes its player; the picture after it has no
+	// video controls.
+	if err := tt.Click("Next"); err != nil {
+		t.Fatalf("next: %v", err)
+	}
+	tt.Advance(100 * time.Millisecond)
+	if player.Playing() {
+		t.Error("leaving the video left it playing")
+	}
+	if !tt.HasText("second.jpg") || tt.HasText("Seek") {
+		t.Fatalf("second item texts = %q", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if state.Peek() != nil {
+		t.Error("Escape did not close the lightbox")
+	}
+}
+
+func TestLightboxVideoOpenError(t *testing.T) {
+	state := ui.NewSignal[*iui.LightboxState](nil)
+	tt := ui.NewTester(func() {
+		iui.Lightbox(state, iui.LightboxOptions{
+			Labels: iui.LightboxLabels{VideoFailed: "Couldn't play this video"},
+		})
+	}, 600, 400)
+	defer tt.Close()
+	state.Set(&iui.LightboxState{Items: []iui.LightboxItem{{
+		Title: "broken.mp4",
+		Video: func() (*ui.VideoPlayer, error) { return nil, errors.New("no decoder") },
+	}}})
+	tt.Advance(100 * time.Millisecond)
+	if !tt.HasText("Couldn't play this video") {
+		t.Errorf("error text missing: %q", tt.Texts())
 	}
 }
 

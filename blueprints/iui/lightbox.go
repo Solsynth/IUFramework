@@ -17,11 +17,12 @@ import (
 // it at once.
 var viewMotion = ui.Animation{Duration: DurationBase, Ease: EaseOut}
 
-// LightboxItem is one picture shown in a Lightbox.
+// LightboxItem is one picture or video shown in a Lightbox.
 type LightboxItem struct {
 	// URL is the picture's address, as Solian's drive file URL.
 	URL string
-	// Title is the name shown in the top bar; empty shows Image.
+	// Title is the name shown in the top bar; empty shows Image, or Video
+	// for a video.
 	Title string
 	// Blurhash is the picture's BlurHash placeholder, if it has one.
 	Blurhash string
@@ -30,7 +31,22 @@ type LightboxItem struct {
 	Width, Height float64
 	// Meta is extra information after the counter, as "Image · 1.2 MB".
 	Meta string
+	// Hero is the picture's shared-element tag: a thumbnail wrapped in
+	// ui.Hero with an equal tag flies into place when the Lightbox opens.
+	// Nil opens without a flight.
+	Hero any
+	// Thumbnail is the picture a video shows before its first frame, or
+	// while its player loads. Ignored for pictures.
+	Thumbnail string
+	// Video opens the item's video player, making the item a video shown
+	// with controls (play/pause, seek, time and mute) in place of the
+	// picture. The Lightbox calls it when the item becomes current and
+	// closes the player when the item is left or the Lightbox closes.
+	Video func() (*ui.VideoPlayer, error)
 }
+
+// isVideo reports whether the item is a video rather than a picture.
+func (it LightboxItem) isVideo() bool { return it.Video != nil }
 
 // LightboxState says what a Lightbox shows while open.
 type LightboxState struct {
@@ -43,7 +59,9 @@ type LightboxLabels struct {
 	Close, Previous, Next          string
 	ZoomIn, ZoomOut                string
 	RotateLeft, RotateRight, Reset string
-	Image                          string
+	Image, Video                   string
+	Play, Pause, Mute, Unmute      string
+	Seek, VideoFailed              string
 }
 
 // LightboxOptions configures a Lightbox.
@@ -92,6 +110,27 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 	}
 	if labels.Image == "" {
 		labels.Image = "Image"
+	}
+	if labels.Video == "" {
+		labels.Video = "Video"
+	}
+	if labels.Play == "" {
+		labels.Play = "Play"
+	}
+	if labels.Pause == "" {
+		labels.Pause = "Pause"
+	}
+	if labels.Mute == "" {
+		labels.Mute = "Mute"
+	}
+	if labels.Unmute == "" {
+		labels.Unmute = "Unmute"
+	}
+	if labels.Seek == "" {
+		labels.Seek = "Seek"
+	}
+	if labels.VideoFailed == "" {
+		labels.VideoFailed = "Couldn't play this video"
 	}
 
 	ui.Show(func() bool { return state.Get() != nil }, func() {
@@ -147,6 +186,21 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 			}
 		}
 		chrome := ui.NewSignal(true)
+		video := ui.NewSignal[*ui.VideoPlayer](nil)
+		videoErr := ui.NewSignal("")
+		isVideoAt := func(i int) bool { return i >= 0 && i < len(items) && items[i].isVideo() }
+		currentIsVideo := func() bool { return isVideoAt(idx.Peek()) }
+		closeVideo := func() {
+			if p := video.Peek(); p != nil {
+				p.Close()
+				video.Set(nil)
+			}
+		}
+		ui.OnCleanup(func() {
+			if p := video.Peek(); p != nil {
+				p.Close()
+			}
+		})
 
 		closeView := func() { state.Set(nil) }
 		var cancelTimer func()
@@ -160,7 +214,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 		var restartTimer func()
 		restartTimer = func() {
 			stopTimer()
-			if !chrome.Peek() {
+			if !chrome.Peek() || currentIsVideo() {
 				return
 			}
 			cancelTimer = c.After(3*time.Second, func() {
@@ -169,7 +223,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 					restartTimer()
 					return
 				}
-				if chrome.Peek() {
+				if chrome.Peek() && !currentIsVideo() {
 					chrome.Set(false)
 				}
 			})
@@ -201,6 +255,9 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 		// (px, py) of the viewport still, as a pinch or the wheel around
 		// the pointer does.
 		zoomFrom := func(t viewTransform, v, px, py float32, animated bool) {
+			if currentIsVideo() {
+				return
+			}
 			next := max(1, min(v, 4))
 			if next == t.scale {
 				if next <= 1 && (t.x != 0 || t.y != 0) {
@@ -243,6 +300,9 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 			zoomFrom(t, t.scale+d, b.W/2, b.H/2, true)
 		}
 		rotateBy := func(deg float32) {
+			if currentIsVideo() {
+				return
+			}
 			t := viewTransform{
 				scale: viewScale.Target(),
 				angle: viewAngle.Target() + deg,
@@ -251,6 +311,9 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 			reveal()
 		}
 		resetView := func() {
+			if currentIsVideo() {
+				return
+			}
 			t := rest
 			// Turn the short way back to upright when already rotated.
 			t.angle = float32(math.Round(float64(viewAngle.Target()/360))) * 360
@@ -261,6 +324,12 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 		// Preload the neighbours so swiping to them shows at once.
 		urls := make([]string, 0, len(items))
 		for _, it := range items {
+			if it.isVideo() {
+				if it.Thumbnail != "" {
+					urls = append(urls, it.Thumbnail)
+				}
+				continue
+			}
 			if it.URL != "" {
 				urls = append(urls, it.URL)
 			}
@@ -280,8 +349,34 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 			if t := strings.TrimSpace(it.Title); t != "" {
 				return t
 			}
+			if it.isVideo() {
+				return labels.Video
+			}
 			return labels.Image
 		}
+		// Open the current item's video and close the previous one's as the
+		// gallery moves, so only the video on screen decodes and plays.
+		ui.Watch(func() int { return idx.Get() }, func(i, _ int) {
+			closeVideo()
+			videoErr.Set("")
+			it := itemAt(i)
+			if !it.isVideo() {
+				return
+			}
+			p, err := it.Video()
+			if err != nil {
+				videoErr.Set(err.Error())
+				return
+			}
+			if p == nil {
+				videoErr.Set("video player unavailable")
+				return
+			}
+			video.Set(p)
+		})
+		// The picture that opened the Lightbox flies in from its thumbnail;
+		// pictures swiped to after that change in place.
+		heroTag := itemAt(start).Hero
 		metaAt := func(i int) string {
 			var parts []string
 			if len(items) > 1 {
@@ -293,6 +388,15 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 			return strings.Join(parts, " · ")
 		}
 
+		toggleVideoPlay := func() {
+			if p := video.Peek(); p != nil {
+				if p.Playing() {
+					p.Pause()
+				} else {
+					p.Play()
+				}
+			}
+		}
 		ui.Overlay(func() {
 			stage := ui.Box().Style(s.Of(
 				s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
@@ -313,7 +417,8 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 				OverlayShortcut(ui.Shift, ui.KeyEqual, func() { zoomBy(0.15) }).
 				OverlayShortcut(0, ui.KeyMinus, func() { zoomBy(-0.15) }).
 				OverlayShortcut(0, ui.KeyR, func() { rotateBy(90) }).
-				OverlayShortcut(0, ui.Key0, resetView)
+				OverlayShortcut(0, ui.Key0, resetView).
+				OverlayShortcut(0, ui.KeySpace, toggleVideoPlay)
 
 			stage.Children(func() {
 				viewport = ui.Box().Style(s.Of(
@@ -321,10 +426,13 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 					s.Align(s.Center), s.Justify(s.Center), s.Overflow(s.Clip),
 				))
 				viewport.OnPinch(func(p ui.Pinch) {
+					if currentIsVideo() {
+						return
+					}
 					zoomAt(viewScale.Peek()*p.Scale, p.X, p.Y)
 				})
 				viewport.OnScroll(func(ev ui.ScrollEvent) bool {
-					if ev.DY == 0 {
+					if ev.DY == 0 || currentIsVideo() {
 						return false
 					}
 					factor := float32(math.Exp(-float64(ev.DY) * 0.0025))
@@ -336,6 +444,9 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 				var startT viewTransform
 				var moved, doubleTapped bool
 				viewport.OnPointer(func(ev ui.PointerEvent) {
+					if currentIsVideo() {
+						return
+					}
 					switch ev.Kind {
 					case ui.PointerPress:
 						if ev.Button != 0 {
@@ -418,22 +529,47 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 				})
 				viewport.Children(func() {
 					boxSize := viewport.Size()
+					winSize := c.Size()
 					pictureSize := func() (float32, float32) {
 						b := boxSize.Get()
+						if b.Width <= 0 || b.Height <= 0 {
+							// The first frame, before the viewport's size is
+							// watched: the overlay fills the window, so its
+							// size is the picture's stage. This also lets a
+							// Hero land at its real box on the flight's start.
+							b = winSize.Get()
+						}
 						it := itemAt(idx.Get())
 						if b.Width <= 0 || b.Height <= 0 {
 							return 0, 0
 						}
-						if it.Width <= 0 || it.Height <= 0 {
-							return b.Width, b.Height
+						ratio := float32(0)
+						if it.Width > 0 && it.Height > 0 {
+							ratio = float32(it.Width / it.Height)
 						}
-						ratio := float32(it.Width / it.Height)
+						if ratio <= 0 {
+							if it.isVideo() {
+								if p := video.Get(); p != nil {
+									if w, h := p.Size(); w > 0 && h > 0 {
+										ratio = float32(w) / float32(h)
+									}
+								}
+								if ratio <= 0 {
+									ratio = 16.0 / 9.0
+								}
+							} else {
+								return b.Width, b.Height
+							}
+						}
 						if b.Width/b.Height > ratio {
 							return b.Height * ratio, b.Height
 						}
 						return b.Width, b.Width / ratio
 					}
-					imgBox := ui.Box().Style(s.Of(
+					// A stack, so a video's poster, picture, play badge and
+					// error overlay share the fitted box instead of laying
+					// out one under another.
+					imgBox := ui.ZStack().Style(s.Of(
 						s.Width(func() float32 { w, _ := pictureSize(); return w }),
 						s.Height(func() float32 { _, h := pictureSize(); return h }),
 						ui.LivePose(ui.AnimatedPose{
@@ -443,9 +579,76 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 							Rotate: viewAngle,
 						}),
 					))
+					if heroTag != nil {
+						ui.Hero(heroTag, imgBox, ui.HeroOptions{
+							Animation:    HeroMotion,
+							ScaleContent: true,
+						})
+					}
 					imgBox.Children(func() {
 						ui.Dynamic(func() {
 							it := itemAt(idx.Get())
+							if it.isVideo() {
+								poster := strings.TrimSpace(it.Thumbnail)
+								if poster != "" {
+									netimage.Image(poster, netimage.Options{
+										Placeholder: s.RGBA(255, 255, 255, 0.06),
+										Fit:         ui.Contain,
+										MaxSide:     2048,
+										Blurhash:    it.Blurhash,
+									}).Style(s.Of(s.Width(s.Fill), s.Height(s.Fill)))
+								} else if it.Blurhash != "" {
+									ui.Box().Style(s.Of(
+										s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
+									)).Children(func() { netimage.BlurhashImage(it.Blurhash) })
+								}
+								ui.Show(func() bool {
+									p := video.Get()
+									return p == nil || !p.Ready()
+								}, func() {
+									ui.Box().Style(s.Of(
+										s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
+										s.Align(s.Center), s.Justify(s.Center),
+									)).PassThrough(true).Children(func() {
+										badge := ui.Box().Style(s.Of(
+											s.Width(64), s.Height(64), s.Radius(32),
+											s.Align(s.Center), s.Justify(s.Center),
+											s.Background(MediaChromeBg),
+										)).AccessHidden(true)
+										badge.Children(func() {
+											PlayArrowFillIcon.Element(36).Style(s.TextColor(MediaChromeFg))
+										})
+									})
+								})
+								ui.Dynamic(func() {
+									p := video.Get()
+									if p == nil {
+										return
+									}
+									ui.Video(p).Fit(ui.Contain).Style(s.Of(
+										s.Width(s.Fill), s.Height(s.Fill),
+									)).Label(titleAt(idx.Get()))
+								})
+								ui.Show(func() bool {
+									if videoErr.Get() != "" {
+										return true
+									}
+									p := video.Get()
+									return p != nil && p.Err() != nil
+								}, func() {
+									ui.Box().Style(s.Of(
+										s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
+										s.Align(s.Center), s.Justify(s.Center),
+										s.Background(s.RGBA(0, 0, 0, 0.55)),
+									)).Children(func() {
+										ui.Text(labels.VideoFailed).Style(s.Of(
+											s.Font(FontSans), s.FontSize(14), s.FontWeight(s.Semibold),
+											s.TextColor(MediaChromeFg), s.TextAlign(s.Center),
+										))
+									})
+								})
+								return
+							}
 							pic := netimage.Image(it.URL, netimage.Options{
 								Placeholder: s.RGBA(255, 255, 255, 0.06),
 								Fit:         ui.Contain,
@@ -567,37 +770,136 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 							s.Bottom(func() float32 { return safe.Get().Bottom + 16 }),
 							s.Left(func() float32 { return safe.Get().Left + 16 }),
 							s.Right(func() float32 { return safe.Get().Right + 16 }),
-							s.Height(42),
+							s.Height(46),
 							s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.ZIndex(3),
 						)).PassThrough(true)
 						bottom.Children(func() {
-							pill := ui.Row().Style(s.Of(
-								s.Direction(s.Horizontal), s.Height(42), s.Align(s.Center), s.Gap(2),
-								s.Radius(21), s.Background(MediaChromeBg), s.Padding(0, 6),
-							)).PassThrough(true)
-							pill.Children(func() {
-								pillButton := func(label string, icon Icon, onClick func()) {
-									btn := ui.ButtonBase().Label(label).Tooltip(label).Style(s.Of(
-										s.Width(38), s.Height(38), s.NoShrink(true), s.Radius(19),
+							ui.Show(func() bool { return !itemAt(idx.Get()).isVideo() }, func() {
+								pill := ui.Row().Style(s.Of(
+									s.Direction(s.Horizontal), s.Height(42), s.Align(s.Center), s.Gap(2),
+									s.Radius(21), s.Background(MediaChromeBg), s.Padding(0, 6),
+								)).PassThrough(true)
+								pill.Children(func() {
+									pillButton := func(label string, icon Icon, onClick func()) {
+										btn := ui.ButtonBase().Label(label).Tooltip(label).Style(s.Of(
+											s.Width(38), s.Height(38), s.NoShrink(true), s.Radius(19),
+											s.Align(s.Center), s.Justify(s.Center),
+											s.Background(s.Transparent), s.TextColor(MediaChromeFg),
+											s.Hover(s.Background(s.RGBA(255, 255, 255, 0.14))),
+											s.Pressed(s.Background(s.RGBA(255, 255, 255, 0.24))),
+											buttonMotion,
+										))
+										addRipple(btn, 19, MediaChromeFg, ripplePressed)
+										btn.OnClick(onClick)
+										btn.Children(func() {
+											icon.Element(20).Style(s.TextColor(MediaChromeFg))
+										})
+									}
+									pillButton(labels.ZoomOut, ZoomOutIcon, func() { zoomBy(-0.15) })
+									pillButton(labels.ZoomIn, ZoomInIcon, func() { zoomBy(0.15) })
+									pillButton(labels.RotateLeft, RotateLeftIcon, func() { rotateBy(-90) })
+									pillButton(labels.RotateRight, RotateRightIcon, func() { rotateBy(90) })
+									pillButton(labels.Reset, ResetIcon, resetView)
+								})
+								ui.Box().Style(s.Of(s.Grow(1)))
+							})
+							ui.Dynamic(func() {
+								p := video.Get()
+								if p == nil || !itemAt(idx.Get()).isVideo() {
+									return
+								}
+								seek := ui.NewSignal(ui.Untrack(func() float64 {
+									return p.Position().Seconds()
+								}))
+								muted := ui.NewSignal(ui.Untrack(func() bool {
+									return p.Muted()
+								}))
+								ui.Watch(func() float64 { return p.Position().Seconds() }, func(v, _ float64) {
+									seek.Set(v)
+								})
+								ui.Watch(func() float64 { return seek.Get() }, func(v, _ float64) {
+									if math.Abs(v-p.Position().Seconds()) > 0.3 {
+										p.Seek(time.Duration(v * float64(time.Second)))
+									}
+								})
+								bar := ui.Row().Style(s.Of(
+									s.Direction(s.Horizontal), s.Width(s.Fill), s.Height(46),
+									s.Align(s.Center), s.Gap(8), s.Radius(23),
+									s.Background(MediaChromeBg), s.Padding(0, 8),
+								)).PassThrough(true)
+								bar.Children(func() {
+									controlStyle := s.Of(
+										s.Width(34), s.Height(34), s.NoShrink(true), s.Radius(17),
 										s.Align(s.Center), s.Justify(s.Center),
 										s.Background(s.Transparent), s.TextColor(MediaChromeFg),
 										s.Hover(s.Background(s.RGBA(255, 255, 255, 0.14))),
 										s.Pressed(s.Background(s.RGBA(255, 255, 255, 0.24))),
 										buttonMotion,
-									))
-									addRipple(btn, 19, MediaChromeFg, ripplePressed)
-									btn.OnClick(onClick)
-									btn.Children(func() {
-										icon.Element(20).Style(s.TextColor(MediaChromeFg))
+									)
+									playLabel := func() string {
+										if p.IsPlaying() {
+											return labels.Pause
+										}
+										return labels.Play
+									}
+									playBtn := ui.ButtonBase().Label(playLabel).Tooltip(playLabel).
+										Style(controlStyle).
+										OnClick(func() {
+											if p.Playing() {
+												p.Pause()
+											} else {
+												p.Play()
+											}
+										})
+									addRipple(playBtn, 17, MediaChromeFg, ripplePressed)
+									playBtn.Children(func() {
+										ui.Dynamic(func() {
+											icon := PlayArrowFillIcon
+											if p.IsPlaying() {
+												icon = PauseFillIcon
+											}
+											icon.Element(20).Style(s.TextColor(MediaChromeFg))
+										})
 									})
-								}
-								pillButton(labels.ZoomOut, ZoomOutIcon, func() { zoomBy(-0.15) })
-								pillButton(labels.ZoomIn, ZoomInIcon, func() { zoomBy(0.15) })
-								pillButton(labels.RotateLeft, RotateLeftIcon, func() { rotateBy(-90) })
-								pillButton(labels.RotateRight, RotateRightIcon, func() { rotateBy(90) })
-								pillButton(labels.Reset, ResetIcon, resetView)
+									ui.Dynamic(func() {
+										dur := p.Duration().Seconds()
+										if dur <= 0 {
+											dur = 1
+										}
+										Slider(seek, 0, dur, SliderOptions{Label: labels.Seek}).
+											Style(s.Of(s.Grow(1), s.MinWidth(80)))
+									})
+									ui.Text(func() string {
+										return lightboxClock(p.Position()) + " / " + lightboxClock(p.Duration())
+									}).Style(s.Of(
+										s.Font(FontSans), s.FontSize(11.5), s.TextColor(MediaChromeMuted),
+										s.NoShrink(true),
+									))
+									muteLabel := func() string {
+										if muted.Get() {
+											return labels.Unmute
+										}
+										return labels.Mute
+									}
+									muteBtn := ui.ButtonBase().Label(muteLabel).Tooltip(muteLabel).
+										Style(controlStyle).
+										OnClick(func() {
+											m := !muted.Peek()
+											muted.Set(m)
+											p.SetMuted(m)
+										})
+									addRipple(muteBtn, 17, MediaChromeFg, ripplePressed)
+									muteBtn.Children(func() {
+										ui.Dynamic(func() {
+											icon := VolumeUpFillIcon
+											if muted.Get() {
+												icon = VolumeOffFillIcon
+											}
+											icon.Element(20).Style(s.TextColor(MediaChromeFg))
+										})
+									})
+								})
 							})
-							ui.Box().Style(s.Of(s.Grow(1)))
 						})
 					})
 				})
@@ -611,4 +913,17 @@ type viewTransform struct {
 	scale float32
 	x, y  float32
 	angle float32
+}
+
+// lightboxClock formats a media time as m:ss or h:mm:ss.
+func lightboxClock(d time.Duration) string {
+	if d < 0 {
+		d = 0
+	}
+	total := int(d / time.Second)
+	h, m, sec := total/3600, (total/60)%60, total%60
+	if h > 0 {
+		return fmt.Sprintf("%d:%02d:%02d", h, m, sec)
+	}
+	return fmt.Sprintf("%d:%02d", m, sec)
 }

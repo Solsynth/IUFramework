@@ -160,6 +160,10 @@ var shellMotion = ui.Animate(&ui.Transition{
 // single movement, not a bounce.
 var indicatorAnim = ui.SnappySpring(280 * time.Millisecond)
 
+// HeroMotion times a shared-element flight, as a thumbnail flying into a
+// Lightbox: the same crisp spring as a selection pill's move.
+var HeroMotion = indicatorAnim
+
 // noteMotion is the inline note reveal: fade and slide in over 160 ms.
 var noteMotion = ui.Animate(&ui.Transition{
 	Animation:    ui.Animation{Duration: 160 * time.Millisecond, Ease: EaseOut},
