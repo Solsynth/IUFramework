@@ -17,7 +17,7 @@ res, err := media.ProbeFile(ctx, "/path/to/clip.mp4", media.Options{Thumbnail: t
 
 ```sh
 go generate ./plugins/media             # this machine, from FFmpeg's sources
-go run ./plugins/media/internal/libbuild -targets all   # every desktop, with Zig
+go run ./plugins/media/internal/libbuild -targets all   # every platform: Zig, Xcode and the NDK
 ```
 
 `go generate` downloads the pinned FFmpeg tarball into the user's cache,

@@ -14,8 +14,8 @@
 // By default it builds for this machine and puts the result into the
 // module's .iuf/native/<goos>-<goarch>, where `go run` and `go test` find
 // it, and into plugins/media/build for publishing. With -targets it builds
-// a list of platforms (or "all"), which needs Zig: `zig cc` compiles
-// FFmpeg's C for the target.
+// a list of platforms (or "all"): `zig cc` builds desktop targets, Xcode
+// builds the iOS ones, and the Android NDK builds the Android ones.
 //
 // The files of plugins/media/build go into the release named by
 // -release, whose assets iuf-plugin.json points at:
@@ -32,6 +32,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -41,6 +42,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
+	"strconv"
 	"strings"
 
 	"src.solsynth.dev/islandui/iuf/internal/nativelib"
@@ -70,19 +73,186 @@ type target struct {
 	name string
 	// configureArgs are FFmpeg's extra configure flags for the platform.
 	configureArgs []string
+	// platform is the target key when it differs from goos-goarch, as
+	// ios-simulator-arm64.
+	platform string
 }
 
-// targets are the desktops ffi supports.
+// id is the target's key in iuf-plugin.json and build directories.
+func (t target) id() string {
+	if t.platform != "" {
+		return t.platform
+	}
+	return t.goos + "-" + t.goarch
+}
+
+// targets are the platforms the library builds for.
 var targets = []target{
-	{"darwin", "arm64", "aarch64-macos", "aarch64", "darwin", "libiufmedia.dylib", nil},
-	{"darwin", "amd64", "x86_64-macos", "x86_64", "darwin", "libiufmedia.dylib", nil},
-	{"linux", "amd64", "x86_64-linux-gnu.2.28", "x86_64", "linux", "libiufmedia.so", []string{"--disable-x86asm"}},
-	{"linux", "arm64", "aarch64-linux-gnu.2.28", "aarch64", "linux", "libiufmedia.so", nil},
+	{"darwin", "arm64", "aarch64-macos", "aarch64", "darwin", "libiufmedia.dylib", nil, ""},
+	{"darwin", "amd64", "x86_64-macos", "x86_64", "darwin", "libiufmedia.dylib", nil, ""},
+	{"linux", "amd64", "x86_64-linux-gnu.2.28", "x86_64", "linux", "libiufmedia.so", []string{"--disable-x86asm"}, ""},
+	{"linux", "arm64", "aarch64-linux-gnu.2.28", "aarch64", "linux", "libiufmedia.so", nil, ""},
 	// Zig's linker rejects the --pic-executable flag FFmpeg adds to
 	// Windows links without --enable-debug, and has no standalone x86
 	// assembler for FFmpeg's .asm files.
-	{"windows", "amd64", "x86_64-windows-gnu", "x86_64", "mingw32", "iufmedia.dll", []string{"--enable-debug", "--disable-x86asm"}},
-	{"windows", "arm64", "aarch64-windows-gnu", "aarch64", "mingw32", "iufmedia.dll", []string{"--enable-debug"}},
+	{"windows", "amd64", "x86_64-windows-gnu", "x86_64", "mingw32", "iufmedia.dll", []string{"--enable-debug", "--disable-x86asm"}, ""},
+	{"windows", "arm64", "aarch64-windows-gnu", "aarch64", "mingw32", "iufmedia.dll", []string{"--enable-debug"}, ""},
+	{"ios", "arm64", "", "aarch64", "darwin", "libiufmedia.dylib", nil, "ios-arm64"},
+	{"ios", "arm64", "", "aarch64", "darwin", "libiufmedia.dylib", nil, "ios-simulator-arm64"},
+	{"android", "arm64", "", "aarch64", "android", "libiufmedia.so", nil, "android-arm64"},
+	{"android", "amd64", "", "x86_64", "android", "libiufmedia.so", []string{"--disable-x86asm"}, "android-amd64"},
+}
+
+// The oldest versions the mobile libraries support: IUF's defaults.
+const (
+	iosMinVersion = "17.0"
+	androidMinSdk = 26
+)
+
+// targetToolchain is the compiler and tools that build t. The commands
+// include their target flags; FFmpeg's configure takes them joined in a
+// shell command.
+type targetToolchain struct {
+	cc, cxx, ar, ranlib, nm []string
+}
+
+// command joins a tool command for FFmpeg's configure.
+func (tc targetToolchain) command(cmd []string) string {
+	quoted := make([]string, len(cmd))
+	for i, word := range cmd {
+		if word == "" || strings.ContainsAny(word, " \t\n'\"\\$`") {
+			word = "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
+		}
+		quoted[i] = word
+	}
+	return strings.Join(quoted, " ")
+}
+
+// toolchainFor returns the tools that build t.
+func toolchainFor(t target) (targetToolchain, error) {
+	if t.goos == runtime.GOOS && t.goarch == runtime.GOARCH && t.goos != "ios" && t.goos != "android" {
+		return targetToolchain{
+			cc: []string{"cc"}, cxx: []string{"c++"},
+			ar: []string{"ar"}, ranlib: []string{"ranlib"}, nm: []string{"nm"},
+		}, nil
+	}
+	switch t.goos {
+	case "ios":
+		sdk := "iphoneos"
+		triple := "arm64-apple-ios" + iosMinVersion
+		if t.id() == "ios-simulator-arm64" {
+			sdk = "iphonesimulator"
+			triple += "-simulator"
+		}
+		sdkPath, err := xcrun("--sdk", sdk, "--show-sdk-path")
+		if err != nil {
+			return targetToolchain{}, err
+		}
+		clang, err := xcrun("--sdk", sdk, "--find", "clang")
+		if err != nil {
+			return targetToolchain{}, err
+		}
+		clangxx, err := xcrun("--sdk", sdk, "--find", "clang++")
+		if err != nil {
+			return targetToolchain{}, err
+		}
+		ar, err := xcrun("--sdk", sdk, "--find", "ar")
+		if err != nil {
+			return targetToolchain{}, err
+		}
+		ranlib, err := xcrun("--sdk", sdk, "--find", "ranlib")
+		if err != nil {
+			return targetToolchain{}, err
+		}
+		nm, err := xcrun("--sdk", sdk, "--find", "nm")
+		if err != nil {
+			return targetToolchain{}, err
+		}
+		flags := []string{"-target", triple, "-isysroot", sdkPath}
+		return targetToolchain{
+			cc:     append([]string{clang}, flags...),
+			cxx:    append([]string{clangxx}, flags...),
+			ar:     []string{ar},
+			ranlib: []string{ranlib},
+			nm:     []string{nm},
+		}, nil
+	case "android":
+		ndk, err := androidNDK()
+		if err != nil {
+			return targetToolchain{}, err
+		}
+		hosts, _ := filepath.Glob(filepath.Join(ndk, "toolchains", "llvm", "prebuilt", "*"))
+		if len(hosts) == 0 {
+			return targetToolchain{}, fmt.Errorf("the NDK in %s has no clang", ndk)
+		}
+		sort.Strings(hosts)
+		bin := filepath.Join(hosts[len(hosts)-1], "bin")
+		triple := map[string]string{
+			"arm64": "aarch64-linux-android",
+			"amd64": "x86_64-linux-android",
+			"arm":   "armv7a-linux-androideabi",
+		}[t.goarch]
+		if triple == "" {
+			return targetToolchain{}, fmt.Errorf("no Android compiler for %s", t.goarch)
+		}
+		clang := filepath.Join(bin, triple+strconv.Itoa(androidMinSdk)+"-clang")
+		clangxx := clang + "++"
+		if runtime.GOOS == "windows" {
+			clang += ".cmd"
+			clangxx += ".cmd"
+		}
+		return targetToolchain{
+			cc:     []string{clang},
+			cxx:    []string{clangxx},
+			ar:     []string{filepath.Join(bin, "llvm-ar")},
+			ranlib: []string{filepath.Join(bin, "llvm-ranlib")},
+			nm:     []string{filepath.Join(bin, "llvm-nm")},
+		}, nil
+	}
+	return targetToolchain{
+		cc:     []string{"zig", "cc", "-target", t.zig},
+		cxx:    []string{"zig", "c++", "-target", t.zig},
+		ar:     []string{"zig", "ar"},
+		ranlib: []string{"zig", "ranlib"},
+	}, nil
+}
+
+// xcrun runs xcrun with args and returns its trimmed output.
+func xcrun(args ...string) (string, error) {
+	out, err := exec.Command("xcrun", args...).CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("xcrun %s: %v\n%s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// androidNDK returns the directory of the Android NDK: ANDROID_NDK_HOME,
+// ANDROID_NDK_ROOT, or the newest under the Android SDK.
+func androidNDK() (string, error) {
+	for _, env := range []string{"ANDROID_NDK_HOME", "ANDROID_NDK_ROOT"} {
+		if dir := os.Getenv(env); dir != "" {
+			return dir, nil
+		}
+	}
+	home, _ := os.UserHomeDir()
+	sdks := []string{
+		os.Getenv("ANDROID_HOME"), os.Getenv("ANDROID_SDK_ROOT"),
+		filepath.Join(home, "Library", "Android", "sdk"),
+		filepath.Join(home, "Android", "Sdk"),
+		filepath.Join(os.Getenv("LOCALAPPDATA"), "Android", "Sdk"),
+	}
+	for _, sdk := range sdks {
+		if sdk == "" {
+			continue
+		}
+		versions, _ := filepath.Glob(filepath.Join(sdk, "ndk", "*"))
+		if len(versions) == 0 {
+			continue
+		}
+		sort.Strings(versions)
+		return versions[len(versions)-1], nil
+	}
+	return "", errors.New("no Android NDK: install it in Android Studio, or set ANDROID_NDK_HOME")
 }
 
 // ffmpegConfigureArgs builds only what probing media needs: the mov/mp4,
@@ -168,10 +338,10 @@ func main() {
 			log.Fatal(err)
 		}
 		t := chosen[0]
-		log.Printf("building %s/%s", t.goos, t.goarch)
+		log.Printf("building %s", t.id())
 		prefix := *ffmpegPrefix
 		if prefix == "" {
-			prefix = filepath.Join(*cache, "prefix", t.goos+"-"+t.goarch)
+			prefix = filepath.Join(*cache, "prefix", t.id())
 			if *rebuild || !exists(filepath.Join(prefix, "lib", "libavformat.a")) {
 				if err := buildFFmpeg(pkgDir, *cache, prefix, t, *jobs); err != nil {
 					log.Fatal(err)
@@ -220,17 +390,17 @@ func main() {
 	}
 
 	for _, t := range chosen {
-		log.Printf("building %s/%s", t.goos, t.goarch)
+		log.Printf("building %s", t.id())
 		prefix := *ffmpegPrefix
 		if prefix == "" {
-			prefix = filepath.Join(*cache, "prefix", t.goos+"-"+t.goarch)
+			prefix = filepath.Join(*cache, "prefix", t.id())
 			if *rebuild || !exists(filepath.Join(prefix, "lib", "libavformat.a")) {
 				if err := buildFFmpeg(pkgDir, *cache, prefix, t, *jobs); err != nil {
 					log.Fatal(err)
 				}
 			}
 		}
-		built := filepath.Join(*out, t.goos+"-"+t.goarch, t.name)
+		built := filepath.Join(*out, t.id(), t.name)
 		if err := os.MkdirAll(filepath.Dir(built), 0o755); err != nil {
 			log.Fatal(err)
 		}
@@ -241,7 +411,7 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		target := t.goos + "-" + t.goarch
+		target := t.id()
 		f := nativelib.File{
 			Name:       t.name,
 			SHA256:     sum,
@@ -337,7 +507,7 @@ func selectTargets(spec string) ([]target, error) {
 		}
 		found := false
 		for _, t := range targets {
-			if t.goos+"-"+t.goarch == part {
+			if t.id() == part {
 				out = append(out, t)
 				found = true
 				break
@@ -408,7 +578,7 @@ func download(url, path string) error {
 // and installs them into prefix.
 func buildFFmpeg(pkgDir, cache, prefix string, t target, jobs int) error {
 	src := filepath.Join(cache, "ffmpeg-"+ffmpegVersion)
-	dir := filepath.Join(cache, "build", t.goos+"-"+t.goarch)
+	dir := filepath.Join(cache, "build", t.id())
 	// Start from a clean tree: a failed or reconfigured build would
 	// otherwise leave objects of another configuration.
 	if err := os.RemoveAll(dir); err != nil {
@@ -417,26 +587,29 @@ func buildFFmpeg(pkgDir, cache, prefix string, t target, jobs int) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	host := t.goos == runtime.GOOS && t.goarch == runtime.GOARCH
-	compiler := "cc"
-	cross := []string{}
-	if !host {
-		compiler = "zig cc -target " + t.zig
-		cross = []string{
-			"--enable-cross-compile",
-			"--cxx=zig c++ -target " + t.zig,
-			"--ar=zig ar",
-			"--ranlib=zig ranlib",
-		}
+	tc, err := toolchainFor(t)
+	if err != nil {
+		return err
 	}
+	host := t.goos == runtime.GOOS && t.goarch == runtime.GOARCH && t.goos != "ios" && t.goos != "android"
 	args := append([]string{
 		"--prefix=" + prefix,
-		"--cc=" + compiler,
+		"--cc=" + tc.command(tc.cc),
 		"--arch=" + t.arch,
 		"--target-os=" + t.targetOS,
 	}, ffmpegConfigureArgs...)
+	if !host {
+		args = append(args,
+			"--enable-cross-compile",
+			"--cxx="+tc.command(tc.cxx),
+			"--ar="+tc.command(tc.ar),
+			"--ranlib="+tc.command(tc.ranlib),
+		)
+		if len(tc.nm) > 0 {
+			args = append(args, "--nm="+tc.command(tc.nm))
+		}
+	}
 	args = append(args, t.configureArgs...)
-	args = append(args, cross...)
 	if t.goos == "linux" {
 		// Zig's glibc headers omit <sys/sysctl.h> while glibc before 2.32
 		// has the sysctl function FFmpeg's configure probes for; provide
@@ -456,12 +629,11 @@ func buildFFmpeg(pkgDir, cache, prefix string, t target, jobs int) error {
 // links it with prefix's static libraries into built, exporting only the
 // functions Go binds.
 func buildLibrary(pkgDir, prefix string, t target, built string) error {
-	host := t.goos == runtime.GOOS && t.goarch == runtime.GOARCH
-	compiler := "cc"
-	if !host {
-		compiler = "zig cc -target " + t.zig
+	tc, err := toolchainFor(t)
+	if err != nil {
+		return err
 	}
-	cc := strings.Fields(compiler)
+	cc := tc.cc
 	work, err := os.MkdirTemp("", "iufmedia-")
 	if err != nil {
 		return err
@@ -487,7 +659,7 @@ func buildLibrary(pkgDir, prefix string, t target, built string) error {
 	}
 	var link []string
 	switch t.goos {
-	case "darwin":
+	case "darwin", "ios":
 		exports := filepath.Join(work, "exports.txt")
 		var b strings.Builder
 		for _, s := range symbols {
@@ -500,8 +672,11 @@ func buildLibrary(pkgDir, prefix string, t target, built string) error {
 			"-dynamiclib", "-o", out, obj, "-Wl,-dead_strip",
 			"-Wl,-exported_symbols_list,"+exports,
 		)
+		if t.goos == "ios" {
+			link = append(link, "-Wl,-install_name,@rpath/libiufmedia.framework/libiufmedia")
+		}
 		link = append(link, libs...)
-	case "linux":
+	case "linux", "android":
 		script := filepath.Join(work, "exports.map")
 		var b strings.Builder
 		b.WriteString("{\n\tglobal:\n")

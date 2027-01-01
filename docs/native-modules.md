@@ -1609,9 +1609,10 @@ go run <go> -target <goos>-<goarch> -out <file>
 in the package's directory, takes the file the program writes and keeps it
 in the module's `.iuf/native/<goos>-<goarch>`. For local packages (the
 app's own, or a module replaced by a directory), `iuf dev` and `iuf build`
-build with the generator when no local build of the sources is there, even
-before a release exists; packages from the module cache download the
-published files instead. `build` and `generator` are alternatives.
+build with the generator for a target the manifest names when no local
+build of the sources is there, even before a release exists; packages from
+the module cache download the published files instead. `build` and
+`generator` are alternatives.
 
 **release** is the URL of the directory the published files go into, as
 `https://github.com/<owner>/<repo>/releases/download/<tag>` for a GitHub

@@ -53,11 +53,13 @@ out: a crafted file can make the library read itself, not fetch anything.
 scalars and pointers; the Go side binds it through purego, with no cgo
 and no mirrored structs.
 
-It is built for the desktops ffi supports: macOS, Linux and Windows, on
-amd64 and arm64. Build it for this machine from FFmpeg's sources, which
-downloads the tarball into the user's cache, configures and builds it
-with the machine's C compiler, and puts the result into the module's
-`.iuf/native` for `go run` and `go test`:
+It is built for the platforms ffi supports: macOS, Linux and Windows on
+amd64 and arm64, iOS 17 and later on arm64 (devices and Apple Silicon
+simulators), and Android 26 and later on arm64 and amd64. Build it for
+this machine from FFmpeg's sources, which downloads the tarball into the
+user's cache, configures and builds it with the machine's C compiler, and
+puts the result into the module's `.iuf/native` for `go run` and `go
+test`:
 
 ```sh
 go generate ./plugins/media
@@ -65,9 +67,12 @@ go generate ./plugins/media
 
 `go generate` writes `plugins/media/build/<goos>-<goarch>/` and
 `plugins/media/iuf-plugin.json`. Build every platform with `-targets
-all` (or a list as `linux-arm64`), which needs [Zig](https://ziglang.org):
-`zig cc` compiles FFmpeg for the target. `-ffmpeg <prefix>` links a host
-FFmpeg prefix with static libraries and headers instead of building one.
+all` (or a list as `ios-simulator-arm64`): desktop targets need
+[Zig](https://ziglang.org) (`zig cc` compiles FFmpeg for the target), iOS
+targets need Xcode, and Android targets need the Android NDK
+(`ANDROID_NDK_HOME` or the newest NDK in the Android SDK).
+`-ffmpeg <prefix>` links a host FFmpeg prefix with static libraries and
+headers instead of building one.
 
 ```sh
 go run ./plugins/media/internal/libbuild -targets all

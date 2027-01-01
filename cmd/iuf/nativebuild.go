@@ -145,12 +145,12 @@ func buildNative(dir string, lib nativelib.Library, goos, goarch, minMacOS strin
 // .iuf/native/<goos>-<goarch> where go run and go test find it too. A build
 // of the same sources, or a local build that matches the published file's
 // SHA-256, is reused.
-func buildGenerator(p nativePackage, l nativelib.Library, target, goos, goarch, name string) (string, error) {
+func buildGenerator(p nativePackage, l nativelib.Library, target, targetPrefix, goos, goarch, name string) (string, error) {
 	root, err := nativelib.ModuleRoot(p.dir)
 	if err != nil {
 		return "", err
 	}
-	local := nativelib.LocalDir(root, goos, goarch)
+	local := nativelib.LocalDir(root, targetPrefix, goarch)
 	out := filepath.Join(local, name)
 	hash, err := nativelib.PathsHash(p.dir, l.Generator.SourcePaths())
 	if err != nil {

@@ -359,16 +359,52 @@ func main() {
 	if read() != want2 || calls() != 2 {
 		t.Errorf("rebuilt = %q with %d calls, want %q with 2", read(), calls(), want2)
 	}
-	// A platform without a published file is built by the generator too.
+	// A platform without a published file is not built by the generator.
 	if err := os.Remove(wantPath); err != nil {
 		t.Fatal(err)
 	}
 	writeFiles(t, dir, map[string]string{"lib/" + pluginFile: `{"libraries": [{"name": "gen", "generator": {"go": "./buildgen", "sources": ["./native", "./buildgen"]}, "files": {}}]}`})
-	if _, err := c.natives(runtime.GOOS, runtime.GOARCH); err != nil {
-		t.Fatal(err)
+	if _, err := c.natives(runtime.GOOS, runtime.GOARCH); err == nil || !strings.Contains(err.Error(), "has no build for") {
+		t.Errorf("unpublished target: %v", err)
 	}
-	if read() != want2 || calls() != 3 {
-		t.Errorf("unpublished target = %q with %d calls, want %q with 3", read(), calls(), want2)
+	if _, err := os.Stat(wantPath); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("unpublished target built %s: %v", wantPath, err)
+	}
+	if calls() != 2 {
+		t.Errorf("unpublished target ran the generator %d times, want 2", calls())
+	}
+}
+
+// TestNativesSkipDesktopOnlyOnPhones checks that a library with no builds
+// for a phone OS is left out of phone bundles, while one with phone builds
+// still reports a missing architecture.
+func TestNativesSkipDesktopOnlyOnPhones(t *testing.T) {
+	c := &Config{}
+	desktop := nativelib.Library{
+		Name: "iufmedia",
+		Generator: &nativelib.Generator{
+			Go: "./internal/libbuild",
+		},
+		Files: map[string]nativelib.File{
+			"darwin-arm64": {Name: "libiufmedia.dylib", SHA256: strings.Repeat("a", 64)},
+		},
+	}
+	pkgs := []nativePackage{{dir: t.TempDir(), manifest: nativelib.Manifest{Libraries: []nativelib.Library{desktop}}}}
+	for _, tc := range []struct{ goos, goarch, prefix string }{
+		{"ios", "arm64", "ios-simulator"},
+		{"ios", "arm64", "ios"},
+		{"android", "arm64", "android"},
+	} {
+		list, err := c.nativesOfTarget(pkgs, tc.goos, tc.goarch, tc.prefix)
+		if err != nil || len(list) != 0 {
+			t.Errorf("%s/%s: natives = %+v, %v; want none", tc.prefix, tc.goarch, list, err)
+		}
+	}
+	mobile := desktop
+	mobile.Files = map[string]nativelib.File{"ios-arm64": {Name: "libiufmedia.dylib", SHA256: strings.Repeat("b", 64)}}
+	pkgs[0].manifest.Libraries = []nativelib.Library{mobile}
+	if _, err := c.nativesOfTarget(pkgs, "ios", "arm64", "ios-simulator"); err == nil || !strings.Contains(err.Error(), "ios-simulator/arm64") {
+		t.Errorf("missing simulator build: %v", err)
 	}
 }
 

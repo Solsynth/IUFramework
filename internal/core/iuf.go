@@ -2,15 +2,14 @@
 // re-exports every exported name, so import iuf for the API.
 package core
 
+//go:generate go run gen_version.go
+
 import (
 	"runtime"
 
 	"src.solsynth.dev/islandui/iuf/internal/appbackend"
 	"src.solsynth.dev/islandui/iuf/internal/platform"
 )
-
-// Version is the IUF version.
-const Version = "1.0.0"
 
 func init() {
 	// Cocoa, GTK and Win32 all require the UI to live on the thread that

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Regenerate the framework version from the current git commit and stage it.
+# The generated version records HEAD before this commit is created.
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+go generate ./internal/core
+git add internal/core/version_gen.go

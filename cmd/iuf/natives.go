@@ -79,6 +79,12 @@ func (c *Config) nativesOfTarget(pkgs []nativePackage, goos, goarch, targetPrefi
 				// phones build their modules with the app (phoneModules).
 				continue
 			}
+			if (goos == "ios" || goos == "android") && !libraryBuildsForOS(l, goos) {
+				// A library that names no builds for the phone is left out,
+				// as a package can do without it there (errors.ErrUnsupported
+				// from ffi), rather than failing every phone build.
+				continue
+			}
 			seen[l.Name] = true
 			pick := func(goarch string) (string, string, error) {
 				target := targetPrefix + "-" + goarch
@@ -88,8 +94,8 @@ func (c *Config) nativesOfTarget(pkgs []nativePackage, goos, goarch, targetPrefi
 					path, err := buildNative(p.dir, l, goos, goarch, c.MacOS.MinimumSystemVersion)
 					return name, path, err
 				}
-				if p.local && l.Generator != nil {
-					path, err := buildGenerator(p, l, target, goos, goarch, name)
+				if p.local && l.Generator != nil && ok {
+					path, err := buildGenerator(p, l, target, targetPrefix, goos, goarch, name)
 					return name, path, err
 				}
 				if !ok {
@@ -125,6 +131,16 @@ func (c *Config) nativesOfTarget(pkgs []nativePackage, goos, goarch, targetPrefi
 		}
 	}
 	return list, nil
+}
+
+// libraryBuildsForOS reports whether l names any published build for goos.
+func libraryBuildsForOS(l nativelib.Library, goos string) bool {
+	for target := range l.Files {
+		if strings.HasPrefix(target, goos+"-") {
+			return true
+		}
+	}
+	return false
 }
 
 // missingNativeError reports that a plugin's native library has no build
