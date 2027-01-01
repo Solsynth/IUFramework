@@ -21,6 +21,8 @@ iui.PillHeader(iui.PillHeaderOptions{
 
 - `Title string` and `Icon Icon` fill the content-hugging middle capsule;
   the capsule shrinks and ellipsizes when the title is long.
+- `Content func()` replaces that mid capsule's title with custom content,
+  such as an avatar, name and subtitle, inside the 48 DIP height.
 - `Leading func()` and `ShowLeading func() bool` draw the standalone 48 DIP
   leading circle (a back button or the drawer's hamburger). The circle
   enters and leaves with a fade and scale.

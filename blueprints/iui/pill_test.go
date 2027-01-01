@@ -4,8 +4,36 @@ import (
 	"testing"
 	"time"
 
+	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
+
+func TestPillHeaderCustomContentRenders(t *testing.T) {
+	tt := ui.NewTester(func() {
+		PillHeader(PillHeaderOptions{
+			Content: func() {
+				ui.Row().Style(s.Of(
+					s.Direction(s.Horizontal), s.Height(s.Fill),
+					s.Align(s.Center), s.Gap(8), s.Padding(0, 12),
+				)).Children(func() {
+					ui.Text("Ada").Style(s.Of(s.FontWeight(s.Semibold), s.SingleLine(true)))
+					ui.Text("Online").Style(s.Of(s.FontSize(11), s.SingleLine(true)))
+				})
+			},
+		})
+	}, 420, 120)
+	defer tt.Close()
+	if !tt.HasText("Ada") || !tt.HasText("Online") {
+		t.Fatalf("custom header content missing: texts=%q", tt.Texts())
+	}
+	band, ok := tt.Find("Ada")
+	if !ok {
+		t.Fatal("custom content not found")
+	}
+	if band.Y < PillSideGutter || band.Y > HeaderHeight {
+		t.Errorf("custom content outside header band: y=%.1f", band.Y)
+	}
+}
 
 func TestPillSurfaceLoadingSpinnerAnimates(t *testing.T) {
 	loading := ui.NewSignal(false)

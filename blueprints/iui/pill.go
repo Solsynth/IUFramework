@@ -195,6 +195,10 @@ type PillHeaderOptions struct {
 	Title string
 	// Icon sits before the title when it is not the zero Icon.
 	Icon Icon
+	// Content fills the middle capsule instead of Title and Icon, for
+	// headers whose identity needs a subtitle, status or avatar. It is laid
+	// out in the 48 DIP capsule and should fill its height.
+	Content func()
 	// Leading renders the control inside the standalone leading circle (see
 	// PillNavButton); nil omits the circle.
 	Leading func()
@@ -263,6 +267,10 @@ func PillHeader(o PillHeaderOptions) ui.Element {
 				Radius:   RadiusCapsule,
 				Surfaced: o.Surfaced,
 			}, func() {
+				if o.Content != nil {
+					o.Content()
+					return
+				}
 				ui.Row().Style(s.Of(
 					s.Direction(s.Horizontal), s.Height(PillSplitSize),
 					s.Align(s.Center), s.Gap(8), s.Padding(0, 16),
@@ -279,7 +287,7 @@ func PillHeader(o PillHeaderOptions) ui.Element {
 					))
 				})
 			})
-			title.Style(s.Of(s.Width(s.Fit), s.MinWidth(0)))
+			title.Style(s.Of(s.Width(s.Fit), s.Height(PillSplitSize), s.MinWidth(0)))
 
 			ui.Box().Style(s.Of(s.Grow(1)))
 
