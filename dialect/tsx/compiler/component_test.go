@@ -3,6 +3,7 @@
 package compiler_test
 
 import (
+	"fmt"
 	"testing"
 	"testing/fstest"
 
@@ -69,6 +70,61 @@ export function App() {
 	}
 	if !tt.HasExactText("count: 1") {
 		t.Fatalf("after click texts = %q", tt.Texts())
+	}
+}
+
+func TestGoComponentPropsOfExpressions(t *testing.T) {
+	tsx.Register("test/typed", map[string]any{
+		"Badge": tsx.Component(func(p *tsx.Props) ui.Element {
+			items, _ := p.Go("items").([]any)
+			el := ui.Column().Style(p.Style()...)
+			el.Children(func() {
+				ui.Text(p.String("label"))
+				ui.Text(fmt.Sprintf("n=%d f=%.1f items=%d", p.Int("count"), p.Float("ratio"), len(items)))
+				ui.Text(fmt.Sprintf("disabled=%v", p.Bool("disabled")))
+				if click := p.Func("onClick"); click != nil {
+					ui.Button("bump").OnClick(click)
+				}
+			})
+			return el
+		}),
+	})
+	view := app(t, map[string]string{
+		"App.tsx": `
+import { signal, Box } from "iuf";
+import { Badge } from "test/typed";
+
+export function App() {
+  const n = signal(1);
+  return (
+    <Box>
+      <Badge
+        label={"label " + n()}
+        count={n()}
+        ratio={1.5}
+        items={[1, 2, 3].slice(0, n())}
+        disabled={n() > 1}
+        style={{ padding: 4, gap: 2 }}
+        onClick={() => n.set(n() + 1)}
+      />
+    </Box>
+  );
+}
+`,
+	}, "App.tsx")
+	tt := ui.NewTester(view, 320, 240)
+	for _, want := range []string{"label 1", "n=1 f=1.5 items=1", "disabled=false"} {
+		if !tt.HasExactText(want) {
+			t.Fatalf("initial texts = %q, want %q", tt.Texts(), want)
+		}
+	}
+	if err := tt.Click("bump"); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"label 2", "n=2 f=1.5 items=2", "disabled=true"} {
+		if !tt.HasExactText(want) {
+			t.Fatalf("after bump = %q, want %q", tt.Texts(), want)
+		}
 	}
 }
 

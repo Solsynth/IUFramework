@@ -30,6 +30,16 @@ type Props struct {
 
 // Value returns a prop's current value, re-evaluating its JSX thunk.
 func (p *Props) Value(name string) engine.Value {
+	v := p.r.get(p.v, name)
+	if engine.IsCallable(v) {
+		return p.r.call(v)
+	}
+	return v
+}
+
+// raw returns a prop without evaluating it, for event callbacks the
+// compiler never wraps.
+func (p *Props) raw(name string) engine.Value {
 	return p.r.get(p.v, name)
 }
 
@@ -158,7 +168,7 @@ func (p *Props) Children() func() {
 // Func returns an event prop (onClick, onSelect, …) as a Go callback, or
 // nil when absent.
 func (p *Props) Func(name string) func() {
-	v := p.Value(name)
+	v := p.raw(name)
 	if !engine.IsCallable(v) {
 		return nil
 	}
@@ -167,7 +177,7 @@ func (p *Props) Func(name string) func() {
 
 // Call calls a JS callback prop with Go values converted to JS.
 func (p *Props) Call(name string, args ...any) {
-	v := p.Value(name)
+	v := p.raw(name)
 	if !engine.IsCallable(v) {
 		return
 	}

@@ -59,9 +59,11 @@ func TestTSXCompileError(t *testing.T) {
 }
 
 func TestTSXExampleBundleUpToDate(t *testing.T) {
-	dir := filepath.Join("..", "..", "examples", "tsx-counter")
-	out := filepath.Join(dir, "app.bundle.js")
-	if err := runTSX([]string{"-check", "-o", out, dir}); err != nil {
-		t.Fatalf("examples/tsx-counter bundle: %v", err)
+	for _, name := range []string{"tsx-counter", "tsx-iui"} {
+		dir := filepath.Join("..", "..", "examples", name)
+		out := filepath.Join(dir, "app.bundle.js")
+		if err := runTSX([]string{"-check", "-o", out, dir}); err != nil {
+			t.Fatalf("examples/%s bundle: %v", name, err)
+		}
 	}
 }
