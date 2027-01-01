@@ -14,7 +14,7 @@
     "url": "git+https://src.solsynth.dev/islandui/iuf.git",
     "directory": "plugins/websocket"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
   "exports": {

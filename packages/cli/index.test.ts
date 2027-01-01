@@ -25,14 +25,14 @@ test("the packages have the version of the Go module", async () => {
   for (const platform of platforms) {
     const pkg = readJSON(join(platformDir(platform), "package.json"));
     const [os, cpu] = platform.split("-");
-    expect(pkg).toMatchObject({ name: platformName(platform), version: v, os: [os], cpu: [cpu], license: "MIT" });
+    expect(pkg).toMatchObject({ name: platformName(platform), version: v, os: [os], cpu: [cpu], license: "Apache-2.0" });
   }
 });
 
 test("the published packages carry the license", () => {
   const license = readFileSync(join(dir, "..", "..", "LICENSE"), "utf8");
   for (const pkg of [join(dir, "..", "runtime"), dir, ...platforms.map(platformDir)]) {
-    expect(readJSON(join(pkg, "package.json")).license).toBe("MIT");
+    expect(readJSON(join(pkg, "package.json")).license).toBe("Apache-2.0");
     expect(readFileSync(join(pkg, "LICENSE"), "utf8")).toBe(license);
   }
 });

@@ -71,6 +71,6 @@ version and hash in `build.zig.zon`, `build-xcframework.sh` and
 `kotlin/src/main/c/CMakeLists.txt`, and the XCFramework's URL and
 checksum.
 
-SQLite is public domain; the plugin and its module use the repository's MIT
+SQLite is public domain; the plugin and its module use the repository's Apache 2.0
 license. FTS5, RTree and JSON are enabled, with foreign keys on by default.
 Loadable extensions, shared cache and deprecated APIs are omitted.

@@ -7,7 +7,7 @@
     "url": "git+https://src.solsynth.dev/islandui/iuf.git",
     "directory": "packages/cli/npm/win32-arm64"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "os": [
     "win32"
   ],

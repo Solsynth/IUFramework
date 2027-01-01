@@ -61,7 +61,7 @@ export async function writeManifests(v: string): Promise<void> {
       version: v,
       description,
       repository: { ...repository, directory: `packages/cli/npm/${platform}` },
-      license: "MIT",
+      license: "Apache-2.0",
       os: [os],
       cpu: [cpu],
       files: ["bin"],
