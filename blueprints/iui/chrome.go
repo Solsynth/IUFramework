@@ -77,7 +77,6 @@ func AppBar(o AppBarOptions, content func()) ui.Element {
 	if o.Claimed {
 		style = s.Of(style,
 			s.Background(Base100.Alpha(0.82)),
-			s.BorderWidth(0, 0, 1, 0), s.BorderColor(LineSoft),
 			s.Shadow(s.BoxShadow{Y: 10, Blur: 30, Spread: -22, Color: s.RGBA(0, 0, 0, 0.50)}),
 		)
 	}

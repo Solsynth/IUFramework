@@ -128,7 +128,6 @@ func AppShell(o ShellOptions) ui.Element {
 			top := ui.Column().Style(
 				s.Width(s.Fill), s.NoShrink(true),
 				s.Background(Base100.Alpha(0.92)),
-				s.BorderWidth(0, 0, 1, 0), s.BorderColor(LineSoft.Alpha(0.60)),
 			)
 			top.Children(o.TitleBar)
 		}
@@ -159,7 +158,6 @@ func AppShell(o ShellOptions) ui.Element {
 					if o.SidebarFooter != nil {
 						foot := ui.Column().Style(
 							s.NoShrink(true), s.Padding(10),
-							s.BorderWidth(1, 0, 0, 0), s.BorderColor(LineSoft.Alpha(0.55)),
 						)
 						foot.Children(o.SidebarFooter)
 					}

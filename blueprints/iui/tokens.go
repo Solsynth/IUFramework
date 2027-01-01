@@ -183,8 +183,8 @@ var (
 	TintStyle = s.Of(s.Radius(RadiusCard), s.Background(Tint))
 	// SheetStyle is the sheet corner for dialogs and overflow-hidden panels.
 	SheetStyle = s.Of(s.Radius(RadiusSheet), s.Overflow(s.Clip))
-	// HairlineStyle draws a structural hairline.
-	HairlineStyle = s.Of(s.BorderWidth(1), s.BorderColor(Line))
+	// HairlineStyle is kept for compatibility and draws no border.
+	HairlineStyle = s.Of()
 )
 
 // Alpha tints used for tonal fills. They compose with LightDark pairs.

@@ -480,9 +480,7 @@ func build(c *ui.Context, src func() string, streaming func() bool, o *Options) 
 			ui.Column().Style(style.Dynamic(func() style.Attr {
 				st.tick.Get() // as wear changes the size
 				return style.Padding(th.em(1.2), 0, 0, 0)
-			})).Children(func() {
-				ui.Box().Style(style.Height(1), style.Background(th.Rule))
-			})
+			}))
 			ui.For(st.footnotes.kids, rowKey, func(r *blockRow) { st.footnote(c, r) })
 		})
 		// Makes nothing: in a Dynamic, Context.Theme is that of the Themed
@@ -1635,14 +1633,9 @@ func (st *viewState) content(c *ui.Context, r *blockRow) {
 			heading()
 			return
 		}
-		ui.Column().Style(style.Gap(th.em(0.3))).Children(func() {
-			heading()
-			ui.Box().Style(style.Height(1), style.Background(th.Rule))
-		})
+		heading()
 	case parser.ThematicBreak:
-		ui.Column().Style(style.Padding(th.em(0.25), 0)).Children(func() {
-			ui.Box().Style(style.Height(1), style.Background(th.Rule))
-		})
+		ui.Column().Style(style.Padding(th.em(0.25), 0))
 	case parser.CodeBlock:
 		st.codeBlock(r)
 	case parser.Frontmatter:
@@ -1669,7 +1662,6 @@ func (st *viewState) content(c *ui.Context, r *blockRow) {
 			return
 		}
 		ui.Row().Style(style.Align(style.Stretch)).Children(func() {
-			ui.Box().Style(style.Width(th.QuoteBarWidth), style.Background(th.QuoteBar), style.NoShrink(true))
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Padding(0, 0, 0, th.em(0.85)), style.TextColor(th.QuoteText)).Children(func() {
 				st.blocks(c, r)
 			})
@@ -1816,7 +1808,6 @@ func (st *viewState) alert(c *ui.Context, r *blockRow) {
 	a := r.key.alert
 	color := th.Alerts[a-1]
 	ui.Row().Style(style.Align(style.Stretch)).Children(func() {
-		ui.Box().Style(style.Width(th.QuoteBarWidth), style.Background(color), style.NoShrink(true))
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Padding(0, 0, 0, th.em(0.85))).Children(func() {
 			ui.Row().Style(style.Align(style.Center), style.Gap(th.em(0.5)), style.TextColor(color),
 				style.Padding(0, 0, th.em(th.ItemSpacing*2), 0)).Children(func() {
@@ -2000,7 +1991,7 @@ func (st *viewState) checkBox(item *blockRow) {
 			if checked() {
 				s = style.Of(s, style.Background(th.Checkbox))
 			} else {
-				s = style.Of(s, style.BorderWidth(1.5), style.BorderColor(th.Muted))
+				s = style.Of(s, style.Background(th.Muted.Alpha(0.25)))
 			}
 			return s
 		})).Role(ui.RoleCheckBox).Checked(checked).Label(item.label)

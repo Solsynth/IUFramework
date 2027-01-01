@@ -28,7 +28,7 @@ func Overlay(fn func()) {
 func popoverStyle() style.Attr {
 	return style.Of(
 		style.Padding(4), style.Gap(4), themedRadius(8), style.MinWidth(120),
-		style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+		style.Background(style.Palette.Background),
 		style.Shadow(style.BoxShadow{Y: 6, Blur: 20, Color: style.RGBA(0, 0, 0, 0.18)}),
 	)
 }
@@ -156,7 +156,7 @@ func backdropBase() style.Attr {
 func dialogStyle(least float32) style.Attr {
 	return style.Of(
 		style.MinWidth(least), style.MaxWidth(560), style.Padding(20), style.Gap(12), style.Radius(12),
-		style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+		style.Background(style.Palette.Background),
 		style.Shadow(style.BoxShadow{Y: 12, Blur: 40, Color: style.RGBA(0, 0, 0, 0.25)}),
 	)
 }

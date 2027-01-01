@@ -217,7 +217,7 @@ func (st *viewState) codeBlock(r *blockRow) {
 // with the language and a copy button above the highlighted code.
 func DefaultCodeBlock(b *CodeBlockView) ui.Element {
 	th := &b.st.th
-	box := ui.Column().Style(style.Background(th.CodeBlockBackground), style.BorderWidth(1), style.BorderColor(th.CodeBlockBorder),
+	box := ui.Column().Style(style.Background(th.CodeBlockBackground),
 		style.Radius(th.CodeBlockRadius), style.Overflow(style.Clip)).Role(ui.RoleGroup).Label(codeLabel(b.Language))
 	return box.Children(func() {
 		ui.Row().Style(style.Align(style.Center), style.Padding(th.em(0.35), th.em(0.4), 0, th.em(th.CodeBlockPadding))).Children(func() {

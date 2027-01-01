@@ -167,30 +167,14 @@ func (st *viewState) measure(p *para, s spanStyle) float32 {
 	return l.Width
 }
 
-// A column rule paints only inside its cell. A Draw has unknown bounds
-// after a resize, forcing offscreen cells and their text to paint too.
-type columnRule struct {
-	color  Color
-	column *ui.Signal[int]
-}
-
-func (r columnRule) PaintMaterial(p *ui.Painter, b ui.Rect, _ [4]float32) {
-	if r.column.Peek() == 0 {
-		return
-	}
-	b.W = 1
-	p.Fill(b, r.color, 0)
-}
-
 // table makes a table: rows of cells as wide as their columns, scrolling
 // sideways when wider than the view.
 func (st *viewState) table(r *blockRow) {
 	th := &st.th
 	ts := r.tab
 	padX, padY := th.em(th.TableCellPadding[0]), th.em(th.TableCellPadding[1])
-	border := th.TableBorder
 	ui.Column().Style(style.Overflow(style.ScrollX), style.Align(style.Start)).Children(func() {
-		grid := ui.Column().Style(style.BorderWidth(1), style.BorderColor(border), style.Radius(th.em(0.3)), style.Overflow(style.Clip), style.NoShrink(true)).Role(ui.RoleTable)
+		grid := ui.Column().Style(style.Radius(th.em(0.3)), style.Overflow(style.Clip), style.NoShrink(true)).Role(ui.RoleTable)
 		grid.Children(func() {
 			ui.For(kidsSignal(r), rowKey, func(row *blockRow) {
 				header := row.key.header
@@ -204,11 +188,6 @@ func (st *viewState) table(r *blockRow) {
 					}
 					return s
 				}))
-				el.Draw(func(p *ui.Painter, b ui.Rect) {
-					if row.number.Peek() > 0 {
-						p.Fill(ui.Rect{X: b.X, Y: b.Y, W: b.W, H: 1}, border, 0)
-					}
-				})
 				el.Children(func() {
 					ui.For(kidsSignal(row), rowKey, func(cell *blockRow) {
 						role := ui.RoleCell
@@ -224,7 +203,6 @@ func (st *viewState) table(r *blockRow) {
 							return s
 						}))
 						box.Label(cell.plain)
-						box.Material(columnRule{border, cell.number})
 						box.Children(func() {
 							align := style.Start
 							switch cell.key.align {

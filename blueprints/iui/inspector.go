@@ -99,8 +99,8 @@ func (iuiInspectorKit) Tabs(selected *ui.Signal[int], labels []string) ui.Elemen
 
 func (iuiInspectorKit) Input(o ui.InspectorInput) ui.Element {
 	box := ui.Box().Style(s.Of(
-		s.Grow(1), s.Radius(RadiusMark), s.BorderWidth(1.5), s.BorderColor(s.Transparent),
-		s.Background(FieldFill), s.FocusWithin(s.Background(FieldFillFocus), s.BorderColor(Primary)),
+		s.Grow(1), s.Radius(RadiusMark),
+		s.Background(FieldFill), s.FocusWithin(s.Background(FieldFillFocus)),
 	))
 	if o.OnKey != nil {
 		box.OnKey(o.OnKey)

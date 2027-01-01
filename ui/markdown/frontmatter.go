@@ -39,7 +39,7 @@ func (st *viewState) frontmatter(r *blockRow) {
 	b := st.doc.Block(r.i)
 	cb := &CodeBlockView{Language: b.Info(), Info: b.Info(), st: st, r: r, cs: r.code}
 	tx := l10n.In(c.Locale())
-	box := ui.Column().Style(style.Background(th.CodeBlockBackground), style.BorderWidth(1), style.BorderColor(th.CodeBlockBorder),
+	box := ui.Column().Style(style.Background(th.CodeBlockBackground),
 		style.Radius(th.CodeBlockRadius), style.Overflow(style.Clip)).Role(ui.RoleGroup).Label(tx.FrontMatter())
 	box.Children(func() {
 		p := ui.CollapsibleBase(open)
@@ -53,7 +53,6 @@ func (st *viewState) frontmatter(r *blockRow) {
 		})
 		// Nothing while closed.
 		p.Panel(func(panel ui.Element) {
-			panel.Style(style.BorderColor(th.CodeBlockBorder), style.BorderWidth(1, 0, 0, 0))
 			cb.Body()
 		})
 	})

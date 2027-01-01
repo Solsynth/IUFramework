@@ -40,7 +40,7 @@ Selecting a destination closes the drawer automatically unless
 
 `iui.Drawer` provides the modal drawer shell (scrim, slide-in panel, safe-area
 insets, scroll view, and optional `Header`/`Footer`) for arbitrary content,
-alongside `iui.DrawerDestination`, `iui.DrawerSection`, and `iui.DrawerDivider`:
+alongside `iui.DrawerDestination`, `iui.DrawerSection`, and `iui.DrawerDivider` (a quiet section gap):
 
 ```go
 iui.Drawer(open, iui.DrawerOptions{

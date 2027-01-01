@@ -835,7 +835,7 @@ func (t *menuTrigger) close() {
 func menuPanelStyle() style.Attr {
 	return style.Of(
 		style.Padding(4), themedRadius(8), style.MinWidth(160),
-		style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+		style.Background(style.Palette.Background),
 		style.Shadow(style.BoxShadow{Y: 6, Blur: 20, Color: style.RGBA(0, 0, 0, 0.16)}),
 	)
 }
@@ -855,10 +855,10 @@ func menuRowStyle() style.Attr {
 	)
 }
 
-// menuSeparatorStyle is the look of a menu's separator: a line between
-// its groups of items.
+// menuSeparatorStyle is the look of a menu's separator: a quiet gap between
+// its groups of items, with no drawn line.
 func menuSeparatorStyle() style.Attr {
-	return style.Of(style.Height(1), style.Margin(4, 0), style.NoShrink(true), style.Background(style.Palette.Border))
+	return style.Of(style.Height(1), style.Margin(4, 0), style.NoShrink(true))
 }
 
 func menuHiStyle() style.Attr {

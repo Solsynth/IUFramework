@@ -27,7 +27,7 @@ func RichTextTheme() *richtext.Theme {
 		CodeBlockRadius:       0.40,
 		CodeBlockPadding:      [2]float32{0.85, 0.60},
 		TableHeaderWeight:     700,
-		TableBorder:           LineSoft,
+		TableBorder:           s.Transparent,
 		TableHeaderBackground: Base300.Alpha(0.55),
 		TableCellPadding:      [2]float32{0.67, 0.40},
 		TableSpacing:          0.6,
@@ -35,7 +35,7 @@ func RichTextTheme() *richtext.Theme {
 		Marker:                Dim,
 		Checkbox:              Primary,
 		Checkmark:             PrimaryContent,
-		QuoteBar:              Line,
+		QuoteBar:              s.Transparent,
 		QuoteText:             Dim,
 		QuoteBarWidth:         3,
 		ParagraphSpacing:      0.55,
@@ -207,8 +207,7 @@ func RichTextEditor(doc *richtext.Document, opts ...RichTextEditorOptions) *Rich
 	shell := ui.AnimatedView(fieldAnim, fieldViewTransition).BaseStyle(s.Of(
 		s.Width(s.Fill), s.MinWidth(0), s.Radius(RadiusInput),
 		s.Overflow(s.Clip), s.Background(FieldFill),
-		s.BorderWidth(1.5), s.BorderColor(s.Transparent),
-		s.FocusWithin(s.Background(FieldFillFocus), s.BorderColor(Primary)),
+		s.FocusWithin(s.Background(FieldFillFocus)),
 		s.Disabled(s.Background(FieldFill), s.Cursor(s.CursorDefault)),
 	))
 	el := &RichTextEditorElement{Element: shell, Doc: doc}
@@ -233,9 +232,6 @@ func RichTextEditor(doc *richtext.Document, opts ...RichTextEditorOptions) *Rich
 		))
 		el.Body = ed
 		if o.Toolbar {
-			ui.Box().Style(s.Of(
-				s.Width(s.Fill), s.Height(1), s.NoShrink(true), s.Background(LineSoft),
-			))
 			richTextToolbar(doc, o)
 		}
 	})
@@ -288,8 +284,7 @@ func richTextToolbar(doc *richtext.Document, o RichTextEditorOptions) {
 	}
 	sep := func() {
 		ui.Box().Style(s.Of(
-			s.Width(1), s.Height(18), s.NoShrink(true),
-			s.MarginX(2), s.Background(LineSoft),
+			s.Width(8), s.NoShrink(true),
 		))
 	}
 	bar.Children(func() {
@@ -338,7 +333,7 @@ func richTextToolbar(doc *richtext.Document, o RichTextEditorOptions) {
 			ui.PopoverBase(link, linkOpen, func(panel ui.Element) {
 				panel.Style(s.Of(
 					s.Padding(10), s.Radius(RadiusCard), s.Background(Base200),
-					s.BorderWidth(1), s.BorderColor(Line), s.Font(FontSans),
+					s.Font(FontSans),
 					s.Shadow(s.BoxShadow{Y: 10, Blur: 28, Spread: -12, Color: s.RGBA(0, 0, 0, 0.45)}),
 					menuMotion,
 					s.Enter(s.Opacity(0), s.Y(4), s.Scale(0.96)),
@@ -383,9 +378,6 @@ func richTextToolbar(doc *richtext.Document, o RichTextEditorOptions) {
 		}
 	})
 	if len(o.Actions) > 0 {
-		ui.Box().Style(s.Of(
-			s.Width(s.Fill), s.Height(1), s.NoShrink(true), s.Background(LineSoft),
-		))
 		actions := ui.Row().Style(s.Of(
 			s.Direction(s.Horizontal), s.Width(s.Fill), s.NoShrink(true),
 			s.Align(s.Center), s.Gap(1), s.Padding(4, 6), s.Wrap(true),

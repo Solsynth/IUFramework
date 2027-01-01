@@ -288,9 +288,9 @@ func DrawerSection(title string) ui.Element {
 	))
 }
 
-// DrawerDivider renders a Material 3 horizontal divider between drawer sections.
+// DrawerDivider keeps a section gap between drawer parts.
 func DrawerDivider() ui.Element {
 	return ui.Box().Style(s.Of(
-		s.Height(1), s.Margin(8, 28), s.Background(LineSoft), s.NoShrink(true),
+		s.Height(1), s.Margin(8, 28), s.NoShrink(true),
 	))
 }

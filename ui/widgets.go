@@ -332,10 +332,11 @@ func ProgressBar[V FloatValue](value V) Element {
 	return el
 }
 
-// Divider returns a thin line between parts of a view, across its
-// parent's direction, which assistive technology reads as a separator.
+// Divider keeps a separator gap between parts of a view, across its
+// parent's direction, without drawing a line; assistive technology reads it
+// as a separator.
 func Divider() Element {
-	return here().add(kindBox).baseStyle(style.MinHeight(1), style.MinWidth(1), style.Background(style.Palette.Border), style.AlignSelf(style.Stretch)).
+	return here().add(kindBox).baseStyle(style.MinHeight(1), style.MinWidth(1), style.AlignSelf(style.Stretch)).
 		Role(RoleSeparator)
 }
 

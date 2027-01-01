@@ -6,8 +6,7 @@ import (
 )
 
 // MarkdownTheme is the IslandUI reading surface: 15 px body with open
-// leading, underlined-indigo links, quiet code wells and hairlines where they
-// encode structure.
+// leading, underlined-indigo links and quiet code wells.
 var MarkdownTheme = &markdown.Theme{
 	FontSize:       15,
 	Font:           FontSans,
@@ -31,17 +30,17 @@ var MarkdownTheme = &markdown.Theme{
 	ItemSpacing:  0.3,
 	ListIndent:   1.4,
 
-	QuoteBar:      Line,
+	QuoteBar:      s.Transparent,
 	QuoteText:     Dim,
 	QuoteBarWidth: 2,
-	Rule:          LineSoft,
+	Rule:          s.Transparent,
 
 	CodeBlockBackground: Base200,
-	CodeBlockBorder:     Line,
+	CodeBlockBorder:     s.Transparent,
 	CodeBlockRadius:     RadiusCard,
 	CodeBlockPadding:    0.85,
 
-	TableBorder:      LineSoft,
+	TableBorder:      s.Transparent,
 	TableCellPadding: [2]float32{0.67, 0.40},
 	TableMaxColumn:   24,
 

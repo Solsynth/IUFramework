@@ -56,18 +56,12 @@ func buildSelect[V ui.ListValue[string]](selected *ui.Signal[string], options V,
 	}
 	boxStyle := s.Of(
 		s.Width(s.Fill), s.MinWidth(0), s.Height(m.height),
-		s.Radius(RadiusInput), s.BorderWidth(1.5), s.BorderColor(s.Transparent),
+		s.Radius(RadiusInput),
 		s.Background(FieldFill),
 		s.Hover(s.Background(FieldFillHover)),
-		s.FocusWithin(s.Background(FieldFillFocus), s.BorderColor(Primary)),
+		s.FocusWithin(s.Background(FieldFillFocus)),
 		s.Disabled(s.Background(FieldFill), s.Cursor(s.CursorDefault)),
 	)
-	if o.Invalid {
-		boxStyle = s.Of(boxStyle,
-			s.BorderColor(Error),
-			s.FocusWithin(s.Background(FieldFillFocus), s.BorderColor(Error)),
-		)
-	}
 
 	wrap := ui.AnimatedView(fieldAnim, fieldViewTransition).BaseStyle(s.Of(
 		s.Width(s.Fill), s.Gap(6), s.Font(FontSans),

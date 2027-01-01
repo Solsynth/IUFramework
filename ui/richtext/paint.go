@@ -149,7 +149,7 @@ func (ed *editor) paintBlock(p *ui.Painter, pv *paraView, r ui.Rect) {
 		}
 		p.Clip(box, 0, func() { p.Fill(fill, lk.CodeBlockBackground, radius) })
 	}
-	if depth := st.quoteDepth(); depth > 0 {
+	if depth := st.quoteDepth(); depth > 0 && lk.QuoteBar.A > 0 {
 		top, h := r.Y, r.H
 		if ctx.quoteAbove == 0 {
 			top, h = top+ctx.barTop, h-ctx.barTop
@@ -193,7 +193,7 @@ func (ed *editor) paintMarker(p *ui.Painter, pv *paraView, x, y float32) {
 			p.Fill(r, lk.Checkbox, box*0.25)
 			p.Icon(checkmark, r, lk.Checkmark)
 		} else {
-			p.Border(r, lk.Muted, 1.25, box*0.25)
+			p.Fill(r, lk.Muted.Alpha(0.25), box*0.25)
 		}
 		return
 	}
@@ -235,7 +235,6 @@ func (ed *editor) paintObjects(p *ui.Painter, pv *paraView, l *text.Layout, x, y
 			default:
 				// Not loaded: a box with its name.
 				p.Fill(r, ed.look.CodeBlockBackground, 4)
-				p.Border(r, style.Palette.Border, 1, 4)
 				if at.Name != "" {
 					nl := ed.ts.Layout(text.Params{Text: at.Name, Style: text.Style{Family: ed.look.family, Size: ed.look.size * 0.85}, Width: max(r.W-8, 1)})
 					p.Clip(r, 4, func() { p.Text(nl, r.X+4, r.Y+(r.H-nl.Height)/2, ed.look.Muted) })

@@ -28,8 +28,7 @@ type SidePanelOptions struct {
 	// Gap is the spacing between main and the docked panel on wide screens.
 	// Defaults to 8 DIP when zero; set Flush to true for a 0 DIP hairline join.
 	Gap float32
-	// Flush docks the panel edge-to-edge with a 1 DIP LineSoft divider instead
-	// of a spaced rounded card.
+	// Flush docks the panel edge-to-edge instead of as a spaced rounded card.
 	Flush bool
 	// OnClose runs whenever open transitions from true to false.
 	OnClose func()
@@ -140,13 +139,7 @@ func SidePanel(open *ui.Signal[bool], o SidePanelOptions, main, panel func()) ui
 									ui.Row().Style(s.Of(
 										s.Direction(s.Horizontal), s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0),
 									)).Children(func() {
-										if !o.Leading {
-											ui.Box().Style(s.Of(s.Width(1), s.Height(s.Fill), s.Background(LineSoft), s.NoShrink(true)))
-										}
 										ui.Box().Style(s.Of(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.MinHeight(0))).Children(panel)
-										if o.Leading {
-											ui.Box().Style(s.Of(s.Width(1), s.Height(s.Fill), s.Background(LineSoft), s.NoShrink(true)))
-										}
 									})
 									return
 								}

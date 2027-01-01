@@ -28,5 +28,5 @@ iui.SidePanel(open, iui.SidePanelOptions{
 - `Wide`: custom responsiveness predicate; defaults to `c.Size().Get().Width >= iui.DefaultSidePanelBreakpoint`.
 - `Background`: docked panel surface colour (defaults to `iui.Base200`).
 - `Gap`: horizontal gap between main and docked panel (defaults to `8` DIP).
-- `Flush`: docks edge-to-edge with a `1` DIP `iui.LineSoft` divider instead of a spaced rounded card.
+- `Flush`: docks edge-to-edge instead of as a spaced rounded card.
 - `OnClose`: callback fired when `open` transitions from `true` to `false`.

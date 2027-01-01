@@ -95,18 +95,11 @@ func buildField(value *ui.Signal[string], o FieldOptions, area bool) *FieldEleme
 	m := metricsFor(o.Size)
 	boxStyle := s.Of(
 		s.Width(s.Fill), s.MinWidth(0), s.Radius(RadiusInput),
-		s.BorderWidth(1.5), s.BorderColor(s.Transparent),
 		s.Background(FieldFill),
 		s.Hover(s.Background(FieldFillHover)),
-		s.FocusWithin(s.Background(FieldFillFocus), s.BorderColor(Primary)),
+		s.FocusWithin(s.Background(FieldFillFocus)),
 		s.Disabled(s.Background(FieldFill), s.Cursor(s.CursorDefault)),
 	)
-	if o.Invalid {
-		boxStyle = s.Of(boxStyle,
-			s.BorderColor(Error),
-			s.FocusWithin(s.Background(FieldFillFocus), s.BorderColor(Error)),
-		)
-	}
 	hasLabel := o.Label != ""
 	focused := ui.NewSignal(false)
 	placeholder := func() string {
@@ -299,10 +292,10 @@ func SearchField(query *ui.Signal[string], opts ...SearchOptions) *SearchElement
 	wrapStyle := s.Of(
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.MinWidth(0),
 		s.Height(height), s.PaddingStart(inset), s.PaddingEnd(inset),
-		s.Radius(RadiusCapsule), s.BorderWidth(1.5), s.BorderColor(s.Transparent),
+		s.Radius(RadiusCapsule),
 		s.Background(FieldFill),
 		s.Hover(s.Background(FieldFillHover)),
-		s.FocusWithin(s.Background(FieldFillFocus), s.BorderColor(Primary)),
+		s.FocusWithin(s.Background(FieldFillFocus)),
 		s.Disabled(s.Background(FieldFill), s.Cursor(s.CursorDefault)),
 	)
 	wrap := ui.AnimatedView(fieldAnim, fieldViewTransition).BaseStyle(wrapStyle)

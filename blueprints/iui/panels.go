@@ -163,11 +163,10 @@ func PageHeader(o PageHeaderOptions) ui.Element {
 }
 
 // PageFooter is the quiet close of a page: a copyright line on the left and
-// links on the right, under a soft top rule.
+// links on the right.
 func PageFooter(copyright string, links func()) ui.Element {
 	el := ui.Column().BaseStyle(s.Of(
-		s.Width(s.Fill), s.BorderWidth(1, 0, 0, 0), s.BorderColor(LineSoft),
-		s.PaddingTop(16), s.Font(FontSans),
+		s.Width(s.Fill), s.PaddingTop(16), s.Font(FontSans),
 	))
 	el.Children(func() {
 		row := ui.Row().Style(

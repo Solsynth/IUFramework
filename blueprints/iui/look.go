@@ -36,7 +36,7 @@ func Rebuild() {
 	WellStyle = s.Of(s.Radius(RadiusCard), s.Background(Base200))
 	TintStyle = s.Of(s.Radius(RadiusCard), s.Background(Tint))
 	SheetStyle = s.Of(s.Radius(RadiusSheet), s.Overflow(s.Clip))
-	HairlineStyle = s.Of(s.BorderWidth(1), s.BorderColor(Line))
+	HairlineStyle = s.Of()
 
 	PrimarySoft = Primary.Alpha(0.12)
 	ErrorSoft = Error.Alpha(0.08)

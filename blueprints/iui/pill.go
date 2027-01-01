@@ -37,8 +37,7 @@ type PillSurfaceOptions struct {
 	Loading func() bool
 	// LoadingLabel names the outline spinner for assistive technology.
 	LoadingLabel string
-	// Highlight draws a 1.5 DIP Primary rim around the surface while true
-	// (e.g. during drag-over).
+	// Highlight is retained for compatibility; surfaces stay borderless.
 	Highlight func() bool
 }
 
@@ -70,10 +69,6 @@ func PillSurface(o PillSurfaceOptions, content func()) ui.Element {
 		dyn = append(dyn, s.When(o.Surfaced, s.Background(bg), s.Shadow(PillShadow)))
 	} else {
 		base = append(base, s.Background(bg), s.Shadow(PillShadow))
-	}
-	if o.Highlight != nil {
-		base = append(base, s.BorderWidth(1.5), s.BorderColor(s.Transparent))
-		dyn = append(dyn, s.When(o.Highlight, s.BorderColor(Primary)))
 	}
 
 	el := ui.Box().BaseStyle(s.Of(base...))
