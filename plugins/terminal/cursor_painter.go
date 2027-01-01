@@ -182,6 +182,9 @@ func (g *glideCursor) paint(p *ui.Painter, c CursorPaint) {
 	}
 	if c.Layer == CursorOver && c.Style == CursorBlock && c.Focused {
 		c.DrawText(p, cur, c.TextColor)
+		if g.moving {
+			p.RepaintNext()
+		}
 	}
 }
 

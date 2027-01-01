@@ -59,3 +59,54 @@ func cellCenterY(term *Terminal, row int) float32 {
 	_, y := cellCenter(term, 0, row)
 	return y
 }
+
+// GlideCursor must repaint the CursorOver layer alongside CursorUnder so
+// typed characters left behind by the gliding block do not keep stale
+// cursor-text paint over them once the cursor settles.
+func TestGlideCursorClearsOverlayAfterTyping(t *testing.T) {
+	loadLib(t)
+	th := &Theme{
+		Foreground: style.Hex("#000000"),
+		Background: style.Hex("#ffffff"),
+		Cursor:     style.Hex("#008080"),
+	}
+	term, err := New(Options{
+		Conn:          newPipe(),
+		Theme:         th,
+		NoBlink:       true,
+		CursorPainter: GlideCursor(90 * time.Millisecond),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Close()
+	tt := newTester(func() { show(term) }, 400, 120)
+	tt.Frame()
+	term.Feed([]byte("MMMM"))
+	tt.Frame()
+	// Let the glide finish completely.
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+
+	// Cell 3 ('M', immediately left of the cursor at col 4) must still have
+	// dark foreground pixels, not white CursorText painted over it.
+	img := tt.Image()
+	s := term.v.scale
+	cx, cy := cellCenter(term, 3, 0)
+	cw := float32(term.v.cellW) / s
+	ch := float32(term.v.cellH) / s
+	x0, x1 := int((cx-cw/2)*s), int((cx+cw/2)*s)
+	y0, y1 := int((cy-ch/2)*s), int((cy+ch/2)*s)
+	darkPixels := 0
+	for y := max(y0, 0); y < min(y1, img.Bounds().Dy()); y++ {
+		for x := max(x0, 0); x < min(x1, img.Bounds().Dx()); x++ {
+			c := img.RGBAAt(x, y)
+			if c.R < 80 && c.G < 80 && c.B < 80 {
+				darkPixels++
+			}
+		}
+	}
+	if darkPixels < 10 {
+		t.Fatalf("cell left of settled cursor has only %d dark pixels (stale CursorOver ghosting)", darkPixels)
+	}
+}
