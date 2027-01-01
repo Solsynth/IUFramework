@@ -527,8 +527,11 @@ func (ed *editor) editCommand(name string) bool {
 // format the editor reads, or its plain text in the typing attributes when
 // matching the style.
 func (ed *editor) paste(matchStyle bool) {
-	defer ed.doc.naming("paste")()
 	cb := ed.c.Clipboard()
+	if ed.opts.OnPaste != nil && ed.opts.OnPaste(cb.Text()) {
+		return
+	}
+	defer ed.doc.naming("paste")()
 	var t Text
 	ok := false
 	if !matchStyle {

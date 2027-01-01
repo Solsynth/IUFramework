@@ -122,3 +122,40 @@ func TestRichTextOnCommandReadOnly(t *testing.T) {
 		t.Errorf("a read-only editor asked about %q", asked)
 	}
 }
+
+// OnPaste sees a paste before it is inserted: one it takes changes nothing,
+// not the text, the selection or the undo history; one it lets go pastes.
+func TestRichTextOnPaste(t *testing.T) {
+	doc := NewDocument(NewText("hello"))
+	var seen []string
+	tt, _ := editorTester(t, doc, 500, 300, EditorOptions{OnPaste: func(text string) bool {
+		seen = append(seen, text)
+		return text == "taken"
+	}})
+	focusEditor(t, tt)
+	tt.SetClipboardData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.Text, []byte("taken")))))
+	doc.SetSelection(1, 3)
+	tt.Frame()
+	tt.Key(ui.Cmd, ui.KeyV)
+	if got := doc.Text().String(); got != "hello" {
+		t.Fatalf("a paste taken by OnPaste was inserted: %q", got)
+	}
+	if a, z := doc.Selection(); a != 1 || z != 3 {
+		t.Fatalf("a paste taken by OnPaste moved the selection: %d-%d", a, z)
+	}
+	doc.SetSelection(0, 0)
+	tt.Frame()
+	tt.SetClipboardData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.Text, []byte("ok")))))
+	tt.Key(ui.Cmd, ui.KeyV)
+	if got := doc.Text().String(); got != "okhello" {
+		t.Fatalf("a paste let go by OnPaste did not insert: %q", got)
+	}
+	if len(seen) != 2 || seen[0] != "taken" || seen[1] != "ok" {
+		t.Fatalf("OnPaste saw %v", seen)
+	}
+	// With OnPaste, Paste is on in the Edit menu even with no text.
+	tt.SetClipboardData(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, []byte{0x89, 'P', 'N', 'G'}))))
+	if !tt.Command("paste") {
+		t.Fatal("Paste is off with OnPaste and an image clipboard")
+	}
+}

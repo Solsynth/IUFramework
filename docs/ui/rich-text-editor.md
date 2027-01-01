@@ -151,6 +151,9 @@ omits those for custom framing.
   `https`, and `mailto` URLs in the system browser;
 - `OnLinkCommand func()` — handles ⌘K / Ctrl+K (for example to open a link
   popover);
+- `Actions []RichTextToolbarAction` — app buttons (`Label`, `Icon`, `Active`,
+  `OnClick`) shown in a row under the formatting tools, for composer actions
+  such as Attach files or Stickers;
 - `TagStyle func(tag string) s.Attr` — styles runs carrying a `Tag`;
 - `Theme *richtext.Theme` — customizes colors, headings, lists, code, tables,
   and spacing;
@@ -159,6 +162,10 @@ omits those for custom framing.
   editor takes the focus, so the menu's commands act there;
 - `OnCommand func(name string) bool` — intercepts Edit/Format menu commands
   (such as `"paste"`, `"copy"`, `"bold"`); returning true consumes the command;
+- `OnPaste func(text string) bool` — sees a paste before it is inserted:
+  `text` is the clipboard's text, empty when it holds none (read other
+  formats with `ui.Context.Clipboard`); returning true consumes the paste,
+  changing nothing, so an app can attach a pasted picture instead;
 - `OnKey func(key ui.Key, mods ui.Modifiers) bool` — intercepts keys before
   the editor handles them (such as arrow/Enter/Escape keys for a completion
   popup);

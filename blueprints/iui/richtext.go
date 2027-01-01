@@ -118,6 +118,18 @@ func (l RichTextToolbarLabels) defaults() RichTextToolbarLabels {
 	return l
 }
 
+// RichTextToolbarAction is an app-provided button on the editor's toolbar
+// (Attach, Stickers, …), shown in a row under the formatting tools so a
+// narrow editor wraps nothing into an orphan. Active lights the button when
+// the panel it toggles is open; OnClick runs on press. With no Icon the button
+// shows Label as its face.
+type RichTextToolbarAction struct {
+	Label   string
+	Icon    Icon
+	Active  func() bool
+	OnClick func()
+}
+
 // RichTextEditorOptions configures a RichTextEditor.
 type RichTextEditorOptions struct {
 	// Label names the editor to assistive technology; "Rich text" when empty.
@@ -133,10 +145,18 @@ type RichTextEditorOptions struct {
 	Toolbar bool
 	// Labels localizes the toolbar's controls.
 	Labels RichTextToolbarLabels
+	// Actions are app buttons shown in a row under the formatting tools.
+	Actions []RichTextToolbarAction
 	// MinHeight is the least height of the text area in DIPs; 120 when zero.
 	MinHeight float32
 	// OnChange runs after each edit the user makes.
 	OnChange func()
+	// OnPaste has fn see a paste into the editor before it is inserted:
+	// text is the clipboard's text, empty when it holds none, as with an
+	// image, which fn reads with ui.Context.Clipboard. fn reports whether
+	// it took the paste; a paste taken changes nothing. With fn, Paste is
+	// on in the Edit menu whatever the clipboard holds.
+	OnPaste func(text string) bool
 	// OnLink handles clicked links; the system browser opens them when nil.
 	OnLink func(url string)
 	// OnLinkCommand handles the toolbar's link button and ⌘K; the editor's
@@ -200,6 +220,7 @@ func RichTextEditor(doc *richtext.Document, opts ...RichTextEditorOptions) *Rich
 			LineHeight:    o.LineHeight,
 			ReadOnly:      o.ReadOnly,
 			OnChange:      o.OnChange,
+			OnPaste:       o.OnPaste,
 			OnLink:        o.OnLink,
 			OnLinkCommand: o.OnLinkCommand,
 			Theme:         RichTextTheme(),
@@ -360,5 +381,32 @@ func richTextToolbar(doc *richtext.Document, o RichTextEditorOptions) {
 			}, ui.Placement{Side: ui.SideTop, Offset: 6})
 		}
 	})
+	if len(o.Actions) > 0 {
+		ui.Box().Style(s.Of(
+			s.Width(s.Fill), s.Height(1), s.NoShrink(true), s.Background(LineSoft),
+		))
+		actions := ui.Row().Style(s.Of(
+			s.Direction(s.Horizontal), s.Width(s.Fill), s.NoShrink(true),
+			s.Align(s.Center), s.Gap(1), s.Padding(4, 6), s.Wrap(true),
+		))
+		actions.Children(func() {
+			for _, action := range o.Actions {
+				act := action
+				face := act.Label
+				if face == "" {
+					face = "Action"
+				}
+				run := act.OnClick
+				if run == nil {
+					run = func() {}
+				}
+				var active func(richtext.Formatting) bool
+				if act.Active != nil {
+					active = func(richtext.Formatting) bool { return act.Active() }
+				}
+				tool(face, act.Icon, face, active, run)
+			}
+		})
+	}
 	return
 }

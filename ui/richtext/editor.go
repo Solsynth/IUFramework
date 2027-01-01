@@ -55,6 +55,12 @@ type EditorOptions struct {
 	// about a key: a Mac's menu bar takes ⌘V and sends "paste", which
 	// OnKey never sees. true takes the command.
 	OnCommand func(name string) bool
+	// OnPaste has fn see a paste into the editor before it is inserted:
+	// text is the clipboard's text, empty when it holds none, as with an
+	// image, which fn reads with Context.Clipboard. fn reports whether it
+	// took the paste; a paste taken changes nothing, its undo history
+	// included, as when a page attaches a pasted picture instead.
+	OnPaste func(text string) bool
 	// OnKey is asked about a key pressed in the editor before the editor
 	// acts on it, as an app's popup over the text (a list of completions)
 	// takes the arrows, Enter and Escape: true takes the key, and the

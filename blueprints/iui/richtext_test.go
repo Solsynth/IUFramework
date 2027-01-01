@@ -60,3 +60,46 @@ func TestRichTextEditorToolbar(t *testing.T) {
 		t.Errorf("after link markdown = %q", got)
 	}
 }
+
+func TestRichTextEditorToolbarActions(t *testing.T) {
+	doc := richtext.NewDocument(richtext.NewText(""))
+	open := ui.NewSignal(false)
+	clicks := 0
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12))).Children(func() {
+			ed := iui.RichTextEditor(doc, iui.RichTextEditorOptions{
+				Label:   "Body",
+				Toolbar: true,
+				Actions: []iui.RichTextToolbarAction{{
+					Label:  "Attach files",
+					Icon:   iui.AttachFileIcon,
+					Active: func() bool { return open.Get() },
+					OnClick: func() {
+						clicks++
+						open.Set(!open.Peek())
+					},
+				}},
+			})
+			ed.Style(s.Of(s.Grow(1), s.MinHeight(0)))
+		})
+	}, 520, 360)
+	if err := tt.Click("Attach files"); err != nil {
+		t.Fatalf("click action: %v", err)
+	}
+	if clicks != 1 || !open.Peek() {
+		t.Fatalf("clicks=%d open=%v, want 1 and open", clicks, open.Peek())
+	}
+	// The action sits after the built-in tools: Bold still works beside it.
+	if err := tt.Focus("Body"); err != nil {
+		t.Fatalf("focus editor: %v", err)
+	}
+	tt.Type("hi")
+	doc.SetSelection(0, 2)
+	tt.Frame()
+	if err := tt.Click("Bold"); err != nil {
+		t.Fatalf("click bold: %v", err)
+	}
+	if got := doc.Text().Markdown(); got != "**hi**" {
+		t.Errorf("markdown = %q, want **hi**", got)
+	}
+}
