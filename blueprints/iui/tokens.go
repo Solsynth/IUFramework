@@ -33,27 +33,34 @@ var (
 	LineSoft    = s.LightDark(s.Hex("#e9e6ea"), s.Hex("#2a2a2d"))
 
 	// Signal, semantic and privilege colours.
-	Primary          = s.LightDark(s.Hex("#515b92"), s.Hex("#bac3ff"))
-	PrimaryContent   = s.LightDark(s.Hex("#ffffff"), s.Hex("#222c61"))
-	Secondary        = s.LightDark(s.Hex("#5b5d72"), s.Hex("#c3c5dd"))
-	SecondaryContent = s.LightDark(s.Hex("#ffffff"), s.Hex("#2d2f42"))
-	Accent           = s.LightDark(s.Hex("#6d5966"), s.Hex("#d9bfcf"))
-	AccentContent    = s.LightDark(s.Hex("#ffffff"), s.Hex("#3a2b35"))
-	Neutral          = s.LightDark(s.Hex("#e4e1e5"), s.Hex("#242326"))
-	NeutralContent   = s.LightDark(s.Hex("#2a2a2d"), s.Hex("#c8c5ca"))
-	Info             = s.LightDark(s.Hex("#2d5f79"), s.Hex("#a1cce8"))
-	InfoContent      = s.LightDark(s.Hex("#ffffff"), s.Hex("#171618"))
-	Success          = s.LightDark(s.Hex("#315936"), s.Hex("#a8d1a8"))
-	SuccessContent   = s.LightDark(s.Hex("#ffffff"), s.Hex("#171618"))
-	Warning          = s.LightDark(s.Hex("#6f4800"), s.Hex("#fdba55"))
-	WarningContent   = s.LightDark(s.Hex("#ffffff"), s.Hex("#171618"))
-	Error            = s.LightDark(s.Hex("#9f352d"), s.Hex("#ffb4ab"))
-	ErrorContent     = s.LightDark(s.Hex("#ffffff"), s.Hex("#171618"))
+	Primary        = s.LightDark(s.Hex("#515b92"), s.Hex("#bac3ff"))
+	PrimaryContent = s.LightDark(s.Hex("#ffffff"), s.Hex("#222c61"))
+	// PrimaryContainer is the tonal primary fill, as Material's role of the
+	// same name for the indigo seed Solian uses: its fallback avatars and
+	// other soft primary marks sit on it.
+	PrimaryContainer        = s.LightDark(s.Hex("#dee0ff"), s.Hex("#394379"))
+	PrimaryContainerContent = s.LightDark(s.Hex("#394379"), s.Hex("#dee0ff"))
+	Secondary               = s.LightDark(s.Hex("#5b5d72"), s.Hex("#c3c5dd"))
+	SecondaryContent        = s.LightDark(s.Hex("#ffffff"), s.Hex("#2d2f42"))
+	Accent                  = s.LightDark(s.Hex("#6d5966"), s.Hex("#d9bfcf"))
+	AccentContent           = s.LightDark(s.Hex("#ffffff"), s.Hex("#3a2b35"))
+	Neutral                 = s.LightDark(s.Hex("#e4e1e5"), s.Hex("#242326"))
+	NeutralContent          = s.LightDark(s.Hex("#2a2a2d"), s.Hex("#c8c5ca"))
+	Info                    = s.LightDark(s.Hex("#2d5f79"), s.Hex("#a1cce8"))
+	InfoContent             = s.LightDark(s.Hex("#ffffff"), s.Hex("#171618"))
+	Success                 = s.LightDark(s.Hex("#315936"), s.Hex("#a8d1a8"))
+	SuccessContent          = s.LightDark(s.Hex("#ffffff"), s.Hex("#171618"))
+	Warning                 = s.LightDark(s.Hex("#6f4800"), s.Hex("#fdba55"))
+	WarningContent          = s.LightDark(s.Hex("#ffffff"), s.Hex("#171618"))
+	Error                   = s.LightDark(s.Hex("#9f352d"), s.Hex("#ffb4ab"))
+	ErrorContent            = s.LightDark(s.Hex("#ffffff"), s.Hex("#171618"))
 
-	// Field and card tones.
-	FieldFill      = s.LightDark(s.Hex("#efeaf0"), s.Hex("#232326"))
-	FieldFillHover = s.LightDark(s.Hex("#eae4eb"), s.Hex("#28282c"))
-	FieldFillFocus = s.LightDark(s.Hex("#e4dee6"), s.Hex("#2d2d32"))
+	// Field and card tones. FieldFill steps a tone below CardBg in both
+	// themes so a field reads on a card; in light it must clear CardBg's
+	// #efebf0, not match it.
+	FieldFill      = s.LightDark(s.Hex("#e4dfe7"), s.Hex("#232326"))
+	FieldFillHover = s.LightDark(s.Hex("#ded8e2"), s.Hex("#28282c"))
+	FieldFillFocus = s.LightDark(s.Hex("#d8d1dd"), s.Hex("#2d2d32"))
 	FieldLine      = s.LightDark(s.Hex("#cbc5cc"), s.Hex("#3c3c40"))
 	Raised         = s.LightDark(s.Hex("#efebf0"), s.Hex("#232326"))
 	RaisedHover    = s.LightDark(s.Hex("#e9e4eb"), s.Hex("#2a2a2e"))

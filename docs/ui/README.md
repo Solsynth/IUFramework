@@ -295,6 +295,8 @@ moves code written for the `ui` before 1.0, whose views ran every frame.
 ## Status
 
 - [Progress bar](progress.md): work done so far.
+- [Outline spinner](outline-spinner.md): an arc lapping a surface's own
+  outline, for a loading pill or card.
 - [Spinner](spinner.md): spokes turning while work of unknown length goes
   on.
 - [Meter](meter.md): a value in a range, colored by its level.
