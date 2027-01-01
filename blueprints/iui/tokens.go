@@ -109,8 +109,6 @@ const (
 	FontLabelSize  float32 = 11
 	FontTitleSize  float32 = 24
 	FontMachine    float32 = 11.5
-	FontSans               = "Nunito, Noto Sans SC, sans-serif"
-	FontMono               = "IBM Plex Mono, monospace"
 	FocusRingWidth float32 = 2
 
 	// Frame geometry: the title bar's height, the icon rail's width next to
@@ -120,6 +118,13 @@ const (
 	RailWidth      float32 = 80
 	PageRadius     float32 = 16
 	HeaderHeight   float32 = 64
+)
+
+// Fonts and type roles. FontSans and FontMono are variables so an app can
+// supply its own families before calling Rebuild.
+var (
+	FontSans = "Nunito, Noto Sans SC, sans-serif"
+	FontMono = "IBM Plex Mono, monospace"
 )
 
 // Type roles from the IslandUI guideline.
