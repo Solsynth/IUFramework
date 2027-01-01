@@ -25,6 +25,47 @@ func darkPixels(img image.Image) int {
 	return n
 }
 
+func iconImage(ic iui.Icon) image.Image {
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Of(
+			s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background),
+			s.Align(s.Center), s.Justify(s.Center),
+		)).Children(func() {
+			ic.Element(64)
+		})
+	}, 96, 96)
+	defer tt.Close()
+	return tt.Image()
+}
+
+func samePixels(a, b image.Image) bool {
+	if a.Bounds() != b.Bounds() {
+		return false
+	}
+	for y := a.Bounds().Min.Y; y < a.Bounds().Max.Y; y++ {
+		for x := a.Bounds().Min.X; x < a.Bounds().Max.X; x++ {
+			if a.At(x, y) != b.At(x, y) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func TestDefaultIconShapeIsRounded(t *testing.T) {
+	unfilled := iui.GlyphIcon(icons.MaterialSettings)
+	if !samePixels(iconImage(unfilled), iconImage(unfilled.Shape(icons.Rounded))) {
+		t.Error("unfilled icon does not draw in the Rounded shape by default")
+	}
+	if samePixels(iconImage(unfilled), iconImage(unfilled.Shape(icons.Outlined))) {
+		t.Error("unfilled icon draws in the Outlined shape, want Rounded by default")
+	}
+	filled := iui.FilledGlyphIcon(icons.MaterialStar)
+	if !samePixels(iconImage(filled), iconImage(filled.Shape(icons.Rounded))) {
+		t.Error("filled icon does not draw in the Rounded shape by default")
+	}
+}
+
 func TestGlyphIconFilledVariantDrawsMoreInk(t *testing.T) {
 	render := func(ic iui.Icon) int {
 		tt := ui.NewTester(func() {

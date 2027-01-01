@@ -9,7 +9,7 @@ import (
 // The blueprint's icons are Google Material Symbols, drawn from the fonts
 // of package icons instead of per-icon SVGs: the Outlined, Rounded and
 // Sharp shapes, each in FILL 0 and FILL 1, at the library's 24px optical
-// size and 400 weight. Outlined FILL 0 is the default; Icon.Shape picks the
+// size and 400 weight. Rounded FILL 0 is the default; Icon.Shape picks the
 // shape and the filled glyphs use FILL 1. Package icons generates each
 // icon's codepoint from the fonts' own tables. The glyphs draw in the text
 // color, as text does, so a component's TextColor styles them too.
@@ -49,7 +49,8 @@ func (ic Icon) Empty() bool { return ic.empty() }
 func (ic Icon) family() string { return ic.shape.Family(ic.filled) }
 
 // Shape returns ic drawn in Material Symbols' shape: icons.Outlined,
-// icons.Rounded or icons.Sharp. Filled icons stay filled.
+// icons.Rounded or icons.Sharp. Icons are Rounded by default; filled icons
+// stay filled.
 func (ic Icon) Shape(shape icons.Shape) Icon {
 	ic.shape = shape
 	return ic
@@ -79,18 +80,21 @@ func iconFunc(get func() Icon, size float32) ui.Element {
 	return el.AccessHidden(true)
 }
 
-// GlyphIcon returns the outlined Material Symbol of glyph, one of the
-// icons.Material… codepoints, in the Outlined shape, for components taking
-// an Icon.
-func GlyphIcon(glyph rune) Icon { return Icon{glyph: glyph} }
+// GlyphIcon returns the unfilled Material Symbol of glyph, one of the
+// icons.Material… codepoints, in the default Rounded shape, for components
+// taking an Icon. Call Icon.Shape for another shape.
+func GlyphIcon(glyph rune) Icon { return Icon{glyph: glyph, shape: icons.Rounded} }
 
-// FilledGlyphIcon returns the same glyph from the FILL 1 fonts.
-func FilledGlyphIcon(glyph rune) Icon { return Icon{glyph: glyph, filled: true} }
+// FilledGlyphIcon returns the same glyph in the default Rounded shape from
+// the FILL 1 fonts.
+func FilledGlyphIcon(glyph rune) Icon {
+	return Icon{glyph: glyph, filled: true, shape: icons.Rounded}
+}
 
-// materialIcon returns an outlined Material Symbol.
+// materialIcon returns an unfilled Material Symbol.
 func materialIcon(glyph rune) Icon { return GlyphIcon(glyph) }
 
-// materialFilledIcon returns a Material Symbol from the FILL 1 font.
+// materialFilledIcon returns a Material Symbol from the FILL 1 fonts.
 func materialFilledIcon(glyph rune) Icon { return FilledGlyphIcon(glyph) }
 
 var (
