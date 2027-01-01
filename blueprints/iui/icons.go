@@ -219,6 +219,27 @@ var (
 	LightbulbIcon            = materialIcon(icons.MaterialLightbulb)
 	QuestionMarkIcon         = materialIcon(icons.MaterialQuestionMark)
 
+	// Music library and playback glyphs.
+	LibraryMusicIcon        = materialIcon(icons.MaterialLibraryMusic)
+	AlbumIcon               = materialIcon(icons.MaterialAlbum)
+	PlayArrowIcon           = materialIcon(icons.MaterialPlayArrow)
+	SkipNextIcon            = materialIcon(icons.MaterialSkipNext)
+	SkipPreviousIcon        = materialIcon(icons.MaterialSkipPrevious)
+	RepeatIcon              = materialIcon(icons.MaterialRepeat)
+	RepeatOneIcon           = materialIcon(icons.MaterialRepeatOne)
+	QueueMusicIcon          = materialIcon(icons.MaterialQueueMusic)
+	LyricsIcon              = materialIcon(icons.MaterialLyrics)
+	VolumeUpIcon            = materialIcon(icons.MaterialVolumeUp)
+	VolumeOffIcon           = materialIcon(icons.MaterialVolumeOff)
+	DownloadDoneIcon        = materialIcon(icons.MaterialDownloadDone)
+	DevicesIcon             = materialIcon(icons.MaterialDevices)
+	PlaylistAddIcon         = materialIcon(icons.MaterialPlaylistAdd)
+	WifiIcon                = materialIcon(icons.MaterialWifi)
+	WifiOffIcon             = materialIcon(icons.MaterialWifiOff)
+	EqualizerIcon           = materialIcon(icons.MaterialEqualizer)
+	BackupIcon              = materialIcon(icons.MaterialBackup)
+	PictureInPictureAltIcon = materialIcon(icons.MaterialPictureInPictureAlt)
+
 	// Chat and composer glyphs.
 	AddIcon        = materialIcon(icons.MaterialAdd)
 	InboxIcon      = materialIcon(icons.MaterialInbox)
