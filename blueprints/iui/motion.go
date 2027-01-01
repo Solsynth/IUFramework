@@ -103,6 +103,16 @@ var PaneMotion = ui.Animate(&ui.Transition{
 	Opacity:   true,
 })
 
+// DrawerMotion slides a modal navigation drawer in from its window edge along
+// EaseMorph and back out cleanly on dismiss.
+var DrawerMotion = ui.Animate(&ui.Transition{
+	Animation:    ui.Animation{Duration: DurationSlow, Ease: EaseMorph},
+	Pose:         true,
+	Opacity:      true,
+	ExitDuration: DurationBase,
+	ExitEase:     EaseIn,
+})
+
 var buttonMotion = ButtonMotion
 
 // fieldAnim is the field's change of state: the floating caption's rise and

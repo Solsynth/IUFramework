@@ -284,6 +284,7 @@ type tokenSet struct {
 	base100, base200, base300, baseContent, dim, faint, line, lineSoft s.Color
 	primary, primaryContent, primaryContainer, primaryContainerContent s.Color
 	secondary, secondaryContent                                        s.Color
+	secondaryContainer, secondaryContainerContent                      s.Color
 	accent, accentContent                                              s.Color
 	neutral, neutralContent                                            s.Color
 	info, infoContent, success, successContent                         s.Color
@@ -308,6 +309,7 @@ func init() {
 		primary: Primary, primaryContent: PrimaryContent,
 		primaryContainer: PrimaryContainer, primaryContainerContent: PrimaryContainerContent,
 		secondary: Secondary, secondaryContent: SecondaryContent,
+		secondaryContainer: SecondaryContainer, secondaryContainerContent: SecondaryContainerContent,
 		accent: Accent, accentContent: AccentContent,
 		neutral: Neutral, neutralContent: NeutralContent,
 		info: Info, infoContent: InfoContent,
@@ -347,15 +349,17 @@ func (t *Theme) tokens() tokenSet {
 		lineSoft:    pair(t.Ref.NeutralVariant.Tone(90), t.Ref.NeutralVariant.Tone(22)),
 
 		primary: pair(l.Primary, d.Primary), primaryContent: pair(l.OnPrimary, d.OnPrimary),
-		primaryContainer:        pair(l.PrimaryContainer, d.PrimaryContainer),
-		primaryContainerContent: pair(l.OnPrimaryContainer, d.OnPrimaryContainer),
-		secondary:               pair(l.Secondary, d.Secondary),
-		secondaryContent:        pair(l.OnSecondary, d.OnSecondary),
-		accent:                  pair(l.Tertiary, d.Tertiary),
-		accentContent:           pair(l.OnTertiary, d.OnTertiary),
-		neutral:                 pair(l.SurfaceContainerHighest, d.SurfaceContainerHighest),
-		neutralContent:          pair(t.Ref.Neutral.Tone(20), t.Ref.Neutral.Tone(85)),
-		info:                    stockTokens.info, infoContent: stockTokens.infoContent,
+		primaryContainer:          pair(l.PrimaryContainer, d.PrimaryContainer),
+		primaryContainerContent:   pair(l.OnPrimaryContainer, d.OnPrimaryContainer),
+		secondary:                 pair(l.Secondary, d.Secondary),
+		secondaryContent:          pair(l.OnSecondary, d.OnSecondary),
+		secondaryContainer:        pair(l.SecondaryContainer, d.SecondaryContainer),
+		secondaryContainerContent: pair(l.OnSecondaryContainer, d.OnSecondaryContainer),
+		accent:                    pair(l.Tertiary, d.Tertiary),
+		accentContent:             pair(l.OnTertiary, d.OnTertiary),
+		neutral:                   pair(l.SurfaceContainerHighest, d.SurfaceContainerHighest),
+		neutralContent:            pair(t.Ref.Neutral.Tone(20), t.Ref.Neutral.Tone(85)),
+		info:                      stockTokens.info, infoContent: stockTokens.infoContent,
 		success: stockTokens.success, successContent: stockTokens.successContent,
 		warning: stockTokens.warning, warningContent: stockTokens.warningContent,
 		err: pair(l.Error, d.Error), errContent: pair(l.OnError, d.OnError),
@@ -404,6 +408,7 @@ func ApplyTheme(t *Theme) {
 	Primary, PrimaryContent = tok.primary, tok.primaryContent
 	PrimaryContainer, PrimaryContainerContent = tok.primaryContainer, tok.primaryContainerContent
 	Secondary, SecondaryContent = tok.secondary, tok.secondaryContent
+	SecondaryContainer, SecondaryContainerContent = tok.secondaryContainer, tok.secondaryContainerContent
 	Accent, AccentContent = tok.accent, tok.accentContent
 	Neutral, NeutralContent = tok.neutral, tok.neutralContent
 	Info, InfoContent = tok.info, tok.infoContent
