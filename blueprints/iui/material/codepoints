@@ -199,3 +199,12 @@ weather_snowy e2cd
 workspace_premium e7af
 zoom_in e8ff
 zoom_out e900
+call e0b0
+call_end e0b1
+mic e029
+mic_off e02b
+videocam e04b
+videocam_off e04c
+forum e0bf
+swap_vert e8d5
+home e88a
