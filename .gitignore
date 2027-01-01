@@ -22,3 +22,6 @@ zig-out/
 # What Zig 0.16 fetches into the packages of native libraries.
 zig-pkg/
 .zig-cache/
+
+# The media plugin's built libraries, published as release assets.
+plugins/media/build/

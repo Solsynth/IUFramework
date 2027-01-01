@@ -168,6 +168,9 @@ components, from buttons to tables.
   Sparkle, which checks for updates and offers to install them.
 - [Terminal](plugins/terminal.md): a terminal for native UI, which runs
   the shell or any program with Ghostty's terminal emulator.
+- [Media](plugins/media.md): metadata and JPEG thumbnails of local video
+  and audio files, for uploads, with a decode-only FFmpeg in a native
+  library.
 - [Glass](plugins/glass.md): Liquid Glass for native UI, as macOS draws
   it, on every platform, with macOS's scroll edges and backdrop blurs.
 - [Game](plugins/game.md): what games need beyond what apps do, opt-in:
