@@ -53,16 +53,16 @@ private class AndroidLiveKitRoom(private val room: LKRoom) : Room {
         scope.launch {
             room.events.collect { ev ->
                 when (ev) {
-                    is RoomEvent.Connected -> eventFlow.tryEmit(emptyEvent(EventKind.CONNECTED, state = "connected"))
-                    is RoomEvent.Reconnecting -> eventFlow.tryEmit(emptyEvent(EventKind.RECONNECTING, state = "reconnecting"))
-                    is RoomEvent.Reconnected -> eventFlow.tryEmit(emptyEvent(EventKind.RECONNECTED, state = "connected"))
+                    is RoomEvent.Connected -> eventFlow.tryEmit(emptyEvent(EventKind.EVENT_CONNECTED, state = "connected"))
+                    is RoomEvent.Reconnecting -> eventFlow.tryEmit(emptyEvent(EventKind.EVENT_RECONNECTING, state = "reconnecting"))
+                    is RoomEvent.Reconnected -> eventFlow.tryEmit(emptyEvent(EventKind.EVENT_RECONNECTED, state = "connected"))
                     is RoomEvent.Disconnected -> eventFlow.tryEmit(
-                        emptyEvent(EventKind.DISCONNECTED, state = "disconnected", reason = ev.reason.name)
+                        emptyEvent(EventKind.EVENT_DISCONNECTED, state = "disconnected", reason = ev.reason.name)
                     )
                     is RoomEvent.ParticipantConnected -> {
                         val p = ev.participant
                         eventFlow.tryEmit(
-                            emptyEvent(EventKind.PARTICIPANT_CONNECTED).copy(
+                            emptyEvent(EventKind.EVENT_PARTICIPANT_CONNECTED).copy(
                                 participantSID = p.sid.value,
                                 participantIdentity = p.identity?.value ?: "",
                                 participantName = p.name ?: "",
@@ -73,7 +73,7 @@ private class AndroidLiveKitRoom(private val room: LKRoom) : Room {
                     is RoomEvent.ParticipantDisconnected -> {
                         val p = ev.participant
                         eventFlow.tryEmit(
-                            emptyEvent(EventKind.PARTICIPANT_DISCONNECTED).copy(
+                            emptyEvent(EventKind.EVENT_PARTICIPANT_DISCONNECTED).copy(
                                 participantSID = p.sid.value,
                                 participantIdentity = p.identity?.value ?: "",
                                 participantName = p.name ?: ""
@@ -88,7 +88,7 @@ private class AndroidLiveKitRoom(private val room: LKRoom) : Room {
                             videoTracks[sid] = track
                         }
                         eventFlow.tryEmit(
-                            emptyEvent(EventKind.TRACK_SUBSCRIBED).copy(
+                            emptyEvent(EventKind.EVENT_TRACK_SUBSCRIBED).copy(
                                 participantIdentity = ev.participant.identity?.value ?: "",
                                 trackSID = sid,
                                 trackName = pub.name,
@@ -99,10 +99,10 @@ private class AndroidLiveKitRoom(private val room: LKRoom) : Room {
                         )
                     }
                     is RoomEvent.TrackUnsubscribed -> {
-                        val pub = ev.publication
+                        val pub = ev.publications
                         videoTracks.remove(pub.sid)
                         eventFlow.tryEmit(
-                            emptyEvent(EventKind.TRACK_UNSUBSCRIBED).copy(
+                            emptyEvent(EventKind.EVENT_TRACK_UNSUBSCRIBED).copy(
                                 participantIdentity = ev.participant.identity?.value ?: "",
                                 trackSID = pub.sid,
                                 trackName = pub.name,
@@ -114,7 +114,7 @@ private class AndroidLiveKitRoom(private val room: LKRoom) : Room {
                     is RoomEvent.TrackMuted -> {
                         val pub = ev.publication
                         eventFlow.tryEmit(
-                            emptyEvent(EventKind.TRACK_MUTED).copy(
+                            emptyEvent(EventKind.EVENT_TRACK_MUTED).copy(
                                 participantIdentity = ev.participant.identity?.value ?: "",
                                 trackSID = pub.sid,
                                 trackName = pub.name,
@@ -127,7 +127,7 @@ private class AndroidLiveKitRoom(private val room: LKRoom) : Room {
                     is RoomEvent.TrackUnmuted -> {
                         val pub = ev.publication
                         eventFlow.tryEmit(
-                            emptyEvent(EventKind.TRACK_UNMUTED).copy(
+                            emptyEvent(EventKind.EVENT_TRACK_UNMUTED).copy(
                                 participantIdentity = ev.participant.identity?.value ?: "",
                                 trackSID = pub.sid,
                                 trackName = pub.name,
@@ -139,14 +139,14 @@ private class AndroidLiveKitRoom(private val room: LKRoom) : Room {
                     }
                     is RoomEvent.ActiveSpeakersChanged -> {
                         eventFlow.tryEmit(
-                            emptyEvent(EventKind.ACTIVE_SPEAKERS_CHANGED).copy(
+                            emptyEvent(EventKind.EVENT_ACTIVE_SPEAKERS_CHANGED).copy(
                                 activeSpeakers = ev.speakers.mapNotNull { it.identity?.value }
                             )
                         )
                     }
                     is RoomEvent.DataReceived -> {
                         eventFlow.tryEmit(
-                            emptyEvent(EventKind.DATA_RECEIVED).copy(
+                            emptyEvent(EventKind.EVENT_DATA_RECEIVED).copy(
                                 participantIdentity = ev.participant?.identity?.value ?: "",
                                 dataTopic = ev.topic ?: "",
                                 dataPayload = ev.data,
@@ -178,7 +178,8 @@ private class AndroidLiveKitRoom(private val room: LKRoom) : Room {
             position = if (front) CameraPosition.FRONT else CameraPosition.BACK,
             captureParams = VideoCaptureParameter(width.toInt(), height.toInt(), fps.toInt())
         )
-        room.localParticipant.setCameraEnabled(enabled, opts)
+        room.videoTrackCaptureDefaults = opts
+        room.localParticipant.setCameraEnabled(enabled)
     }
 
     override suspend fun setScreenShareEnabled(enabled: Boolean, includeAudio: Boolean) {
@@ -202,7 +203,7 @@ private class AndroidLiveKitRoom(private val room: LKRoom) : Room {
             data = payload,
             reliability = rel,
             topic = topic.ifEmpty { null },
-            identities = destinations.ifEmpty { null }
+            identities = destinations.ifEmpty { null }?.map { LKParticipant.Identity(it) }
         )
     }
 
@@ -232,7 +233,7 @@ private class AndroidLiveKitRoom(private val room: LKRoom) : Room {
             i420.release()
             trySend(
                 RawVideoFrame(
-                    format = PixelFormat.I420,
+                    format = PixelFormat.FORMAT_I420,
                     width = w.toLong(),
                     height = h.toLong(),
                     rotation = frame.rotation.toLong(),
@@ -281,7 +282,6 @@ private fun trackSourceString(s: Track.Source): String = when (s) {
     Track.Source.MICROPHONE -> "microphone"
     Track.Source.CAMERA -> "camera"
     Track.Source.SCREEN_SHARE -> "screen_share"
-    Track.Source.SCREEN_SHARE_AUDIO -> "screen_share_audio"
     else -> "unknown"
 }
 
