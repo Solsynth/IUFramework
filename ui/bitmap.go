@@ -68,11 +68,19 @@ func weakOf[T any, P interface {
 // Unlike DecodeBitmap it does not keep data, so that its bitmap holds
 // only its pixels, and ReleasePixels leaves them.
 func DecodeBitmapScaled(data []byte, maxSide int) (*Bitmap, error) {
+	s, err := decodeScaled(data, maxSide)
+	if err != nil {
+		return nil, err
+	}
+	return &Bitmap{img: s, w: s.W, h: s.H}, nil
+}
+
+func decodeScaled(data []byte, maxSide int) (*scene.Image, error) {
 	if pngTooShort(data) {
 		return nil, png.FormatError("not enough pixel data")
 	}
 	if s, ok := decodeBitmapScaledPNG(data, maxSide); ok {
-		return &Bitmap{img: s, w: s.W, h: s.H}, nil
+		return s, nil
 	}
 	img, err := decodeRegistered(data)
 	if err != nil {
@@ -84,7 +92,18 @@ func DecodeBitmapScaled(data []byte, maxSide int) (*Bitmap, error) {
 	if o := exifOrientation(data); o > 1 {
 		s = orient(s, o)
 	}
-	return &Bitmap{img: s, w: s.W, h: s.H}, nil
+	return s, nil
+}
+
+// DecodeImageScaled decodes as DecodeBitmapScaled, returning the picture as
+// an image.Image for Bitmap.ReleasePixelsWith's restore. Decode it again
+// when a renderer needs the bitmap's pixels after they were dropped.
+func DecodeImageScaled(data []byte, maxSide int) (image.Image, error) {
+	s, err := decodeScaled(data, maxSide)
+	if err != nil {
+		return nil, err
+	}
+	return &image.RGBA{Pix: s.Pix, Stride: 4 * s.W, Rect: image.Rect(0, 0, s.W, s.H)}, nil
 }
 
 // ImageSize returns the size Image shows src at by default, in DIPs: a

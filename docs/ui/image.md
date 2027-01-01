@@ -61,7 +61,9 @@ list of thumbnails, `ui.DecodeBitmapScaled(data, maxSide)` keeps no more
 than the thumbnails' pixels. Once a bitmap has shown, `ReleasePixels`
 drops its pixels in memory, which the GPU holds, and makes them again
 when something needs them; `ReleasePixelsWith(restore)` does so for a
-bitmap the app decodes again itself (see [Drawing](drawing.md)).
+bitmap the app decodes again itself (see [Drawing](drawing.md));
+`DecodeImageScaled` is the same scaled decode returning an `image.Image`
+to restore from.
 
 `Update` shows another picture in a bitmap, for one that changes as video
 does. Of the same size, it reuses the bitmap's texture and repaints every
@@ -250,14 +252,21 @@ as a backdrop behind a contained picture, and `netimage.DecodeBlurhash(hash)`
 decodes one to a bitmap.
 
 Pictures stay in memory while there is room and on disk across runs, as
-their servers' caching headers say. `MaxSide` bounds the bitmap kept: give
+their servers' caching headers say. `Image` picks the bitmap's resolution
+from the region it shows in and the display's pixel scale, rounded up to a
+common step and bounded by `MaxSide`; once shown, its CPU pixels are
+released while the GPU texture stays, and decoded again if a renderer needs
+them. `netimage.SetMinFreshness` raises the shortest time a picture on disk
+is trusted, for servers whose picture URLs never change but whose headers
+carry a short lifetime; `no-cache` responses still ask every time and
+`no-store` responses are never kept. `MaxSide` bounds the bitmap kept: give
 about what it shows at, so a list of thumbnails does not hold full-size
-photos. Animated GIFs play while `Image` shows them; `netimage.Load`
-returns a `ui.Reader[ui.ImageSource]` to draw a picture another way (a GIF's
-first frame), `netimage.Preload` downloads ahead, `netimage.Forget` and
+photos. Animated GIFs play while `Image` shows them; `netimage.Load` returns
+a `ui.Reader[ui.ImageSource]` to draw a picture another way (a GIF's first
+frame), `netimage.Preload` downloads ahead, `netimage.Forget` and
 `netimage.Clear` evict cached entries, and `netimage.SetClient` sets the
-HTTP client. By default `ui/netimage` fetches only `http` and `https`
-URLs on public addresses (refusing loopback, private, link-local,
+HTTP client. By default `ui/netimage` fetches only `http` and `https` URLs
+on public addresses (refusing loopback, private, link-local,
 multicast, unspecified and CGNAT addresses, as well as `https`-to-`http`
 redirects) through the system's proxy; call `netimage.SetClient` to
 reach a local or private server or to customize authentication and

@@ -3,11 +3,14 @@
 //	netimage.Image("https://example.com/cat.jpg").Style(s.Width(80), s.Height(80), s.Radius(8))
 //
 // It is what a feed, a chat or a shop needs of every picture: while it comes a
-// placeholder holds its place; once it came it fades in. Pictures stay in memory
-// as long as there is room, and on disk across runs, as their servers' caching
-// headers say, so a list scrolled back shows them at once and a phone offline
-// shows what it had. What's on screen downloads before what a fling left behind,
-// which doesn't download at all if it's gone by its turn.
+// placeholder holds its place; once it came it fades in. Image picks a
+// bitmap's resolution from the size it shows at and the display's pixel scale,
+// within MaxSide. Pictures stay in memory as long as there is room, and on disk
+// across runs, as their servers' caching headers say, so a list scrolled back
+// shows them at once and a phone offline shows what it had. Once shown, a
+// bitmap's CPU pixels are released while its GPU texture stays. What's on screen
+// downloads before what a fling left behind, which doesn't download at all if
+// it's gone by its turn.
 package netimage
 
 import (
@@ -48,9 +51,11 @@ type Options struct {
 	// Fit says how it fills its element; Cover by default.
 	Fit ui.Fit
 	// MaxSide bounds the longest side of the bitmap kept, in pixels; by
-	// default 2048. Give about what it shows at, on a screen of 3 pixels per
-	// DIP: a list of 80 DIP thumbnails holds 240, not a phone's 4000 pixel
-	// photos.
+	// default 2048. Image picks a side from the region it shows in and the
+	// display's pixel scale, rounded up to a common step and no more than
+	// MaxSide; Load uses MaxSide as given. Give about what it shows at, on a
+	// screen of 3 pixels per DIP: a list of 80 DIP thumbnails holds 240,
+	// not a phone's 4000 pixel photos.
 	MaxSide int
 	// NoFade shows it at once.
 	NoFade bool
@@ -79,13 +84,55 @@ func Image(url string, o ...Options) ui.Element {
 	if !fill.IsSet() {
 		fill = style.Palette.Border
 	}
-	k := side(opt.MaxSide)
+	root := ui.Box().BaseStyle(style.Overflow(style.Clip)).Role(ui.RoleImage)
+	// Pick the bitmap's side once the layout gives the region it shows in,
+	// so a picture is no larger than the screen shows it at, whatever
+	// MaxSide allows.
+	sized := ui.NewSignal(0)
+	ui.AfterFrame(func() {
+		if sized.Peek() != 0 {
+			return
+		}
+		r := root.Bounds()
+		if r.W <= 0 || r.H <= 0 {
+			// No region to fit: keep the explicit bound, as before.
+			sized.Set(side(opt.MaxSide))
+			return
+		}
+		scale := c.Scale().Peek() * c.Zoom()
+		if scale <= 0 {
+			scale = 1
+		}
+		if k := autoSide(r, scale, fit, opt.MaxSide); k > 0 {
+			sized.Set(k)
+		}
+	})
+	root.Children(func() {
+		ui.DynamicOn(sized.Get, func(k int) {
+			if k == 0 {
+				placeholder(fill, opt.Blurhash)
+				return
+			}
+			showImage(c, url, opt, fit, fill, k)
+		})
+	})
+	return root
+}
+
+func placeholder(fill style.Color, blurhash string) {
+	ph := ui.Box().Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(fill))
+	if blurhash != "" {
+		ph.Children(func() { BlurhashImage(blurhash) })
+	}
+}
+
+func showImage(c *ui.Context, url string, opt Options, fit ui.Fit, fill style.Color, k int) {
+	opt.MaxSide = k
 	src := Load(url, opt)
 	// came is when the picture came, for its fade; opacity how far in it
 	// is.
 	var came time.Time
 	opacity := ui.NewSignal(float32(1)).OwnedWrite() // written as the image shows
-	root := ui.Box().BaseStyle(style.Overflow(style.Clip)).Role(ui.RoleImage)
 	// stop cancels the fade's next step, as the image goes.
 	stop := func() {}
 	var fade func()
@@ -100,30 +147,24 @@ func Image(url string, o ...Options) ui.Element {
 		stop = c.After(16*time.Millisecond, fade)
 	}
 	ui.OnCleanup(func() { stop() })
-	root.Children(func() {
-		ui.Show(func() bool { return src.Get() == nil }, func() {
-			ph := ui.Box().Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(fill))
-			if opt.Blurhash != "" {
-				ph.Children(func() { BlurhashImage(opt.Blurhash) })
-			}
-		}, func() {
-			s := ui.Untrack(src.Get)
-			if age := shared.age(url, k); !opt.NoFade && age >= 0 && age < fadeTime {
-				came = c.Now().Add(-age)
-				opacity.Set(0)
-				stop = c.After(16*time.Millisecond, fade)
-			}
-			styleFill := style.Dynamic(func() style.Attr {
-				return style.Of(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Opacity(opacity.Get()))
-			})
-			if player := shared.player(url, k); player != nil {
-				ui.Video(player).Fit(fit).Style(styleFill)
-				return
-			}
-			ui.Image(func() ui.ImageSource { return s }).Fit(fit).Style(styleFill)
+	ui.Show(func() bool { return src.Get() == nil }, func() {
+		placeholder(fill, opt.Blurhash)
+	}, func() {
+		s := ui.Untrack(src.Get)
+		if age := shared.age(url, k); !opt.NoFade && age >= 0 && age < fadeTime {
+			came = c.Now().Add(-age)
+			opacity.Set(0)
+			stop = c.After(16*time.Millisecond, fade)
+		}
+		styleFill := style.Dynamic(func() style.Attr {
+			return style.Of(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Opacity(opacity.Get()))
 		})
+		if player := shared.player(url, k); player != nil {
+			ui.Video(player).Fit(fit).Style(styleFill)
+			return
+		}
+		ui.Image(func() ui.ImageSource { return s }).Fit(fit).Style(styleFill)
 	})
-	return root
 }
 
 // Load returns a signal of the picture at url, nil until it comes, to draw
@@ -139,7 +180,8 @@ func Load(url string, o ...Options) ui.Reader[ui.ImageSource] {
 	var out *ui.Signal[ui.ImageSource]
 	w := &waiter{}
 	alive := true
-	retry := func() {} // cancels the next ask
+	retry := func() {}       // cancels the next ask
+	releaseStop := func() {} // cancels the release of the CPU pixels
 	// failed asks again once it may be asked again.
 	var ask func()
 	failed := func(err error) {
@@ -147,6 +189,16 @@ func Load(url string, o ...Options) ui.Reader[ui.ImageSource] {
 			retry()
 			retry = c.After(retryAfter, ask)
 		}
+	}
+	release := func(src ui.ImageSource) {
+		r := shared.releaseFunc(url, k, src)
+		if r == nil {
+			return
+		}
+		releaseStop()
+		// Once it has shown and faded in: the GPU keeps its texture, and
+		// the CPU pixels can be dropped until something needs them.
+		releaseStop = c.After(fadeTime, r)
 	}
 	// ask runs as a handler does, after the view is made: it writes.
 	ask = func() {
@@ -163,6 +215,7 @@ func Load(url string, o ...Options) ui.Reader[ui.ImageSource] {
 		retry = func() {}
 		if src != nil {
 			out.Set(src)
+			release(src)
 		} else {
 			failed(err)
 		}
@@ -174,10 +227,13 @@ func Load(url string, o ...Options) ui.Reader[ui.ImageSource] {
 	out = ui.NewSignal(src)
 	if src == nil {
 		failed(err)
+	} else {
+		release(src)
 	}
 	ui.OnCleanup(func() {
 		alive = false
 		retry()
+		releaseStop()
 		shared.leave(url, k, w)
 	})
 	return out
@@ -189,6 +245,43 @@ func side(maxSide int) int {
 		return defaultSide
 	}
 	return maxSide
+}
+
+// autoSide picks the bitmap side for a picture shown in box DIPs at
+// pixelScale pixels per DIP, rounded up to a common step and no more than
+// MaxSide allows.
+func autoSide(box ui.Rect, pixelScale float32, fit ui.Fit, maxSide int) int {
+	limit := side(maxSide)
+	if fit == ui.NaturalSize || box.W <= 0 || box.H <= 0 {
+		return limit
+	}
+	long := max(box.W, box.H)
+	need := float64(long) * float64(pixelScale)
+	if fit == ui.ScaleDown {
+		// ScaleDown shows a small bitmap at its own pixel size: keep the
+		// box's DIPs so shrinking it doesn't change the layout.
+		need = math.Max(need, float64(long))
+	}
+	if need < 1 {
+		need = 1
+	}
+	if need >= float64(limit) {
+		return limit
+	}
+	want := int(math.Ceil(need))
+	for _, step := range sideSteps {
+		if step >= want {
+			want = step
+			break
+		}
+	}
+	if want > limit {
+		want = limit
+	}
+	if want < 1 {
+		want = 1
+	}
+	return want
 }
 
 // waiter is a view waiting for a picture, which fn tells it came, from any
@@ -225,6 +318,21 @@ func SetClient(c *http.Client) {
 	shared.client = c
 }
 
+// SetMinFreshness sets the shortest time a picture on disk is trusted without
+// asking the server, even when the response's Cache-Control or Expires says
+// less. Zero, the default, follows the response's headers. A no-cache response
+// still asks every time and a no-store response is still never kept. Use it
+// for servers whose picture URLs never change but whose headers carry a short
+// lifetime, as drive files do.
+func SetMinFreshness(d time.Duration) {
+	if d < 0 {
+		d = 0
+	}
+	shared.mu.Lock()
+	defer shared.mu.Unlock()
+	shared.minFresh = d
+}
+
 const (
 	fadeTime    = 180 * time.Millisecond
 	defaultSide = 2048
@@ -250,6 +358,10 @@ const (
 	defaultFresh = 7 * 24 * time.Hour
 )
 
+// sideSteps are the sides automatic optimization decodes at, coarse so that
+// views of a similar size share one bitmap.
+var sideSteps = [...]int{16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048}
+
 // key names a picture at a size, in memory.
 type key struct {
 	url  string
@@ -262,6 +374,10 @@ type entry struct {
 	player *ui.VideoPlayer
 	size   int64
 	err    error
+	// release drops the bitmap's CPU pixels once a view has shown it;
+	// released records that it did.
+	release  func()
+	released bool
 	// used is its last showing, came when it came to memory, failed when it
 	// last failed.
 	used, came, failed time.Time
@@ -283,6 +399,7 @@ type cache struct {
 	running   int
 	held      int64
 	client    *http.Client
+	minFresh  time.Duration
 	dir       string
 	pruned    bool
 	tmpSeq    uint64
@@ -347,6 +464,25 @@ func (m *cache) player(url string, side int) *ui.VideoPlayer {
 		return e.player
 	}
 	return nil
+}
+
+// releaseFunc returns how to drop the CPU pixels of src once it has shown,
+// nil for a picture with nothing to drop.
+func (m *cache) releaseFunc(url string, side int, src ui.ImageSource) func() {
+	b, ok := src.(*ui.Bitmap)
+	if !ok || b == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e := m.entries[key{url, side}]
+	if e == nil || e.release == nil || e.released {
+		return nil
+	}
+	if eb, ok := e.src.(*ui.Bitmap); !ok || eb != b {
+		return nil
+	}
+	return e.release
 }
 
 // age returns how long ago the picture came, -1 for long enough not to
@@ -433,11 +569,14 @@ func (m *cache) bring(e *entry) {
 	var src ui.ImageSource
 	var player *ui.VideoPlayer
 	size := int64(0)
+	var decoded []byte
 	if err == nil && !e.preload {
+		decoded = r.data
 		src, player, size, err = safeDecode(r.data, e.key.side)
 		if err != nil && r.fallback != nil {
 			// A 200 of what's no picture, as a captive portal's page: what it
 			// had stands.
+			decoded = r.fallback
 			src, player, size, err = safeDecode(r.fallback, e.key.side)
 			r.store = nil
 		} else if err != nil && r.fromDisk {
@@ -472,6 +611,21 @@ func (m *cache) bring(e *entry) {
 	default:
 		e.src, e.player, e.err, e.size = src, player, nil, size
 		e.came, e.fresh = now, r.fromDisk && now.Sub(e.used) < 50*time.Millisecond
+		e.release = nil
+		if b, ok := src.(*ui.Bitmap); ok && b != nil && decoded != nil {
+			side, data := e.key.side, decoded
+			var once sync.Once
+			e.release = func() {
+				once.Do(func() {
+					m.mu.Lock()
+					e.released = true
+					m.mu.Unlock()
+					b.ReleasePixelsWith(func() (image.Image, error) {
+						return ui.DecodeImageScaled(data, side)
+					})
+				})
+			}
+		}
 		m.held += size
 		m.evictLocked(e)
 	}
@@ -676,7 +830,7 @@ func (m *cache) fetch(rawURL string) (fetched, error) {
 		return fetched{}, err
 	}
 	m.mu.Lock()
-	client := m.client
+	client, minFresh := m.client, m.minFresh
 	m.mu.Unlock()
 	if client == nil {
 		if err := validateURL(u); err != nil {
@@ -732,7 +886,7 @@ func (m *cache) fetch(rawURL string) (fetched, error) {
 		h.Set("Cache-Control", meta.CacheControl)
 		h.Set("Expires", meta.Expires)
 		maps.Copy(h, res.Header)
-		next := m.metadataOf(&http.Response{Header: h})
+		next := m.metadataOf(&http.Response{Header: h}, minFresh)
 		stale.store = func(e *entry) {
 			m.place(e, func() { m.writeMeta(metaPath, next) })
 		}
@@ -755,7 +909,7 @@ func (m *cache) fetch(rawURL string) (fetched, error) {
 	}
 	r := fetched{data: data, fallback: cached}
 	if body != "" && !noStore(res) {
-		meta := m.metadataOf(res)
+		meta := m.metadataOf(res, minFresh)
 		r.store = func(e *entry) { m.store(e, body, metaPath, data, meta) }
 	}
 	return r, nil
@@ -776,19 +930,20 @@ func noStore(res *http.Response) bool {
 }
 
 // metadataOf reads Cache-Control's max-age and no-cache, then Expires, which
-// is past when it's no date, as "0".
-func (m *cache) metadataOf(res *http.Response) metadata {
+// is past when it's no date, as "0". minFresh, from SetMinFreshness, raises
+// the lifetime except for no-cache.
+func (m *cache) metadataOf(res *http.Response, minFresh time.Duration) metadata {
 	meta := metadata{
 		ETag: res.Header.Get("ETag"), LastModified: res.Header.Get("Last-Modified"),
 		CacheControl: cacheControl(res), Expires: res.Header.Get("Expires"),
 	}
 	now := m.now()
 	fresh := defaultFresh
-	found := false
+	found, noCache := false, false
 	for part := range strings.SplitSeq(cacheControl(res), ",") {
 		part = strings.TrimSpace(part)
 		if part == "no-cache" {
-			fresh, found = 0, true
+			fresh, found, noCache = 0, true, true
 			break
 		}
 		if v, ok := strings.CutPrefix(part, "max-age="); ok {
@@ -810,6 +965,9 @@ func (m *cache) metadataOf(res *http.Response) metadata {
 		if t, err := http.ParseTime(v); err == nil {
 			fresh = t.Sub(now)
 		}
+	}
+	if !noCache && minFresh > fresh {
+		fresh = minFresh
 	}
 	meta.FreshUntil = now.Add(fresh)
 	return meta

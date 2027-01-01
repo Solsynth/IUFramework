@@ -176,6 +176,107 @@ func TestCacheHeaders(t *testing.T) {
 	}
 }
 
+// MinFreshness trusts what's on disk even when the server gave a shorter
+// lifetime, but no-cache still asks and no-store is still never kept.
+func TestMinFreshness(t *testing.T) {
+	data := picture(t, 8, 8)
+	for _, c := range []struct {
+		name   string
+		header http.Header
+		hits   int32 // after a restart an hour later
+		stored bool
+	}{
+		{"short max-age", http.Header{"Cache-Control": {"max-age=60"}}, 1, true},
+		{"max-age zero", http.Header{"Cache-Control": {"max-age=0"}}, 1, true},
+		{"Expires past", http.Header{"Expires": {"0"}}, 1, true},
+		{"nothing", http.Header{}, 1, true},
+		{"no-cache", http.Header{"Cache-Control": {"no-cache", "max-age=60"}}, 2, true},
+		{"no-store", http.Header{"Cache-Control": {"no-store", "max-age=60"}}, 2, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var hits atomic.Int32
+			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				hits.Add(1)
+				maps.Copy(w.Header(), c.header)
+				w.Write(data)
+			}))
+			defer s.Close()
+			m, clock := testCache(t)
+			m.minFresh = 24 * time.Hour
+			get(t, m, s.URL, 100)
+			idle(t, m)
+			body, _ := m.paths(s.URL)
+			if _, err := os.Stat(body); (err == nil) != c.stored {
+				t.Errorf("stored: %v, want %v", err == nil, c.stored)
+			}
+			next, c2 := testCache(t)
+			next.dir = m.dir
+			next.minFresh = 24 * time.Hour
+			*c2 = clock.Add(time.Hour)
+			get(t, next, s.URL, 100)
+			if hits.Load() != c.hits {
+				t.Errorf("%d requests, want %d", hits.Load(), c.hits)
+			}
+		})
+	}
+}
+
+// A revalidation that only refreshes the metadata still gets the raised
+// lifetime, for the next run too.
+func TestMinFreshnessOnNotModified(t *testing.T) {
+	data := picture(t, 8, 8)
+	var hits atomic.Int32
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("ETag", `"v1"`)
+		if r.Header.Get("If-None-Match") == `"v1"` {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("Cache-Control", "max-age=60")
+		w.Write(data)
+	}))
+	defer s.Close()
+	m, clock := testCache(t)
+	get(t, m, s.URL, 100)
+	idle(t, m)
+	next, c2 := testCache(t)
+	next.dir = m.dir
+	next.minFresh = 24 * time.Hour
+	*c2 = clock.Add(time.Hour)
+	get(t, next, s.URL, 100)
+	idle(t, next)
+	if hits.Load() != 2 {
+		t.Fatalf("after an hour: %d requests, want 2", hits.Load())
+	}
+	third, c3 := testCache(t)
+	third.dir = m.dir
+	*c3 = c2.Add(time.Hour)
+	get(t, third, s.URL, 100)
+	if hits.Load() != 2 {
+		t.Fatalf("an hour later: %d requests, want 2", hits.Load())
+	}
+}
+
+// SetMinFreshness treats a negative lifetime as zero.
+func TestSetMinFreshness(t *testing.T) {
+	shared.mu.Lock()
+	old := shared.minFresh
+	shared.mu.Unlock()
+	defer func() {
+		shared.mu.Lock()
+		shared.minFresh = old
+		shared.mu.Unlock()
+	}()
+	SetMinFreshness(-time.Second)
+	shared.mu.Lock()
+	got := shared.minFresh
+	shared.mu.Unlock()
+	if got != 0 {
+		t.Errorf("negative min freshness = %v, want 0", got)
+	}
+}
+
 // A 304 that repeats no Cache-Control or Expires leaves those the picture came
 // with; what it does say is taken.
 func TestNotModifiedKeepsHeaders(t *testing.T) {
@@ -282,6 +383,79 @@ func TestScales(t *testing.T) {
 	b := get(t, m, s.URL, 100).(*ui.Bitmap)
 	if w, h := b.Size(); w != 100 || h != 50 {
 		t.Errorf("scaled to %d×%d", w, h)
+	}
+}
+
+func TestAutoSide(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		box     ui.Rect
+		scale   float32
+		fit     ui.Fit
+		maxSide int
+		want    int
+	}{
+		{"small square", ui.Rect{W: 80, H: 80}, 1, ui.Cover, 0, 96},
+		{"retina", ui.Rect{W: 80, H: 80}, 2, ui.Cover, 0, 192},
+		{"wide box", ui.Rect{W: 200, H: 100}, 1, ui.Cover, 0, 256},
+		{"explicit cap", ui.Rect{W: 500, H: 500}, 2, ui.Cover, 300, 300},
+		{"scale down keeps dip side", ui.Rect{W: 80, H: 80}, 1, ui.ScaleDown, 0, 96},
+		{"natural size keeps cap", ui.Rect{W: 80, H: 80}, 2, ui.NaturalSize, 0, defaultSide},
+		{"no box keeps cap", ui.Rect{}, 2, ui.Cover, 300, 300},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := autoSide(c.box, c.scale, c.fit, c.maxSide); got != c.want {
+				t.Errorf("autoSide = %d, want %d", got, c.want)
+			}
+		})
+	}
+}
+
+// A view picks its bitmap from the region it shows in, and lets go of the
+// CPU pixels after showing them, still drawing after the GPU drops them.
+func TestImagePicksSideFromRegionAndReleases(t *testing.T) {
+	data := picture(t, 400, 200)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(data) }))
+	defer s.Close()
+	m, _ := testCache(t)
+	was := shared
+	shared = m
+	defer func() { shared = was }()
+	tt := ui.NewTester(func() {
+		Image(s.URL, Options{NoFade: true, MaxSide: 1000}).Style(style.Width(80), style.Height(80))
+	}, 80, 80)
+	defer tt.Close()
+	var side int
+	wait.Until(t, "the picture", func() bool {
+		tt.Frame()
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		for k, e := range m.entries {
+			if k.url == s.URL && e.src != nil {
+				side = k.side
+				return true
+			}
+		}
+		return false
+	})
+	if want := autoSide(ui.Rect{W: 80, H: 80}, 1, ui.Cover, 1000); side != want {
+		t.Fatalf("decoded at side %d, want %d", side, want)
+	}
+	tt.Advance(fadeTime + 10*time.Millisecond)
+	m.mu.Lock()
+	released := false
+	for k, e := range m.entries {
+		if k.url == s.URL && e.src != nil {
+			released = e.released
+		}
+	}
+	m.mu.Unlock()
+	if !released {
+		t.Fatal("CPU pixels were not released after showing")
+	}
+	tt.Frame()
+	if c := tt.Image().RGBAAt(40, 40); c.R != 200 || c.G != 100 {
+		t.Errorf("after release it shows %v", c)
 	}
 }
 
@@ -526,8 +700,10 @@ func TestViewGoneLeaves(t *testing.T) {
 	waiters := func() int {
 		shared.mu.Lock()
 		defer shared.mu.Unlock()
-		if e := shared.entries[key{s.URL + "/gone", defaultSide}]; e != nil {
-			return len(e.waiters)
+		for k, e := range shared.entries {
+			if k.url == s.URL+"/gone" {
+				return len(e.waiters)
+			}
 		}
 		return 0
 	}
@@ -820,7 +996,15 @@ func TestAnimatedGIFPlays(t *testing.T) {
 		c := px()
 		return c.R == 255 && c.G == 0
 	})
-	if m.player(s.URL, 100) == nil {
+	m.mu.Lock()
+	var got *ui.VideoPlayer
+	for k, e := range m.entries {
+		if k.url == s.URL && e.player != nil {
+			got = e.player
+		}
+	}
+	m.mu.Unlock()
+	if got == nil {
 		t.Fatal("the GIF has no player")
 	}
 	wait.Until(t, "the GIF's next frame", func() bool {

@@ -103,6 +103,30 @@ func TestReleasePixelsWithAScaledDecode(t *testing.T) {
 	}
 }
 
+// DecodeImageScaled gives the pixels DecodeBitmapScaled made, for restoring
+// a bitmap after its CPU pixels were dropped.
+func TestDecodeImageScaledRestores(t *testing.T) {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, stripedImage(1024, 600, 3, 1)); err != nil {
+		t.Fatal(err)
+	}
+	data := buf.Bytes()
+	bm, err := DecodeBitmapScaled(data, 256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := append([]byte(nil), bm.img.Pix...)
+	bm.ReleasePixelsWith(func() (image.Image, error) {
+		return DecodeImageScaled(data, 256)
+	})
+	if bm.img.Pix != nil {
+		t.Fatal("the bitmap kept its pixels")
+	}
+	if got := bm.img.Pixels(); !bytes.Equal(got, want) {
+		t.Error("DecodeImageScaled restored other pixels")
+	}
+}
+
 // A restore that fails, returns nothing, or returns an image of another
 // shape or smaller gives no pixels for that time, and the next try asks
 // again.
