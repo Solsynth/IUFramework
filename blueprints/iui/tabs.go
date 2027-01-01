@@ -26,9 +26,11 @@ type TabBoxOptions struct {
 	Flush bool
 }
 
-// SegmentedTabs is a full-width capsule tab bar with equal-width segments and
-// the same animated selection pill as TabBox. It matches Solian's pill tab
-// bars across Search, Categories, Account, and Wallet screens.
+// SegmentedTabs is a full-width capsule tab bar with equal-width segments
+// and the same animated selection pill as TabBox. It matches Solian's pill
+// tab bars across Search, Categories, Account, and Wallet screens. Segments
+// share the width while they fit a readable minimum; past that the bar
+// scrolls horizontally instead of pushing labels over one another.
 func SegmentedTabs(selected *ui.Signal[string], tabs []Tab, opts ...TabBoxOptions) ui.Element {
 	var o TabBoxOptions
 	if len(opts) > 0 {
@@ -63,7 +65,7 @@ func SegmentedTabs(selected *ui.Signal[string], tabs []Tab, opts ...TabBoxOption
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4),
 		s.Width(s.Fill), s.Height(40), s.Padding(4),
 		s.Radius(RadiusCapsule), s.Background(CardBg), s.NoShrink(true),
-		buttonMotion,
+		s.Overflow(s.ScrollX), buttonMotion,
 	))
 	if o.Label != "" {
 		strip.Label(o.Label)
@@ -75,42 +77,29 @@ func SegmentedTabs(selected *ui.Signal[string], tabs []Tab, opts ...TabBoxOption
 		Colors:    true,
 	}
 	strip.Children(func() {
-		// Background indicator track behind all tab labels so the sliding
-		// pill never paints over neighbouring tab text during a transition.
-		ui.Row().Role(ui.RoleNone).Style(s.Of(
-			s.Position(s.Absolute), s.Left(4), s.Top(4), s.Right(4), s.Bottom(4),
-			s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.ZIndex(0),
-		)).PassThrough(true).Children(func() {
-			for i := range tabs {
-				at := i
-				ui.Box().Role(ui.RoleNone).Style(s.Of(
-					s.Grow(1), s.Basis(0), s.Height(s.Fill),
-				)).Children(func() {
-					ui.Show(func() bool { return idx.Get() == at }, func() {
-						ui.Box().Label("Tab selection").Role(ui.RoleNone).Style(s.Of(
-							s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
-							s.Radius(RadiusCapsule), s.Background(RailActiveBg),
-							ui.Animate(pill),
-						))
-					})
-				})
-			}
-		})
-
-		for _, t := range tabs {
+		for i, t := range tabs {
+			at := i
 			tab := parts.Tab().Style(s.Of(
-				s.Grow(1), s.Basis(0), s.Height(s.Fill), s.Radius(RadiusCapsule),
+				s.Grow(1), s.Basis(0), s.MinWidth(88),
+				s.Height(s.Fill), s.Radius(RadiusCapsule),
 				s.Align(s.Center), s.Justify(s.Center), s.ZIndex(1),
 				s.Font(FontSans), s.FontSize(13.5), s.FontWeight(s.Semibold),
 				s.LineHeight(1.2), s.NoWrap(true),
 				s.Background(s.Transparent), s.TextColor(Dim),
 				s.Hover(s.Background(PillBg.Alpha(0.55)), s.TextColor(BaseContent)),
-				s.Checked(s.Background(s.Transparent), s.TextColor(RailActiveInk)),
+				s.Checked(s.TextColor(RailActiveInk)),
 				buttonMotion,
 			)).Label(t.Label)
 			addRipple(tab, RadiusCapsule, BaseContent, ripplePressed)
 			tab.Children(func() {
-				ui.Text(t.Label)
+				ui.Show(func() bool { return idx.Get() == at }, func() {
+					ui.Box().Label("Tab selection").Role(ui.RoleNone).Style(s.Of(
+						s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
+						s.ZIndex(0), s.Radius(RadiusCapsule), s.Background(RailActiveBg),
+						ui.Animate(pill),
+					))
+				})
+				ui.Text(t.Label).Style(s.Of(s.ZIndex(1), s.SingleLine(true)))
 			})
 		}
 	})
