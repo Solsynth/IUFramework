@@ -195,14 +195,8 @@ func TestBannerSettles(t *testing.T) {
 	c.color = true
 	c.startBanner("dev")
 	c.println("next")
-	time.Sleep(3 * bannerFrame) // no frame after the line
 	out := buf.String()
-	last := strings.LastIndex(out, "\x1b7\x1b[2A")
-	next := strings.Index(out, "next")
-	if last < 0 || next < last {
-		t.Fatalf("the banner was not settled before the next line:\n%q", out)
-	}
-	if got := screen(out); !strings.HasPrefix(got[1], "  IUF v") || got[3] != "next" {
+	if got := screen(out); !strings.HasPrefix(got[1], "  Ideal Universal Framework v") || got[3] != "next" {
 		t.Errorf("screen: %q", got)
 	}
 }

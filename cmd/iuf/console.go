@@ -110,14 +110,33 @@ func (c *console) fg(col termColor) string {
 	return fmt.Sprintf("38;5;%d", col.xterm)
 }
 
+// lightgray is the banner's color, between the white I, U and F.
+var lightgray = termColor{r: 0xd3, g: 0xd3, b: 0xd3, xterm: 252}
+
+// bannerTitle is "Ideal Universal Framework", its initials in bold white
+// and the other characters in light gray.
+func (c *console) bannerTitle() string {
+	const title = "Ideal Universal Framework"
+	gray := c.fg(lightgray)
+	var s strings.Builder
+	for i, r := range title {
+		if i == 0 || title[i-1] == ' ' {
+			s.WriteString(c.style("1;97", string(r)))
+		} else {
+			s.WriteString(c.style(gray, string(r)))
+		}
+	}
+	return s.String()
+}
+
 // bannerFrame is the interval at which the banner's members join.
 const bannerFrame = 110 * time.Millisecond
 
-// startBanner opens the output of a command: IUF
+// startBanner opens the output of a command: Ideal Universal Framework
 func (c *console) startBanner(command string) {
 	render := func(lit int) string {
 		var s strings.Builder
-		s.WriteString("  " + bold("IUF"))
+		s.WriteString("  " + c.bannerTitle())
 		return s.String() + " " + dim("v"+version) + "  " + command
 	}
 	if !c.live || !c.color {
