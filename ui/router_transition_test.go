@@ -846,3 +846,398 @@ func TestRouterResetSlide(t *testing.T) {
 		t.Fatalf("after reset: %q, back %v", tt.Texts(), r.CanGoBack())
 	}
 }
+
+// shownY is where the element labeled s shows vertically, after poses.
+func shownY(tt *Tester, s string) float32 { return tt.e.shownBox(tt.find(s)).Y }
+
+// pageFrame returns the router frame nodeID holding the element labeled s.
+func pageFrame(tt *Tester, s string) nodeID {
+	for id := tt.find(s); id != 0; id = tt.e.n(id).parent {
+		if x := tt.e.ext[id]; x != nil {
+			if _, ok := x.widget.(*routePage); ok {
+				return id
+			}
+		}
+	}
+	return 0
+}
+
+func TestRouterPageSlideUp(t *testing.T) {
+	r := NewRouter("/notes")
+	r.Transition = PageSlideUp
+	r.Animation = &Animation{Duration: 200 * time.Millisecond, Ease: Linear}
+	tt := transitionTester(r)
+	defer tt.Close()
+
+	// Push slides incoming page up from Y=300 to Y=0 while outgoing stays at Y=0.
+	r.Push("/settings")
+	tt.Advance(84 * time.Millisecond) // 100 ms with Advance's frame
+	if !tt.HasText("All notes") || !tt.HasText("Settings") {
+		t.Fatalf("PageSlideUp Push should show both pages: %q", tt.Texts())
+	}
+	if y := shownY(tt, "Settings"); y != 150 {
+		t.Errorf("PageSlideUp Push halfway: Settings Y=%v, want 150", y)
+	}
+	if y := shownY(tt, "All notes"); y != 0 {
+		t.Errorf("PageSlideUp Push halfway: All notes Y=%v, want 0", y)
+	}
+	tt.Advance(120 * time.Millisecond)
+	if tt.HasText("All notes") || shownY(tt, "Settings") != 0 {
+		t.Fatalf("PageSlideUp Push settled: %q at Y=%v", tt.Texts(), shownY(tt, "Settings"))
+	}
+
+	// Back slides outgoing page down from Y=0 to Y=300 while incoming stays at Y=0.
+	r.Back()
+	tt.Advance(84 * time.Millisecond)
+	if !tt.HasText("All notes") || !tt.HasText("Settings") {
+		t.Fatalf("PageSlideUp Back should show both pages: %q", tt.Texts())
+	}
+	if y := shownY(tt, "Settings"); y != 150 {
+		t.Errorf("PageSlideUp Back halfway: Settings Y=%v, want 150", y)
+	}
+	if y := shownY(tt, "All notes"); y != 0 {
+		t.Errorf("PageSlideUp Back halfway: All notes Y=%v, want 0", y)
+	}
+	tt.Advance(120 * time.Millisecond)
+	if tt.HasText("Settings") || shownY(tt, "All notes") != 0 {
+		t.Fatalf("PageSlideUp Back settled: %q at Y=%v", tt.Texts(), shownY(tt, "All notes"))
+	}
+
+	// Replace fades in place.
+	r.Replace("/settings")
+	tt.Frame()
+	if tt.HasText("All notes") || shownY(tt, "Settings") != 0 {
+		t.Errorf("PageSlideUp Replace should fade in place: %q at Y=%v", tt.Texts(), shownY(tt, "Settings"))
+	}
+	tt.Advance(250 * time.Millisecond)
+
+	// Reduced motion fades in place.
+	tt.SetReduceMotion(true)
+	r.Push("/notes")
+	tt.Frame()
+	if tt.HasText("Settings") || shownY(tt, "All notes") != 0 {
+		t.Errorf("PageSlideUp reduced motion should fade in place: %q at Y=%v", tt.Texts(), shownY(tt, "All notes"))
+	}
+}
+
+func TestRouterPageScale(t *testing.T) {
+	r := NewRouter("/notes")
+	r.Transition = PageScale
+	r.Animation = &Animation{Duration: 200 * time.Millisecond, Ease: Linear}
+	tt := transitionTester(r)
+	defer tt.Close()
+
+	// Push: incoming scales 0.92 -> 1, outgoing scales 1 -> 1.06.
+	r.Push("/settings")
+	tt.Advance(84 * time.Millisecond)
+	if !tt.HasText("All notes") || !tt.HasText("Settings") {
+		t.Fatalf("PageScale Push should show both pages: %q", tt.Texts())
+	}
+	inSt := tt.e.paintStyle(pageFrame(tt, "Settings"))
+	outSt := tt.e.paintStyle(pageFrame(tt, "All notes"))
+	if !(inSt.Pose.Scale > 0.92 && inSt.Pose.Scale < 1) {
+		t.Errorf("PageScale Push incoming scale=%v, want in (0.92, 1)", inSt.Pose.Scale)
+	}
+	if !(outSt.Pose.Scale > 1 && outSt.Pose.Scale < 1.06) {
+		t.Errorf("PageScale Push outgoing scale=%v, want in (1, 1.06)", outSt.Pose.Scale)
+	}
+	tt.Advance(150 * time.Millisecond)
+	if tt.HasText("All notes") {
+		t.Fatalf("PageScale Push settled: %q", tt.Texts())
+	}
+
+	// Back: outgoing scales 1 -> 0.92, incoming scales 1.06 -> 1.
+	r.Back()
+	tt.Advance(84 * time.Millisecond)
+	outSt = tt.e.paintStyle(pageFrame(tt, "Settings"))
+	inSt = tt.e.paintStyle(pageFrame(tt, "All notes"))
+	if !(outSt.Pose.Scale > 0.92 && outSt.Pose.Scale < 1) {
+		t.Errorf("PageScale Back outgoing scale=%v, want in (0.92, 1)", outSt.Pose.Scale)
+	}
+	if !(inSt.Pose.Scale > 1 && inSt.Pose.Scale < 1.06) {
+		t.Errorf("PageScale Back incoming scale=%v, want in (1, 1.06)", inSt.Pose.Scale)
+	}
+	tt.Advance(150 * time.Millisecond)
+
+	// Reduced motion fades in place without scaling.
+	tt.SetReduceMotion(true)
+	r.Push("/settings")
+	tt.Advance(84 * time.Millisecond)
+	if tt.HasText("All notes") {
+		t.Errorf("PageScale reduced motion should fade in place: %q", tt.Texts())
+	}
+	if sc := tt.e.paintStyle(pageFrame(tt, "Settings")).Pose.Scale; sc != 0 && sc != 1 {
+		t.Errorf("PageScale reduced motion scale=%v, want 0 or 1", sc)
+	}
+}
+
+func TestRouterPageFadeThrough(t *testing.T) {
+	r := NewRouter("/notes")
+	r.Transition = PageFadeThrough
+	r.Animation = &Animation{Duration: 200 * time.Millisecond, Ease: Linear}
+	tt := transitionTester(r)
+	defer tt.Close()
+
+	r.Replace("/settings")
+	tt.Advance(84 * time.Millisecond)
+	if !tt.HasText("All notes") || !tt.HasText("Settings") {
+		t.Fatalf("PageFadeThrough should cross-fade both pages: %q", tt.Texts())
+	}
+	inSt := tt.e.paintStyle(pageFrame(tt, "Settings"))
+	if !(inSt.Pose.Scale > 0.92 && inSt.Pose.Scale < 1) {
+		t.Errorf("PageFadeThrough incoming scale=%v, want in (0.92, 1)", inSt.Pose.Scale)
+	}
+	tt.Advance(150 * time.Millisecond)
+	if tt.HasText("All notes") {
+		t.Fatalf("PageFadeThrough settled: %q", tt.Texts())
+	}
+
+	// Reduced motion cross-fades without scaling.
+	tt.SetReduceMotion(true)
+	r.Push("/notes")
+	tt.Advance(84 * time.Millisecond)
+	if !tt.HasText("All notes") || !tt.HasText("Settings") {
+		t.Fatalf("PageFadeThrough reduced motion should still cross-fade: %q", tt.Texts())
+	}
+	if sc := tt.e.paintStyle(pageFrame(tt, "All notes")).Pose.Scale; sc != 0 && sc != 1 {
+		t.Errorf("PageFadeThrough reduced motion scale=%v, want 0 or 1", sc)
+	}
+}
+
+func TestRouterPageSharedAxis(t *testing.T) {
+	// Horizontal (LTR and RTL)
+	for _, rtl := range []bool{false, true} {
+		r := NewRouter("/notes")
+		r.Transition = PageSharedAxisX
+		r.Animation = &Animation{Duration: 200 * time.Millisecond, Ease: Linear}
+		tt := transitionTester(r)
+		defer tt.Close()
+		sign := float32(1)
+		if rtl {
+			tt.SetDirection(RightToLeft)
+			sign = -1
+		}
+
+		r.Push("/settings")
+		tt.Advance(84 * time.Millisecond)
+		if !tt.HasText("All notes") || !tt.HasText("Settings") {
+			t.Fatalf("rtl=%v SharedAxisX Push should show both pages: %q", rtl, tt.Texts())
+		}
+		if x := shownX(tt, "Settings") * sign; !(x > 0 && x < sharedAxisDistance) {
+			t.Errorf("rtl=%v SharedAxisX Push incoming X=%v, want between 0 and %v", rtl, x, sharedAxisDistance)
+		}
+		if x := shownX(tt, "All notes") * sign; !(x < 0 && x > -sharedAxisDistance) {
+			t.Errorf("rtl=%v SharedAxisX Push outgoing X=%v, want between -%v and 0", rtl, x, sharedAxisDistance)
+		}
+		tt.Advance(150 * time.Millisecond)
+
+		r.Back()
+		tt.Advance(84 * time.Millisecond)
+		if x := shownX(tt, "All notes") * sign; !(x < 0 && x > -sharedAxisDistance) {
+			t.Errorf("rtl=%v SharedAxisX Back incoming X=%v, want between -%v and 0", rtl, x, sharedAxisDistance)
+		}
+		if x := shownX(tt, "Settings") * sign; !(x > 0 && x < sharedAxisDistance) {
+			t.Errorf("rtl=%v SharedAxisX Back outgoing X=%v, want between 0 and %v", rtl, x, sharedAxisDistance)
+		}
+		tt.Advance(150 * time.Millisecond)
+	}
+
+	// Vertical
+	r := NewRouter("/notes")
+	r.Transition = PageSharedAxisY
+	r.Animation = &Animation{Duration: 200 * time.Millisecond, Ease: Linear}
+	tt := transitionTester(r)
+	defer tt.Close()
+
+	r.Push("/settings")
+	tt.Advance(84 * time.Millisecond)
+	if y := shownY(tt, "Settings"); !(y > 0 && y < sharedAxisDistance) {
+		t.Errorf("SharedAxisY Push incoming Y=%v, want between 0 and %v", y, sharedAxisDistance)
+	}
+	if y := shownY(tt, "All notes"); !(y < 0 && y > -sharedAxisDistance) {
+		t.Errorf("SharedAxisY Push outgoing Y=%v, want between -%v and 0", y, sharedAxisDistance)
+	}
+	tt.Advance(150 * time.Millisecond)
+
+	r.Back()
+	tt.Advance(84 * time.Millisecond)
+	if y := shownY(tt, "All notes"); !(y < 0 && y > -sharedAxisDistance) {
+		t.Errorf("SharedAxisY Back incoming Y=%v, want between -%v and 0", y, sharedAxisDistance)
+	}
+	if y := shownY(tt, "Settings"); !(y > 0 && y < sharedAxisDistance) {
+		t.Errorf("SharedAxisY Back outgoing Y=%v, want between 0 and %v", y, sharedAxisDistance)
+	}
+}
+
+func TestRouterCustomTransition(t *testing.T) {
+	r := NewRouter("/notes")
+	var gotCtx PageTransitionContext
+	r.CustomTransition = func(ctx PageTransitionContext) *PageTransitionSpec {
+		gotCtx = ctx
+		if ctx.To == "/settings" {
+			return nil // instant
+		}
+		inAnim := Animation{Duration: 100 * time.Millisecond, Ease: Linear}
+		outAnim := Animation{Duration: 300 * time.Millisecond, Ease: Linear}
+		return &PageTransitionSpec{
+			Clip: true,
+			Incoming: PageMotion{
+				From:      style.Of(style.Opacity(0), style.Y(100)),
+				Animation: &inAnim,
+			},
+			Outgoing: PageMotion{
+				To:        style.Of(style.Opacity(0), style.Y(-100)),
+				Animation: &outAnim,
+			},
+		}
+	}
+	tt := transitionTester(r)
+	defer tt.Close()
+
+	// Push to /notes/1 uses custom spec with different incoming (100ms) and outgoing (300ms) durations.
+	r.Push("/notes/1")
+	tt.Advance(34 * time.Millisecond) // 50 ms
+	if gotCtx.From != "/notes" || gotCtx.To != "/notes/1" || gotCtx.Kind != NavigatePush || gotCtx.Step != 1 {
+		t.Fatalf("unexpected PageTransitionContext: %+v", gotCtx)
+	}
+	if !tt.HasText("All notes") || !tt.HasText("Note 1") {
+		t.Fatalf("custom transition should show both pages: %q", tt.Texts())
+	}
+	if y := shownY(tt, "Note 1"); y != 50 {
+		t.Errorf("incoming halfway at 50ms: Y=%v, want 50", y)
+	}
+	if !r.Transitioning() {
+		t.Error("router should report Transitioning() while custom transition runs")
+	}
+
+	// At 150ms, incoming has finished (100ms) but outgoing (300ms) is still running.
+	tt.Advance(100 * time.Millisecond)
+	if !r.Transitioning() || !tt.HasText("All notes") {
+		t.Errorf("at 150ms outgoing (300ms) should still be running: transitioning=%v texts=%q", r.Transitioning(), tt.Texts())
+	}
+	if y := shownY(tt, "Note 1"); y != 0 {
+		t.Errorf("incoming should have settled at Y=0, got %v", y)
+	}
+
+	// After 300ms total, both settle.
+	tt.Advance(200 * time.Millisecond)
+	if r.Transitioning() || tt.HasText("All notes") {
+		t.Errorf("after 300ms transition should settle: transitioning=%v texts=%q", r.Transitioning(), tt.Texts())
+	}
+
+	// Returning nil from CustomTransition makes the navigation instant.
+	r.Push("/settings")
+	tt.Frame()
+	if r.Transitioning() || tt.HasText("Note 1") || !tt.HasText("Settings") {
+		t.Errorf("nil spec should be instant: transitioning=%v texts=%q", r.Transitioning(), tt.Texts())
+	}
+}
+
+func TestRouterPerNavigationOverride(t *testing.T) {
+	r := NewRouter("/notes")
+	r.Transition = PageNone
+	tt := transitionTester(r)
+	defer tt.Close()
+
+	// Override PageNone with PageSlideUp + custom linear animation for one Push.
+	r.WithTransition(PageSlideUp, Animation{Duration: 200 * time.Millisecond, Ease: Linear}).Push("/settings")
+	tt.Advance(84 * time.Millisecond)
+	if y := shownY(tt, "Settings"); y != 150 {
+		t.Errorf("WithTransition(PageSlideUp) halfway: Y=%v, want 150", y)
+	}
+	tt.Advance(150 * time.Millisecond)
+
+	// Next plain Push reverts to router's PageNone.
+	r.Push("/notes/1")
+	tt.Frame()
+	if r.Transitioning() || tt.HasText("Settings") {
+		t.Errorf("plain Push after override should use PageNone: transitioning=%v texts=%q", r.Transitioning(), tt.Texts())
+	}
+
+	// WithCustomTransition for one Back.
+	called := 0
+	r.WithCustomTransition(func(ctx PageTransitionContext) *PageTransitionSpec {
+		called++
+		return &PageTransitionSpec{
+			Clip:          true,
+			OutgoingOnTop: true,
+			Animation:     &Animation{Duration: 200 * time.Millisecond, Ease: Linear},
+			Outgoing:      PageMotion{To: style.TranslatePercent(0, 100)},
+		}
+	}).Back()
+	tt.Advance(84 * time.Millisecond)
+	if called != 1 || shownY(tt, "Note 1") != 150 {
+		t.Errorf("WithCustomTransition Back: called=%d Y=%v, want 1 and 150", called, shownY(tt, "Note 1"))
+	}
+	tt.Advance(150 * time.Millisecond)
+
+	// Rejected navigation must not leak its override to a later navigation.
+	r.BeforeNavigate = func(ev NavigationEvent) bool { return ev.To != "/notes/2" }
+	r.WithTransition(PageSlideUp).Push("/notes/2")
+	tt.Frame()
+	r.Push("/notes/3")
+	tt.Frame()
+	if r.Transitioning() {
+		t.Error("rejected navigation leaked its WithTransition override to a later Push")
+	}
+}
+
+func TestRouterSeparateEnterExit(t *testing.T) {
+	r := NewRouter("/home")
+	r.Transition = PageNone
+	r.Animation = &Animation{Duration: 200 * time.Millisecond, Ease: Linear}
+	r.ExitAnimation = &Animation{Duration: 400 * time.Millisecond, Ease: Linear}
+	tt := NewTester(func() {
+		r.View(func(rt *Route) {
+			switch rt.Path() {
+			case "/modal":
+				rt.Transition(PageSlideUp)
+				rt.ExitTransition(PageFade)
+			case "/detail":
+				rt.Transition(PageSlide)
+				rt.Animation(Animation{Duration: 100 * time.Millisecond, Ease: Linear})
+				rt.ExitAnimation(Animation{Duration: 400 * time.Millisecond, Ease: Linear})
+			}
+			Text(rt.Path())
+		})
+	}, 400, 300)
+	defer tt.Close()
+
+	// /modal enters with PageSlideUp (200ms) and exits with PageFade (400ms).
+	r.Push("/modal")
+	tt.Advance(84 * time.Millisecond)
+	if y := box(t, tt, "/modal").Y; y != 150 {
+		t.Errorf("/modal enter PageSlideUp halfway: Y=%v, want 150", y)
+	}
+	tt.Advance(150 * time.Millisecond)
+
+	// Because ExitTransition is PageFade, BeginBack must not start a horizontal slide.
+	g := r.BeginBack()
+	g.Update(0.5)
+	if x := box(t, tt, "/modal").X; x != 0 {
+		t.Errorf("BeginBack with ExitTransition(PageFade) moved modal to X=%v, want 0", x)
+	}
+	g.Finish()
+	tt.Advance(184 * time.Millisecond) // 200 ms into 400 ms exit fade
+	if !r.Transitioning() || tt.HasText("/modal") {
+		t.Errorf("/modal exit PageFade at 200ms: transitioning=%v texts=%q", r.Transitioning(), tt.Texts())
+	}
+	tt.Advance(250 * time.Millisecond)
+	if r.Transitioning() {
+		t.Error("/modal exit PageFade should have settled after 400ms")
+	}
+
+	// /detail enters in 100ms and exits in 400ms.
+	r.Push("/detail")
+	tt.Advance(34 * time.Millisecond) // 50 ms
+	if x := box(t, tt, "/detail").X; x != 200 {
+		t.Errorf("/detail enter halfway at 50ms: X=%v, want 200", x)
+	}
+	tt.Advance(80 * time.Millisecond)
+	r.Back()
+	tt.Advance(84 * time.Millisecond) // 100 ms of 400 ms = 1/4 of 400px = 100
+	if x := box(t, tt, "/detail").X; x != 100 {
+		t.Errorf("/detail exit quarter-way at 100ms: X=%v, want 100", x)
+	}
+	tt.Advance(350 * time.Millisecond)
+}

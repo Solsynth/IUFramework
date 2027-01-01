@@ -462,16 +462,16 @@ func (h *tabHistory) follow(n int, loc string, numbered bool) {
 		e.pages, _ = r.shared(r.entries[0], p)
 		r.entries = append([]*routeEntry{e}, r.entries...)
 		r.base--
-		r.at, r.step = 0, -1
+		r.at, r.step, r.navKind, r.nextOver = 0, -1, kind, nil
 		r.changed()
 	case len(r.entries):
 		r.at = k - 1
 		e.pages, _ = r.shared(r.entries[r.at], p)
-		r.add(e)
+		r.add(e, nil)
 	default:
 		// The entry starts the history anew, but its number still tells
 		// which way the browser went.
-		r.step = k - r.at
+		r.step, r.navKind, r.nextOver = k-r.at, kind, nil
 		r.entries, r.at, r.base = []*routeEntry{e}, 0, n
 		r.changed()
 	}

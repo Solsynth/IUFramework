@@ -139,7 +139,11 @@ func backView(r *Router) (*routeView, *routeEntry) {
 	if v == nil || r.stackMoves || v.c.e.reduceMotion || r.prevents(r.current()) {
 		return nil, nil
 	}
-	switch v.pages[v.shown].pageTransition() {
+	kind, custom := v.pages[v.shown].backTransition()
+	if custom != nil {
+		return nil, nil
+	}
+	switch kind {
 	case PageAuto, PageSlide, PageSlideFade:
 		return v, prev
 	}

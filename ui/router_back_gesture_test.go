@@ -302,14 +302,14 @@ func TestRouterRandomNavigation(t *testing.T) {
 	for seed := range int64(300) {
 		rnd := rand.New(rand.NewSource(seed))
 		r := NewRouter("/")
-		r.Transition = PageTransition(rnd.Intn(int(PageSlideFade) + 1))
+		r.Transition = PageTransition(rnd.Intn(int(PageSharedAxisY) + 1))
 		r.MaxKeepAlive = rnd.Intn(5) - 1
 		var page func(rt *Route)
 		page = func(rt *Route) {
 			rt.Title("title of " + rt.Path())
 			rt.KeepAlive(!strings.HasPrefix(rt.Path(), "/drop"))
 			if rnd.Intn(4) == 0 {
-				rt.Transition(PageTransition(rnd.Intn(int(PageSlideFade) + 1)))
+				rt.Transition(PageTransition(rnd.Intn(int(PageSharedAxisY) + 1)))
 			}
 			OnCleanup(Current().After(1000*time.Hour, func() {}))
 			if rt.Match("/s/{rest...}") || rt.Match("/t/{rest...}") {

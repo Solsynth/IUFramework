@@ -92,6 +92,40 @@ func (app *notesApp) sidebar() {
 Change a router on the main thread; from another goroutine (such as a deep
 link), call `c.Post` or `win.Update`.
 
+## Values
+
+A navigation can carry app data for the page it shows, as `Push`'s optional
+second argument: `Push`, `Replace`, `ReplaceForward` and `Reset` take one
+value, as do their `TransitionNav` handles. The page reads it with
+`Route.Value`:
+
+```go
+app.router.Push("/notes/42", note)
+// or app.router.Replace("/notes/42", note)
+
+app.router.View(func(r *ui.Route) {
+	switch {
+	case r.Match("/notes/{id}"):
+		note, ok := r.Value().(Note)
+		if !ok {
+			note = app.loadNote(r.Param("id")) // a link or a restored snapshot has none
+		}
+		app.note(note)
+	}
+})
+```
+
+A value belongs to the entry of the history, not to the location: Back and
+Forward show the value of the entry they return to, and replacing only the
+query of a kept page keeps the value unless another is given. `Route.Value` is
+read as a signal is, so a binding follows the entry showing the page. The value
+is also what the entry's `Route.View` pages read.
+
+Values are app data in memory. They are not part of the location, so a
+`ui.Link`, a restored snapshot (`MarshalJSON`/`UnmarshalJSON`) or a browser
+opening the app at an address carries none; the page must do without one, as
+it does for any path it did not navigate to itself.
+
 ## Back and forward
 
 Users move back and forward with:
@@ -161,6 +195,22 @@ a browser opens the app with is.
   activities do: the page in front comes in from 96 DIPs away as it fades
   in, the page below moving 96 DIPs the other way, and goes back out the
   same way. A gesture going back slides as `ui.PageSlide`.
+- `ui.PageSlideUp` slides the incoming page up from the bottom going
+  forward and slides the outgoing page back down going back, as a modal
+  sheet or full-screen dialog does. `Replace` and reduced motion fade in
+  place.
+- `ui.PageScale` scales and fades pages between each other: going forward
+  the incoming page scales up from `0.92` as it fades in while the
+  outgoing page scales to `1.06` and fades out; going back reverses the
+  motion. `Replace` and reduced motion fade in place.
+- `ui.PageFadeThrough` cross-fades unrelated pages as Material Design 3's
+  fade-through does: the outgoing page fades out while the incoming page
+  fades in and scales up slightly from `0.92` (or cross-fades without
+  scaling under reduced motion).
+- `ui.PageSharedAxisX` and `ui.PageSharedAxisY` move both pages by 30 DIPs
+  horizontally (RTL-aware) or vertically while cross-fading, as Material
+  Design 3's shared axis transitions. `Replace` and reduced motion fade in
+  place.
 - `ui.PageFade` fades pages in.
 - `ui.PageNone` shows pages at once.
 - `ui.PageMatch` fades the page going out as the page coming fades in,
@@ -170,23 +220,72 @@ a browser opens the app with is.
 
 `Router.Animation`, if set, is how pages move: by default they ease out
 over 250 ms as they slide, 150 ms as they fade, and 300 ms as they fade
-into each other; `ui.PageSlideFade` takes 450 ms, on Material's
-emphasized curve, as Android does. Where the desktop asks for less motion, pages fade, and
-`c.DisableAnimations()` shows the next page at once. While a page goes
-away, it takes no clicks or focus. In tests, advance the clock past the
-transition (`tt.Advance(time.Second)`) or use `PageNone` before clicking
-in the new page.
+into each other or run `ui.PageScale`, `ui.PageFadeThrough`,
+`ui.PageSharedAxisX` or `ui.PageSharedAxisY`; `ui.PageSlideFade` takes
+450 ms, on Material's standard curve, as Android does. `Router.ExitAnimation`,
+if set, overrides `Router.Animation` when going back. Where the desktop
+asks for less motion, pages fade, and `c.DisableAnimations()` shows the
+next page at once. While a page goes away, it takes no clicks or focus. In
+tests, advance the clock past the transition (`tt.Advance(time.Second)`)
+or use `PageNone` before clicking in the new page.
 
 In `Router.View`, call `r.Transition(ui.PageSlide)` or `r.Animation(ui.Snappy)`
-to override either setting for one page. The page inherits each setting
-you omit. `Push`, `Forward`, `Replace`, `ReplaceForward` and `Reset` use
-the incoming page’s settings. `Back` uses the outgoing page’s settings.
-Even across several entries, `Go(n)` uses the destination for positive
-`n` and the page you leave for negative `n`.
+to override either setting for one page, and `r.ExitTransition(...)` or
+`r.ExitAnimation(...)` to override only going back from that page. The
+page inherits each setting you omit. `Push`, `Forward`, `Replace`,
+`ReplaceForward` and `Reset` use the incoming page’s settings. `Back` uses
+the outgoing page’s settings. Even across several entries, `Go(n)` uses
+the destination for positive `n` and the page you leave for negative `n`.
 
 `r.Transition(ui.PageAuto)` chooses the transition by path.
 `r.Transition(ui.PageNone)` makes entering the page and going back from
 it instant. Pushing another page uses that next page’s settings.
+
+### Per-navigation overrides
+
+To override the transition or animation for a single navigation call without
+changing the router's or route's defaults, chain `WithTransition`,
+`WithAnimation` or `WithCustomTransition`:
+
+```go
+router.WithTransition(ui.PageSlideUp).Push("/compose")
+router.WithTransition(ui.PageFade, ui.Animation{Duration: 200 * time.Millisecond}).Replace("/login")
+router.WithTransition(ui.PageNone).Back()
+router.WithAnimation(ui.Snappy).Push("/notes/42")
+```
+
+### Custom page transitions
+
+Set `Router.CustomTransition`, call `r.CustomTransition(fn)` (or
+`r.ExitCustomTransition(fn)`) in `Router.View`, or use
+`router.WithCustomTransition(fn)` for a single navigation. The function
+receives a `ui.PageTransitionContext` (`From`, `To`, `Kind`, `Step`,
+`RTL`, `ReduceMotion`) and returns a `*ui.PageTransitionSpec` (or `nil`
+for an instant transition):
+
+```go
+router.CustomTransition = func(ctx ui.PageTransitionContext) *ui.PageTransitionSpec {
+	if ctx.ReduceMotion {
+		return &ui.PageTransitionSpec{
+			Incoming: ui.PageMotion{From: style.Opacity(0)},
+		}
+	}
+	inAnim := ui.Animation{Duration: 300 * time.Millisecond, Ease: ui.EaseM3EmphasizedDecelerate}
+	outAnim := ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseM3EmphasizedAccelerate}
+	return &ui.PageTransitionSpec{
+		Clip:          true,
+		OutgoingOnTop: ctx.Step < 0,
+		Incoming: ui.PageMotion{
+			From:      style.Of(style.Opacity(0), style.Scale(0.95)),
+			Animation: &inAnim,
+		},
+		Outgoing: ui.PageMotion{
+			To:        style.Of(style.Opacity(0), style.Scale(1.04)),
+			Animation: &outAnim,
+		},
+	}
+}
+```
 
 ## Browser history
 
