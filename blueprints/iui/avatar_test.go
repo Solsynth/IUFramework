@@ -42,6 +42,22 @@ func TestUserAvatarInitials(t *testing.T) {
 	}
 }
 
+func TestUserAvatarExplicitSize(t *testing.T) {
+	tt := ui.NewTesterWith(func() {
+		ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
+			UserAvatar("Alice", nil, AvatarOptions{SizePx: 92})
+		})
+	}, 120, 120, ui.TesterOptions{})
+	defer tt.Close()
+	rect, ok := tt.Find("Alice")
+	if !ok {
+		t.Fatalf("avatar not found; texts = %q", tt.Texts())
+	}
+	if rect.W != 92 || rect.H != 92 {
+		t.Fatalf("avatar size = %.0fx%.0f, want 92x92", rect.W, rect.H)
+	}
+}
+
 func TestUserAvatarRendersInitialsOnPrimaryContainer(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		tt := ui.NewTesterWith(func() {

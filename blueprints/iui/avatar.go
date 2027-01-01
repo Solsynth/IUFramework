@@ -21,7 +21,9 @@ const (
 
 // AvatarOptions configures a UserAvatar.
 type AvatarOptions struct {
-	Size   AvatarSize
+	Size AvatarSize
+	// SizePx sets an explicit diameter in DIPs, overriding Size when positive.
+	SizePx float32
 	Square bool
 }
 
@@ -40,6 +42,9 @@ func UserAvatar(name string, image *ui.Bitmap, opts ...AvatarOptions) ui.Element
 		size = 36
 	case AvatarLg:
 		size = 48
+	}
+	if o.SizePx > 0 {
+		size = o.SizePx
 	}
 	// Solian sizes the fallback text at 0.72 of the avatar's radius.
 	fontSize := size * 0.36
