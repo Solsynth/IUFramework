@@ -21,8 +21,8 @@ type para struct {
 	// the RichText is made of, and links are what its links do.
 	pieces []piece
 	links  []paraLink
-	// objects are its math and links' icons drawn by the app, in order
-	// (Options.InlineMath and LinkIcon).
+	// objects are its math, links' icons and emotes drawn by the app, in
+	// order (Options.InlineMath, LinkIcon and InlineEmote).
 	objects []mathObject
 	runes   int
 	// fading says its spans fade in: they are made anew as they do.
@@ -70,12 +70,15 @@ type runMark struct {
 }
 
 // mathObject is math within a paragraph that Options.InlineMath made an
-// object of: its rune, the source of the math, delimiters included, and
-// how it draws. A link's icon (Options.LinkIcon) is one with no source.
+// object of, or a link's icon (Options.LinkIcon), or an emote
+// (Options.InlineEmote): its rune, the source of the object, delimiters
+// included, and how it draws, or the element it shows. A link's icon is
+// one with no source.
 type mathObject struct {
 	rune, src, end int
 	w, h, depth    float32
 	draw           func(p *ui.Painter, r ui.Rect)
+	element        func() ui.Element
 }
 
 // spanStyle is the style inlines set as the builder descends: what
@@ -117,9 +120,13 @@ type spanBuilder struct {
 	// base is the size of the paragraph's text, which sub text shrinks.
 	base float32
 	// math makes math within text objects (Options.InlineMath), and
-	// linkIcon the objects at the start of links (Options.LinkIcon).
+	// linkIcon the objects at the start of links (Options.LinkIcon), and
+	// emote emotes (Options.InlineEmote).
 	math     func(tex string, size float32) (InlineObject, bool)
 	linkIcon func(dest string, size float32) (InlineObject, bool)
+	emote    func(name string, size float32, standalone bool) (InlineObject, bool)
+	// emoteStandalone says the paragraph holds nothing but one emote.
+	emoteStandalone bool
 	// note is the label of the reference to a footnote being added,
 	// noteStart its byte offset in the source, and noteLink 1 + the index
 	// of its paraLink once made.
@@ -593,6 +600,16 @@ func (sb *spanBuilder) inlines(from, to int, s spanStyle) {
 			if !sb.inlineHTML(n, s) {
 				sb.add(n.Text, n.Start, n.End, true, s)
 			}
+		case parser.Emote:
+			if sb.emoteObject(n, s) {
+				continue
+			}
+			src := sb.d.Source()
+			if n.Start >= 0 && n.End <= len(src) && n.Start < n.End {
+				sb.add(src[n.Start:n.End], n.Start, n.End, true, s)
+			} else {
+				sb.add(":"+n.Text+":", n.Start, n.End, false, s)
+			}
 		case parser.Math:
 			if sb.mathObject(n, sb.htmlStyle(s)) {
 				continue
@@ -645,7 +662,7 @@ func (sb *spanBuilder) objectSize(s spanStyle) float32 {
 func (sb *spanBuilder) addObject(o InlineObject, src, end int, s spanStyle, size float32) {
 	p := sb.p
 	p.objects = append(p.objects, mathObject{rune: p.runes, src: src, end: end,
-		w: o.Width, h: max(o.Height, 0), depth: max(o.Depth, 0), draw: o.Draw})
+		w: o.Width, h: max(o.Height, 0), depth: max(o.Depth, 0), draw: o.Draw, element: o.Element})
 	link := 0
 	if s.inLink && !s.pendingLink {
 		link = sb.linkOf()
@@ -691,6 +708,42 @@ func (sb *spanBuilder) mathObject(n *parser.Inline, s spanStyle) bool {
 	}
 	sb.addObject(o, n.Start, n.End, s, size)
 	return true
+}
+
+// emoteObject adds emote n, within text of style s, as the object
+// Options.InlineEmote makes of it, and reports whether it made one.
+func (sb *spanBuilder) emoteObject(n *parser.Inline, s spanStyle) bool {
+	if sb.emote == nil {
+		return false
+	}
+	size := sb.objectSize(s)
+	o, ok := sb.emote(n.Text, size, sb.emoteStandalone)
+	if !ok || !(o.Width > 0) {
+		return false
+	}
+	sb.addObject(o, n.Start, n.End, s, size)
+	return true
+}
+
+// standaloneEmote reports whether a block's inlines hold nothing but one
+// emote, as a paragraph of a sticker is: whitespace around it is no text.
+func standaloneEmote(in []parser.Inline) bool {
+	emotes := 0
+	for k := 0; k < len(in); k = in[k].Next {
+		n := &in[k]
+		switch n.Kind {
+		case parser.Emote:
+			emotes++
+		case parser.Text:
+			if strings.TrimSpace(n.Text) != "" {
+				return false
+			}
+		case parser.SoftBreak, parser.LineBreak:
+		default:
+			return false
+		}
+	}
+	return emotes == 1
 }
 
 // codeStart returns where a code span's text starts in the source.

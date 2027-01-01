@@ -502,6 +502,36 @@ opts.InlineMath = func(tex string, size float32) (markdown.InlineObject, bool) {
 }
 ```
 
+## Emotes
+
+`parser.ExtEmotes` reads emotes written `:pack+slug:`, as Solian's sticker
+placeholders are, into `parser.Emote` inlines. `Options.InlineEmote` makes
+one an `InlineObject` of the paragraph, from its name, the size of the text
+around it and whether the paragraph holds nothing else (`standalone`). It is
+asked whenever the paragraph changes, and when it returns false the emote
+shows as its source; copied as text or Markdown, an object is its source,
+such as `:pack+wave:`.
+
+An `InlineObject` may set `Element` instead of `Draw`: an element that fills
+the object's box and takes clicks, tooltips and context menus, as a sticker
+or emoji image does:
+
+```go
+opts.Extensions = parser.Default | parser.ExtEmotes
+opts.InlineEmote = func(name string, size float32, standalone bool) (markdown.InlineObject, bool) {
+	dim := float32(48)
+	if standalone {
+		dim = 96
+	}
+	return markdown.InlineObject{
+		Width: dim, Height: dim,
+		Element: func() ui.Element {
+			return netimage.Image("https://example.com/stickers/" + name).Style(style.Width(style.Fill), style.Height(style.Fill))
+		},
+	}, true
+}
+```
+
 ## Custom blocks
 
 `Block` is asked first for each block, given the view's document and the

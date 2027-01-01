@@ -24,6 +24,7 @@ func TestExtensionValues(t *testing.T) {
 		// Added in v0.11.0.
 		{"ExtTagFilter", ExtTagFilter, 1024},
 		{"ExtFrontmatter", ExtFrontmatter, 2048},
+		{"ExtEmotes", ExtEmotes, 4096},
 		// v0.10.0's sets (15 and 959), with the tag filter added in v0.11.0.
 		{"GFM", GFM, 15 | 1024},
 		{"Default", Default, 959 | 1024},

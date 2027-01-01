@@ -43,9 +43,12 @@ const (
 	// #123, GH-123 or octocat/hello#123 (ExtReferences); Ref returns
 	// which.
 	Reference
+	// Emote is an emote written as :pack+slug: (ExtEmotes), its name in
+	// Text without the colons, as "pack+slug".
+	Emote
 )
 
-var inlineNames = [...]string{"text", "soft break", "line break", "code", "emphasis", "strong", "strikethrough", "link", "image", "HTML", "math", "footnote reference", "mention", "reference"}
+var inlineNames = [...]string{"text", "soft break", "line break", "code", "emphasis", "strong", "strikethrough", "link", "image", "HTML", "math", "footnote reference", "mention", "reference", "emote"}
 
 func (k InlineKind) String() string {
 	if int(k) < len(inlineNames) {
@@ -413,6 +416,14 @@ func (ip *inlineParser) parseInline() {
 			ip.pos++
 		}
 	case ':':
+		if ip.ext&ExtEmotes != 0 {
+			if name, end, ok := emoteAt(s, ip.pos); ok {
+				n := ip.newNode(Emote, name, ip.pos, end)
+				ip.appendChild(0, n)
+				ip.pos = end
+				return
+			}
+		}
 		if ip.ext&ExtAutolinks == 0 || !ip.urlLink() {
 			ip.addText(ip.pos, ip.pos+1)
 			ip.pos++
@@ -437,7 +448,15 @@ func (ip *inlineParser) parseString() {
 				j++
 				continue
 			}
-			if c == ':' && (!strings.HasPrefix(s[j:], "://") || ip.ext&ExtAutolinks == 0) {
+			if c == ':' {
+				if ip.ext&ExtAutolinks != 0 && strings.HasPrefix(s[j:], "://") {
+					break
+				}
+				if ip.ext&ExtEmotes != 0 {
+					if _, _, ok := emoteAt(s, j); ok {
+						break
+					}
+				}
 				j++
 				continue
 			}
@@ -456,6 +475,31 @@ func (ip *inlineParser) parseString() {
 	ip.d.steps += j - ip.pos
 	ip.addText(ip.pos, j)
 	ip.pos = j
+}
+
+// emoteAt reports the emote written at s[i], where s[i] is ':', as
+// :pack+slug:, and where it ends. Both sides are runs of [A-Za-z0-9_-], as
+// Solian's sticker placeholders are.
+func emoteAt(s string, i int) (name string, end int, ok bool) {
+	j := i + 1
+	for j < len(s) && isEmoteChar(s[j]) {
+		j++
+	}
+	if j >= len(s) || s[j] != '+' {
+		return "", 0, false
+	}
+	j++
+	for j < len(s) && isEmoteChar(s[j]) {
+		j++
+	}
+	if j >= len(s) || s[j] != ':' {
+		return "", 0, false
+	}
+	return s[i+1 : j], j + 1, true
+}
+
+func isEmoteChar(c byte) bool {
+	return c == '-' || c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
 func (ip *inlineParser) parseNewline() {

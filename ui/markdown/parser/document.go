@@ -60,6 +60,10 @@ const (
 	// opens with a thematic break and has another further down is no
 	// front matter.
 	ExtFrontmatter
+	// ExtEmotes are emotes written as :pack+slug:, as Solian's stickers
+	// are in Markdown: the name between the colons in Inline.Text, as
+	// "pack+slug" (Emote).
+	ExtEmotes
 
 	// GFM is GitHub Flavored Markdown, as its spec has it.
 	GFM = ExtTables | ExtTaskLists | ExtStrikethrough | ExtAutolinks | ExtTagFilter

@@ -149,6 +149,14 @@ type Options struct {
 	// TeX. It is asked again whenever the paragraph changes, as for each
 	// token of a paragraph streaming in: keep what it makes.
 	InlineMath func(tex string, size float32) (InlineObject, bool)
+	// InlineEmote, when set, makes an emote within text, written
+	// :pack+slug: (ExtEmotes), an object of the text from its name and
+	// the size of the text around it in DIPs: one on the baseline, which
+	// wraps with the words and copies as its source, as :pack+slug:.
+	// standalone says the paragraph holds nothing else. When it returns
+	// false, the emote shows as its source. It is asked again whenever
+	// the paragraph changes: keep what it makes.
+	InlineEmote func(name string, size float32, standalone bool) (InlineObject, bool)
 	// HTML, when set, makes HTML blocks from their HTML, which show as
 	// their HTML without it (except empty HTML anchor blocks such as
 	// <a id="…"></a>, which stay hidden), and again as it changes; within
@@ -184,12 +192,16 @@ type Options struct {
 }
 
 // InlineObject is math within text, as Options.InlineMath makes it, or a
-// link's icon, as Options.LinkIcon does: a box Width wide, Height above
-// the baseline and Depth below it, in DIPs, which Draw paints in r, its
-// box in the window. Draw only paints: it may run more than once a frame.
+// link's icon, as Options.LinkIcon does, or an emote, as
+// Options.InlineEmote does: a box Width wide, Height above the baseline
+// and Depth below it, in DIPs, which Draw paints in r, its box in the
+// window. Draw only paints: it may run more than once a frame. Element,
+// when set, is an element shown in its place, filling the box, which
+// takes clicks, tooltips and menus; Draw is not called for it.
 type InlineObject struct {
 	Width, Height, Depth float32
 	Draw                 func(p *ui.Painter, r ui.Rect)
+	Element              func() ui.Element
 }
 
 // ViewElement is a view View or Stream made.
@@ -1016,6 +1028,8 @@ func (st *viewState) syncPara(r *blockRow, j int, base spanStyle) bool {
 		sb.linkColor = st.o.linkColor
 	}
 	sb.math, sb.linkIcon = st.o.InlineMath, st.o.LinkIcon
+	sb.emote = st.o.InlineEmote
+	sb.emoteStandalone = standaloneEmote(d.Inlines(j))
 	sb.resolve, sb.resolvers = nil, st.o.resolvers()
 	if sb.resolvers != 0 {
 		sb.resolve = st.o.resolveInline
@@ -1736,11 +1750,19 @@ func (st *viewState) piece(row *pieceRow) {
 	} else {
 		el = ui.Box().Style(style.Dynamic(func() style.Attr { return look(row.size.Get()) }))
 	}
-	el.Draw(func(p *ui.Painter, b ui.Rect) {
-		if d := row.obj.draw; d != nil {
-			d(p, b)
-		}
-	})
+	if row.obj.element != nil {
+		el.Children(func() {
+			if child := row.obj.element(); child.Valid() {
+				child.Style(style.Of(style.Width(style.Fill), style.Height(style.Fill)))
+			}
+		})
+	} else {
+		el.Draw(func(p *ui.Painter, b ui.Rect) {
+			if d := row.obj.draw; d != nil {
+				d(p, b)
+			}
+		})
+	}
 	row.el = el
 	if row.kind&pieceIcon != 0 {
 		// It copies as nothing, and reads as nothing: the link's words
