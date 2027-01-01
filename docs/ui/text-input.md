@@ -228,6 +228,11 @@ keyboard, and stops, asking for no frames, while it does not. It stays
 shown once it has blinked for 30 seconds without a key or a move of the
 caret, so that an idle window sleeps.
 
+`CaretGlide(d)` makes the caret ease from its old place to a new one over
+`d` instead of jumping there; a zero or negative `d` draws it in place,
+and the window's reduce-motion setting turns the motion off. The caret
+glides on typing and caret moves, and snaps on scrolling and selection.
+
 The editor keeps its caret, selection and undo history itself. Setting the
 signal from the app updates the displayed text, clears any composition and
 redo history, and clamps the caret and selection to the new length.
