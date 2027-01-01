@@ -163,3 +163,75 @@ func TestDrawerEndSideAndNarrowClamp(t *testing.T) {
 		t.Errorf("missing drawer content: %q", tt.Texts())
 	}
 }
+
+func TestDrawerAvoidsSafeAreaAndTitleBar(t *testing.T) {
+	var open *ui.Signal[bool]
+	tt := ui.NewTester(func() {
+		open = ui.NewSignal(true)
+		iui.NavigationDrawer(open, func() []iui.RailItem {
+			return []iui.RailItem{
+				{Key: "explore", Label: "Explore", Icon: iui.CompassIcon, Active: true},
+			}
+		}, nil, iui.DrawerOptions{
+			Label: "Safe drawer",
+			Header: func() {
+				ui.Box().Label("DrawerHeader").Style(s.Of(s.Width(s.Fill), s.Height(80)))
+			},
+			Footer: func() {
+				ui.Box().Label("DrawerFooter").Style(s.Of(s.Width(s.Fill), s.Height(32)))
+			},
+		})
+	}, 430, 800)
+	defer tt.Close()
+
+	// 1. Mobile safe area (status bar, bottom home indicator, landscape left notch).
+	tt.SetInsets(47, 0, 34, 20)
+	tt.Advance(300 * time.Millisecond)
+
+	panel, ok := tt.Find("Safe drawer")
+	if !ok {
+		t.Fatal("drawer panel not found")
+	}
+	if panel.X != 0 || panel.Y != 0 || panel.H != 800 {
+		t.Errorf("panel should stay full-bleed, got %+v", panel)
+	}
+	if panel.W != iui.DrawerWidth+20 {
+		t.Errorf("panel width = %v, want %v (DrawerWidth + left inset)", panel.W, iui.DrawerWidth+20)
+	}
+
+	header, ok := tt.Find("DrawerHeader")
+	if !ok {
+		t.Fatal("DrawerHeader not found")
+	}
+	if header.Y < 47 {
+		t.Errorf("header.Y = %v, want >= 47 (top safe area)", header.Y)
+	}
+	if header.X < 20 {
+		t.Errorf("header.X = %v, want >= 20 (left safe area)", header.X)
+	}
+
+	dest, ok := tt.Find("Explore")
+	if !ok {
+		t.Fatal("Explore destination not found")
+	}
+	if dest.X != 20+12 {
+		t.Errorf("dest.X = %v, want 32 (left inset 20 + 12)", dest.X)
+	}
+
+	footer, ok := tt.Find("DrawerFooter")
+	if !ok {
+		t.Fatal("DrawerFooter not found")
+	}
+	if footer.Y+footer.H > 800-34 {
+		t.Errorf("footer bottom = %v, want <= %v (above bottom safe area)", footer.Y+footer.H, 800-34)
+	}
+
+	// 2. Desktop hidden-inset title bar (e.g. macOS traffic lights at 32 DIP).
+	tt.SetInsets(0, 0, 0, 0)
+	tt.SetTitleBar(ui.TitleBar{Height: 32, Left: 72, Bottom: 24})
+	tt.Frame()
+	header, _ = tt.Find("DrawerHeader")
+	if header.Y < 32 {
+		t.Errorf("header.Y under title bar = %v, want >= 32", header.Y)
+	}
+}

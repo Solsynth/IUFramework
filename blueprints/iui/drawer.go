@@ -72,6 +72,7 @@ func Drawer(open *ui.Signal[bool], o DrawerOptions, body func()) {
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
 		c := ui.Current()
 		safe := c.SafeArea()
+		titleBar := c.TitleBar()
 		justify := s.Start
 		radius := s.Radius(0, DrawerRadius, DrawerRadius, 0)
 		shadowX := float32(8)
@@ -81,6 +82,22 @@ func Drawer(open *ui.Signal[bool], o DrawerOptions, body func()) {
 			radius = s.Radius(DrawerRadius, 0, 0, DrawerRadius)
 			shadowX = -8
 			offscreenX = targetW
+		}
+
+		// edgeInset is the horizontal safe-area cutout on the edge the drawer
+		// is anchored to (e.g. a phone's landscape notch). Adding it to the
+		// drawer's width preserves the full content width inside the inset.
+		edgeInset := func() float32 {
+			in := safe.Get()
+			if o.Side == DrawerEnd {
+				return in.Right
+			}
+			return in.Left
+		}
+		topInset := func() float32 {
+			in := safe.Get()
+			tb := titleBar.Get()
+			return max(in.Top, max(tb.Height, tb.Bottom))
 		}
 
 		backdrop.Style(
@@ -94,16 +111,28 @@ func Drawer(open *ui.Signal[bool], o DrawerOptions, body func()) {
 		panel.Style(s.Of(
 			s.Direction(s.Vertical),
 			s.Width(func() float32 {
+				w := targetW + edgeInset()
 				winW := c.Size().Get().Width
-				if winW > 0 && winW-56 < targetW {
+				if winW > 0 && winW-56 < w {
 					if winW <= 56 {
 						return winW
 					}
 					return winW - 56
 				}
-				return targetW
+				return w
 			}),
 			s.Height(s.Fill),
+			s.Dynamic(func() s.Attr {
+				top := topInset()
+				in := safe.Get()
+				var left, right float32
+				if o.Side == DrawerEnd {
+					right = in.Right
+				} else {
+					left = in.Left
+				}
+				return s.Padding(top, right, 0, left)
+			}),
 			radius,
 			s.Overflow(s.Clip),
 			s.Background(Base200),
@@ -120,16 +149,11 @@ func Drawer(open *ui.Signal[bool], o DrawerOptions, body func()) {
 				ui.Column().Style(s.Of(
 					s.Width(s.Fill),
 					s.Dynamic(func() s.Attr {
-						in := safe.Get()
-						top := in.Top
-						if hasWindowChrome {
-							top = 0
-						}
-						bottom := in.Bottom
+						bottom := safe.Get().Bottom
 						if o.Footer != nil {
 							bottom = 0
 						}
-						return s.Padding(top, 0, bottom+12, 0)
+						return s.Padding(0, 0, bottom+12, 0)
 					}),
 				)).Children(func() {
 					if o.Header != nil {
