@@ -408,3 +408,20 @@ func AlertDialog[T, M StringValue](open *Signal[bool], title T, message M, butto
 		})
 	})
 }
+
+// OverlayTop makes the elements fn makes in a layer of its own above the
+// window's other layers: dialogs, popovers and the toasts show under it.
+// It is an Overlay whose elements also stand over what else shows over the
+// window, for as long as the component calling it lasts: a floating task
+// pill above a dialog it opens, a drag preview above a menu.
+//
+//	ui.Show(hasTasks, func() {
+//		ui.OverlayTop(func() {
+//			ui.Text("3 tasks running").Style(s.Position(s.Absolute), s.Bottom(16), s.Right(16))
+//		})
+//	})
+func OverlayTop(fn func()) {
+	c := cur()
+	l := &layer{flags: layerFill | layerTop}
+	c.showLayer(func() bool { return true }, l, func(Element) { fn() })
+}

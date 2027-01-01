@@ -173,6 +173,24 @@ Native [dialogs](../native.md#dialogs) work alongside native UI too: call
 them from a goroutine and post the result back with `c.Post` so the main
 thread never blocks.
 
+## Overlays above overlays
+
+`ui.OverlayTop(fn)` is `ui.Overlay` whose elements stand above the
+window's other layers: a dialog, a popover or the toasts opened after it
+show under it, and a click where its children are reaches them. Use it
+for floating chrome that must stay visible over anything, as a task pill
+that opens a dialog of the tasks it tracks:
+
+```go
+ui.Show(hasTasks, func() {
+	ui.OverlayTop(func() {
+		ui.Button("3 tasks running").
+			Style(s.Position(s.Absolute), s.Bottom(16), s.Right(16)).
+			OnClick(func() { sheet.Set(true) })
+	})
+})
+```
+
 ## Attached to an element
 
 `ui.AttachTo` makes a panel beside an element, for as long as the
