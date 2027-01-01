@@ -76,11 +76,11 @@ func TestDialogBlocksClickThroughAndDismissesOnBackdrop(t *testing.T) {
 	}
 }
 
-// TestDialogBodyOwnsItsHorizontalPadding keeps the dialog chrome from adding
-// its own side padding on top of the body's: a full-width body must start at
-// the panel's edge, so an app body's 20 DIP side padding results in a 20 DIP
-// gutter aligned with the header, not 40.
-func TestDialogBodyOwnsItsHorizontalPadding(t *testing.T) {
+// TestDialogBodyOwnsItsInsets keeps the dialog chrome from adding padding on
+// top of the body's: a full-width body must start at the panel's edge, so an
+// app body's 20 DIP side padding results in a 20 DIP gutter aligned with the
+// header, not 40.
+func TestDialogBodyOwnsItsInsets(t *testing.T) {
 	var open *ui.Signal[bool]
 	tt := ui.NewTester(func() {
 		open = ui.NewSignal(true)
