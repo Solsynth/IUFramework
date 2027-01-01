@@ -2,6 +2,7 @@ package iui
 
 import (
 	"testing"
+	"time"
 
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -53,5 +54,89 @@ func TestPillBarAndSplitBarRender(t *testing.T) {
 		if !tt.HasText(want) {
 			t.Fatalf("missing %q in pill bars", want)
 		}
+	}
+}
+
+func TestPillHeaderIsSplitAndTall(t *testing.T) {
+	backClicks, moreClicks := 0, 0
+	showLeading := ui.NewSignal(true)
+	surfaced := ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		ui.Box().Label("header-band").Children(func() {
+			PillHeader(PillHeaderOptions{
+				Title:       "Inbox",
+				Icon:        SearchIcon,
+				ShowLeading: showLeading.Get,
+				Leading: func() {
+					PillNavButton("Back", CloseIcon, func() { backClicks++ })
+				},
+				Trailing: func() {
+					PillHeaderAction("More", SearchIcon, func() { moreClicks++ })
+				},
+				Surfaced: surfaced.Get,
+			})
+		})
+	}, 720, 160)
+	defer tt.Close()
+
+	band, ok := tt.Find("header-band")
+	if !ok {
+		t.Fatal("header band missing")
+	}
+	if HeaderHeight < 64 || band.H != HeaderHeight {
+		t.Fatalf("pill header band height = %v, want %v (>= 64)", band.H, HeaderHeight)
+	}
+	if PillSplitSize != 48 {
+		t.Fatalf("pill capsule height = %v, want Solian's 48", PillSplitSize)
+	}
+	back, ok := tt.Find("Back")
+	if !ok {
+		t.Fatal("leading nav button missing")
+	}
+	title, ok := tt.Find("Inbox")
+	if !ok {
+		t.Fatal("title missing")
+	}
+	more, ok := tt.Find("More")
+	if !ok {
+		t.Fatal("trailing action missing")
+	}
+	if back.W != PillSplitSize || back.H != PillSplitSize {
+		t.Errorf("leading circle = %vx%v, want %v", back.W, back.H, PillSplitSize)
+	}
+	if back.X+back.W > title.X {
+		t.Errorf("leading circle overlaps title capsule: circle right=%.1f title x=%.1f", back.X+back.W, title.X)
+	}
+	if title.X+title.W >= more.X {
+		t.Errorf("title capsule and trailing capsule are one chunk: title right=%.1f more x=%.1f", title.X+title.W, more.X)
+	}
+	if more.W != 40 || more.H != 40 {
+		t.Errorf("trailing action = %vx%v, want 40x40", more.W, more.H)
+	}
+	if more.X+more.W > 720-PillSideGutter {
+		t.Errorf("trailing action past the gutter: right=%.1f", more.X+more.W)
+	}
+	if err := tt.Click("Back"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("More"); err != nil {
+		t.Fatal(err)
+	}
+	if backClicks != 1 || moreClicks != 1 {
+		t.Errorf("clicks = back %d more %d, want 1 each", backClicks, moreClicks)
+	}
+	showLeading.Set(false)
+	tt.Frame()
+	if _, ok := tt.Find("Back"); ok {
+		t.Fatal("leading circle should hide")
+	}
+	surfaced.Set(true)
+	tt.Frame()
+	if !tt.Animating() {
+		t.Fatal("surfacing the header should animate")
+	}
+	tt.Advance(300 * time.Millisecond)
+	if tt.Animating() {
+		t.Fatal("surfaced header did not settle")
 	}
 }
