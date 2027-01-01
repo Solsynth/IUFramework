@@ -1,62 +1,33 @@
 package iui
 
 import (
-	_ "embed"
-	"fmt"
-	"strconv"
-	"strings"
-
+	"src.solsynth.dev/islandui/iuf/icons"
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 
 // The blueprint's icons are Google Material Symbols (Outlined), drawn from
-// the font instead of per-icon SVGs: material/MaterialSymbolsOutlined.ttf
-// for the outlined form and material/MaterialSymbolsOutlinedFilled.ttf for
-// FILL 1, at the library's 24px optical size and 400 weight. The glyphs
-// are the codepoints in material/codepoints. They draw in the text color,
-// as text does, so a component's TextColor styles them too. Production
-// builds of iuf build shake the fonts down to the icons the app uses.
+// the fonts of package icons instead of per-icon SVGs: the outlined font
+// (FILL 0) or the filled one (FILL 1), at the library's 24px optical size
+// and 400 weight. Package icons generates each icon's codepoint from the
+// fonts' own tables. The glyphs draw in the text color, as text does, so a
+// component's TextColor styles them too. Production builds of iuf build
+// shake the fonts down to the icons the app uses.
 //
 // Source: https://fonts.google.com/icons (Apache License 2.0, see
-// material/LICENSE). To add an icon, add its name and codepoint to
-// material/codepoints and declare its Icon below.
+// icons/material/LICENSE). To add an icon, declare it below with its
+// icons.Material… codepoint; run go generate ./icons when the fonts bring
+// new ones.
 
-const (
-	iconFontFamily       = "Material Symbols Outlined"
-	iconFontFilledFamily = "Material Symbols Outlined Filled"
-)
-
-//go:embed material/MaterialSymbolsOutlined.ttf
-var iconFontData []byte
-
-//go:embed material/MaterialSymbolsOutlinedFilled.ttf
-var iconFontFilledData []byte
-
-//go:embed material/codepoints
-var iconCodepointsFile string
-
-var iconCodepoints = func() map[string]rune {
-	if err := ui.RegisterFont(iconFontData, iconFontFamily); err != nil {
+func init() {
+	outlined, filled := icons.Fonts()
+	if err := ui.RegisterFont(outlined, icons.OutlinedFamily); err != nil {
 		panic("iui: icon font: " + err.Error())
 	}
-	if err := ui.RegisterFont(iconFontFilledData, iconFontFilledFamily); err != nil {
+	if err := ui.RegisterFont(filled, icons.FilledFamily); err != nil {
 		panic("iui: filled icon font: " + err.Error())
 	}
-	m := make(map[string]rune, 160)
-	for line := range strings.SplitSeq(strings.TrimSpace(iconCodepointsFile), "\n") {
-		name, hex, ok := strings.Cut(line, " ")
-		if !ok {
-			panic(fmt.Sprintf("iui: material codepoints: malformed line %q", line))
-		}
-		cp, err := strconv.ParseUint(hex, 16, 32)
-		if err != nil {
-			panic(fmt.Sprintf("iui: material codepoints: %q: %v", line, err))
-		}
-		m[name] = rune(cp)
-	}
-	return m
-}()
+}
 
 // Icon is one glyph of the blueprint's Material Symbols font, outlined or
 // filled, or an SVG icon wrapped by SVGIcon. The zero Icon shows no icon.
@@ -78,9 +49,9 @@ func (ic Icon) Empty() bool { return ic.empty() }
 
 func (ic Icon) family() string {
 	if ic.filled {
-		return iconFontFilledFamily
+		return icons.FilledFamily
 	}
-	return iconFontFamily
+	return icons.OutlinedFamily
 }
 
 // Element returns the element drawing ic at size, inheriting the text color
@@ -107,236 +78,234 @@ func iconFunc(get func() Icon, size float32) ui.Element {
 	return el.AccessHidden(true)
 }
 
-func materialIcon(name string) Icon {
-	filled := strings.HasSuffix(name, "_fill")
-	base := strings.TrimSuffix(name, "_fill")
-	cp, ok := iconCodepoints[base]
-	if !ok {
-		panic(fmt.Sprintf("iui: material icon %q: no codepoint", name))
-	}
-	return Icon{glyph: cp, filled: filled}
-}
+// materialIcon returns an outlined Material Symbol.
+func materialIcon(glyph rune) Icon { return Icon{glyph: glyph} }
+
+// materialFilledIcon returns a Material Symbol from the FILL 1 font.
+func materialFilledIcon(glyph rune) Icon { return Icon{glyph: glyph, filled: true} }
 
 var (
-	SearchIcon  = materialIcon("search")
-	CloseIcon   = materialIcon("close")
-	CopyIcon    = materialIcon("content_copy")
-	CheckIcon   = materialIcon("check")
-	SunIcon     = materialIcon("light_mode")
-	MoonIcon    = materialIcon("dark_mode")
-	UserIcon    = materialIcon("person")
-	PlugIcon    = materialIcon("extension")
-	WarningIcon = materialIcon("warning")
-	ChevronIcon = materialIcon("expand_more")
+	SearchIcon  = materialIcon(icons.MaterialSearch)
+	CloseIcon   = materialIcon(icons.MaterialClose)
+	CopyIcon    = materialIcon(icons.MaterialContentCopy)
+	CheckIcon   = materialIcon(icons.MaterialCheck)
+	SunIcon     = materialIcon(icons.MaterialLightMode)
+	MoonIcon    = materialIcon(icons.MaterialDarkMode)
+	UserIcon    = materialIcon(icons.MaterialPerson)
+	PlugIcon    = materialIcon(icons.MaterialExtension)
+	WarningIcon = materialIcon(icons.MaterialWarning)
+	ChevronIcon = materialIcon(icons.MaterialExpandMore)
 
 	// Feed and action glyphs.
-	ReplyIcon    = materialIcon("chat_bubble")
-	BoostIcon    = materialIcon("repeat")
-	UpvoteIcon   = materialIcon("arrow_upward")
-	ViewIcon     = materialIcon("visibility")
-	RefreshIcon  = materialIcon("refresh")
-	ExternalIcon = materialIcon("open_in_new")
+	ReplyIcon    = materialIcon(icons.MaterialChatBubble)
+	BoostIcon    = materialIcon(icons.MaterialRepeat)
+	UpvoteIcon   = materialIcon(icons.MaterialArrowUpward)
+	ViewIcon     = materialIcon(icons.MaterialVisibility)
+	RefreshIcon  = materialIcon(icons.MaterialRefresh)
+	ExternalIcon = materialIcon(icons.MaterialOpenInNew)
 
 	// Navigation and feed glyphs of the Solian desktop frame.
-	GridIcon         = materialIcon("grid_view")
-	CompassIcon      = materialIcon("explore")
-	ChatListIcon     = materialIcon("chat")
-	UsersIcon        = materialIcon("group")
-	WalletIcon       = materialIcon("account_balance_wallet")
-	ToolsIcon        = materialIcon("build")
-	MenuIcon         = materialIcon("menu")
-	MoreVerticalIcon = materialIcon("more_vert")
-	MoreHorizIcon    = materialIcon("more_horiz")
-	SlidersIcon      = materialIcon("tune")
-	TagIcon          = materialIcon("sell")
-	CategoryIcon     = materialIcon("category")
-	HighlightIcon    = materialIcon("highlight")
-	ConstructionIcon = materialIcon("construction")
-	ArrowBackIcon    = materialIcon("arrow_back")
-	ShuffleIcon      = materialIcon("shuffle")
-	EditIcon         = materialIcon("edit")
-	SmilePlusIcon    = materialIcon("add_reaction")
-	PartyIcon        = materialIcon("celebration")
-	ChevronLeftIcon  = materialIcon("chevron_left")
-	ChevronRightIcon = materialIcon("chevron_right")
-	FilterIcon       = materialIcon("filter_alt")
+	GridIcon         = materialIcon(icons.MaterialGridView)
+	CompassIcon      = materialIcon(icons.MaterialExplore)
+	ChatListIcon     = materialIcon(icons.MaterialChat)
+	UsersIcon        = materialIcon(icons.MaterialGroup)
+	WalletIcon       = materialIcon(icons.MaterialAccountBalanceWallet)
+	ToolsIcon        = materialIcon(icons.MaterialBuild)
+	MenuIcon         = materialIcon(icons.MaterialMenu)
+	MoreVerticalIcon = materialIcon(icons.MaterialMoreVert)
+	MoreHorizIcon    = materialIcon(icons.MaterialMoreHoriz)
+	SlidersIcon      = materialIcon(icons.MaterialTune)
+	TagIcon          = materialIcon(icons.MaterialSell)
+	CategoryIcon     = materialIcon(icons.MaterialCategory)
+	HighlightIcon    = materialIcon(icons.MaterialHighlight)
+	ConstructionIcon = materialIcon(icons.MaterialConstruction)
+	ArrowBackIcon    = materialIcon(icons.MaterialArrowBack)
+	ShuffleIcon      = materialIcon(icons.MaterialShuffle)
+	EditIcon         = materialIcon(icons.MaterialEdit)
+	SmilePlusIcon    = materialIcon(icons.MaterialAddReaction)
+	PartyIcon        = materialIcon(icons.MaterialCelebration)
+	ChevronLeftIcon  = materialIcon(icons.MaterialChevronLeft)
+	ChevronRightIcon = materialIcon(icons.MaterialChevronRight)
+	FilterIcon       = materialIcon(icons.MaterialFilterAlt)
 
 	// Media viewer glyphs.
-	ZoomInIcon      = materialIcon("zoom_in")
-	ZoomOutIcon     = materialIcon("zoom_out")
-	RotateLeftIcon  = materialIcon("rotate_left")
-	RotateRightIcon = materialIcon("rotate_right")
-	ResetIcon       = materialIcon("restart_alt")
+	ZoomInIcon      = materialIcon(icons.MaterialZoomIn)
+	ZoomOutIcon     = materialIcon(icons.MaterialZoomOut)
+	RotateLeftIcon  = materialIcon(icons.MaterialRotateLeft)
+	RotateRightIcon = materialIcon(icons.MaterialRotateRight)
+	ResetIcon       = materialIcon(icons.MaterialRestartAlt)
 
 	// Auth and security glyphs.
-	LoginIcon         = materialIcon("login")
-	LogoutIcon        = materialIcon("logout")
-	PersonAddIcon     = materialIcon("person_add")
-	LockIcon          = materialIcon("lock")
-	PasswordIcon      = materialIcon("password")
-	MailIcon          = materialIcon("mail")
-	TimerIcon         = materialIcon("timer")
-	KeyIcon           = materialIcon("key")
-	KeyOffIcon        = materialIcon("key_off")
-	QRCodeIcon        = materialIcon("qr_code_2")
-	FingerprintIcon   = materialIcon("fingerprint")
-	GlobeIcon         = materialIcon("travel_explore")
-	SwapHorizIcon     = materialIcon("swap_horiz")
-	ErrorIcon         = materialIcon("error")
-	VisibilityOffIcon = materialIcon("visibility_off")
-	DescriptionIcon   = materialIcon("description")
+	LoginIcon         = materialIcon(icons.MaterialLogin)
+	LogoutIcon        = materialIcon(icons.MaterialLogout)
+	PersonAddIcon     = materialIcon(icons.MaterialPersonAdd)
+	LockIcon          = materialIcon(icons.MaterialLock)
+	PasswordIcon      = materialIcon(icons.MaterialPassword)
+	MailIcon          = materialIcon(icons.MaterialMail)
+	TimerIcon         = materialIcon(icons.MaterialTimer)
+	KeyIcon           = materialIcon(icons.MaterialKey)
+	KeyOffIcon        = materialIcon(icons.MaterialKeyOff)
+	QRCodeIcon        = materialIcon(icons.MaterialQrCode2)
+	FingerprintIcon   = materialIcon(icons.MaterialFingerprint)
+	GlobeIcon         = materialIcon(icons.MaterialTravelExplore)
+	SwapHorizIcon     = materialIcon(icons.MaterialSwapHoriz)
+	ErrorIcon         = materialIcon(icons.MaterialError)
+	VisibilityOffIcon = materialIcon(icons.MaterialVisibilityOff)
+	DescriptionIcon   = materialIcon(icons.MaterialDescription)
 
 	// Account hub glyphs.
-	SettingsIcon         = materialIcon("settings")
-	ManageAccountsIcon   = materialIcon("manage_accounts")
-	InfoIcon             = materialIcon("info")
-	WorkspacePremiumIcon = materialIcon("workspace_premium")
-	TrendingUpIcon       = materialIcon("trending_up")
-	StorefrontIcon       = materialIcon("storefront")
-	KeyboardArrowUpIcon  = materialIcon("keyboard_arrow_up")
-	MoodIcon             = materialIcon("mood")
-	VerifiedIcon         = materialIcon("verified")
-	KidStarIcon          = materialIcon("kid_star")
-	SmartToyIcon         = materialIcon("smart_toy")
-	AccountBalanceIcon   = materialIcon("account_balance")
+	SettingsIcon         = materialIcon(icons.MaterialSettings)
+	ManageAccountsIcon   = materialIcon(icons.MaterialManageAccounts)
+	InfoIcon             = materialIcon(icons.MaterialInfo)
+	WorkspacePremiumIcon = materialIcon(icons.MaterialWorkspacePremium)
+	TrendingUpIcon       = materialIcon(icons.MaterialTrendingUp)
+	StorefrontIcon       = materialIcon(icons.MaterialStorefront)
+	KeyboardArrowUpIcon  = materialIcon(icons.MaterialKeyboardArrowUp)
+	MoodIcon             = materialIcon(icons.MaterialMood)
+	VerifiedIcon         = materialIcon(icons.MaterialVerified)
+	KidStarIcon          = materialIcon(icons.MaterialKidStar)
+	SmartToyIcon         = materialIcon(icons.MaterialSmartToy)
+	AccountBalanceIcon   = materialIcon(icons.MaterialAccountBalance)
 
 	// Filled badge and mark glyphs (Material Symbols fill=1).
-	VerifiedFillIcon         = materialIcon("verified_fill")
-	KidStarFillIcon          = materialIcon("kid_star_fill")
-	SmartToyFillIcon         = materialIcon("smart_toy_fill")
-	AccountBalanceFillIcon   = materialIcon("account_balance_fill")
-	BuildCircleFillIcon      = materialIcon("build_circle_fill")
-	PaletteFillIcon          = materialIcon("palette_fill")
-	MasksFillIcon            = materialIcon("masks_fill")
-	FavoriteFillIcon         = materialIcon("favorite_fill")
-	StarFillIcon             = materialIcon("star_fill")
-	WorkspacePremiumFillIcon = materialIcon("workspace_premium_fill")
+	VerifiedFillIcon         = materialFilledIcon(icons.MaterialVerified)
+	KidStarFillIcon          = materialFilledIcon(icons.MaterialKidStar)
+	SmartToyFillIcon         = materialFilledIcon(icons.MaterialSmartToy)
+	AccountBalanceFillIcon   = materialFilledIcon(icons.MaterialAccountBalance)
+	BuildCircleFillIcon      = materialFilledIcon(icons.MaterialBuildCircle)
+	PaletteFillIcon          = materialFilledIcon(icons.MaterialPalette)
+	MasksFillIcon            = materialFilledIcon(icons.MaterialMasks)
+	FavoriteFillIcon         = materialFilledIcon(icons.MaterialFavorite)
+	StarFillIcon             = materialFilledIcon(icons.MaterialStar)
+	WorkspacePremiumFillIcon = materialFilledIcon(icons.MaterialWorkspacePremium)
 
 	// Timeline activity and discovery glyphs.
-	PublicIcon               = materialIcon("public")
-	AccountCircleIcon        = materialIcon("account_circle")
-	AutoStoriesIcon          = materialIcon("auto_stories")
-	SportsEsportsIcon        = materialIcon("sports_esports")
-	MusicNoteIcon            = materialIcon("music_note")
-	FitnessCenterIcon        = materialIcon("fitness_center")
-	CodeIcon                 = materialIcon("code")
-	BugReportIcon            = materialIcon("bug_report")
-	BrushIcon                = materialIcon("brush")
-	ChecklistIcon            = materialIcon("checklist")
-	FolderIcon               = materialIcon("folder")
-	RocketLaunchIcon         = materialIcon("rocket_launch")
-	MenuBookIcon             = materialIcon("menu_book")
-	MovieIcon                = materialIcon("movie")
-	TaskAltIcon              = materialIcon("task_alt")
-	PodcastsIcon             = materialIcon("podcasts")
-	StarIcon                 = materialIcon("star")
-	FavoriteIcon             = materialIcon("favorite")
-	BookmarkAddedIcon        = materialIcon("bookmark_added")
-	BookmarkIcon             = materialIcon("bookmark")
-	GroupAddIcon             = materialIcon("group_add")
-	BadgeIcon                = materialIcon("badge")
-	BoltIcon                 = materialIcon("bolt")
-	PlayCircleIcon           = materialIcon("play_circle")
-	PauseIcon                = materialIcon("pause")
-	CheckCircleIcon          = materialIcon("check_circle")
-	RadioButtonCheckedIcon   = materialIcon("radio_button_checked")
-	RadioButtonUncheckedIcon = materialIcon("radio_button_unchecked")
-	PauseCircleIcon          = materialIcon("pause_circle")
-	AddCircleIcon            = materialIcon("add_circle")
-	CancelIcon               = materialIcon("cancel")
-	LiveTvIcon               = materialIcon("live_tv")
-	RateReviewIcon           = materialIcon("rate_review")
-	EmojiSymbolsIcon         = materialIcon("emoji_symbols")
-	StickerIcon              = materialIcon("sticky_note_2")
-	HeartBrokenIcon          = materialIcon("heart_broken")
-	LightbulbIcon            = materialIcon("lightbulb")
-	QuestionMarkIcon         = materialIcon("question_mark")
+	PublicIcon               = materialIcon(icons.MaterialPublic)
+	AccountCircleIcon        = materialIcon(icons.MaterialAccountCircle)
+	AutoStoriesIcon          = materialIcon(icons.MaterialAutoStories)
+	SportsEsportsIcon        = materialIcon(icons.MaterialSportsEsports)
+	MusicNoteIcon            = materialIcon(icons.MaterialMusicNote)
+	FitnessCenterIcon        = materialIcon(icons.MaterialFitnessCenter)
+	CodeIcon                 = materialIcon(icons.MaterialCode)
+	BugReportIcon            = materialIcon(icons.MaterialBugReport)
+	BrushIcon                = materialIcon(icons.MaterialBrush)
+	ChecklistIcon            = materialIcon(icons.MaterialChecklist)
+	FolderIcon               = materialIcon(icons.MaterialFolder)
+	RocketLaunchIcon         = materialIcon(icons.MaterialRocketLaunch)
+	MenuBookIcon             = materialIcon(icons.MaterialMenuBook)
+	MovieIcon                = materialIcon(icons.MaterialMovie)
+	TaskAltIcon              = materialIcon(icons.MaterialTaskAlt)
+	PodcastsIcon             = materialIcon(icons.MaterialPodcasts)
+	StarIcon                 = materialIcon(icons.MaterialStar)
+	FavoriteIcon             = materialIcon(icons.MaterialFavorite)
+	BookmarkAddedIcon        = materialIcon(icons.MaterialBookmarkAdded)
+	BookmarkIcon             = materialIcon(icons.MaterialBookmark)
+	GroupAddIcon             = materialIcon(icons.MaterialGroupAdd)
+	BadgeIcon                = materialIcon(icons.MaterialBadge)
+	BoltIcon                 = materialIcon(icons.MaterialBolt)
+	PlayCircleIcon           = materialIcon(icons.MaterialPlayCircle)
+	PauseIcon                = materialIcon(icons.MaterialPause)
+	CheckCircleIcon          = materialIcon(icons.MaterialCheckCircle)
+	RadioButtonCheckedIcon   = materialIcon(icons.MaterialRadioButtonChecked)
+	RadioButtonUncheckedIcon = materialIcon(icons.MaterialRadioButtonUnchecked)
+	PauseCircleIcon          = materialIcon(icons.MaterialPauseCircle)
+	AddCircleIcon            = materialIcon(icons.MaterialAddCircle)
+	CancelIcon               = materialIcon(icons.MaterialCancel)
+	LiveTvIcon               = materialIcon(icons.MaterialLiveTv)
+	RateReviewIcon           = materialIcon(icons.MaterialRateReview)
+	EmojiSymbolsIcon         = materialIcon(icons.MaterialEmojiSymbols)
+	StickerIcon              = materialIcon(icons.MaterialStickyNote2)
+	HeartBrokenIcon          = materialIcon(icons.MaterialHeartBroken)
+	LightbulbIcon            = materialIcon(icons.MaterialLightbulb)
+	QuestionMarkIcon         = materialIcon(icons.MaterialQuestionMark)
 
 	// Chat and composer glyphs.
-	AddIcon        = materialIcon("add")
-	InboxIcon      = materialIcon("inbox")
-	SendIcon       = materialIcon("send")
-	ReplyArrowIcon = materialIcon("reply")
-	DoneAllIcon    = materialIcon("done_all")
+	AddIcon        = materialIcon(icons.MaterialAdd)
+	InboxIcon      = materialIcon(icons.MaterialInbox)
+	SendIcon       = materialIcon(icons.MaterialSend)
+	ReplyArrowIcon = materialIcon(icons.MaterialReply)
+	DoneAllIcon    = materialIcon(icons.MaterialDoneAll)
 
 	// Dashboard, check-in, fortune, and weather glyphs.
-	NotificationsIcon     = materialIcon("notifications")
-	TempleIcon            = materialIcon("temple_buddhist")
-	EventIcon             = materialIcon("event")
-	CalendarMonthIcon     = materialIcon("calendar_month")
-	CalendarTodayIcon     = materialIcon("calendar_today")
-	FireIcon              = materialIcon("local_fire_department")
-	PartlyCloudyDayIcon   = materialIcon("partly_cloudy_day")
-	PartlyCloudyNightIcon = materialIcon("partly_cloudy_night")
-	ClearNightIcon        = materialIcon("clear_night")
-	CloudOffIcon          = materialIcon("cloud_off")
-	CloudIcon             = materialIcon("cloud")
-	RainyIcon             = materialIcon("rainy")
-	SnowyIcon             = materialIcon("weather_snowy")
-	ThunderstormIcon      = materialIcon("thunderstorm")
-	FoggyIcon             = materialIcon("foggy")
-	GrainIcon             = materialIcon("grain")
-	ThermostatIcon        = materialIcon("thermostat")
-	PaletteIcon           = materialIcon("palette")
-	ScheduleIcon          = materialIcon("schedule")
-	ThumbUpIcon           = materialIcon("thumb_up")
-	ThumbDownIcon         = materialIcon("thumb_down")
-	BlockIcon             = materialIcon("block")
-	ArrowLeftIcon         = materialIcon("arrow_left")
-	ArrowRightIcon        = materialIcon("arrow_right")
-	ArrowForwardIcon      = materialIcon("arrow_forward")
-	ArrowDownIcon         = materialIcon("arrow_downward")
-	RestoreIcon           = materialIcon("restore")
-	LocationIcon          = materialIcon("location_on")
-	DeleteIcon            = materialIcon("delete")
-	SearchOffIcon         = materialIcon("search_off")
-	HomeIcon              = materialIcon("home")
-	CallIcon              = materialIcon("call")
-	CallEndIcon           = materialIcon("call_end")
-	MicIcon               = materialIcon("mic")
-	MicOffIcon            = materialIcon("mic_off")
-	VideocamIcon          = materialIcon("videocam")
-	VideocamOffIcon       = materialIcon("videocam_off")
-	ForumIcon             = materialIcon("forum")
-	SwapVertIcon          = materialIcon("swap_vert")
-	ClearAllIcon          = materialIcon("clear_all")
-	TodayIcon             = materialIcon("today")
-	WallpaperIcon         = materialIcon("wallpaper")
-	StopIcon              = materialIcon("stop")
-	ShareIcon             = materialIcon("share")
-	TitleIcon             = materialIcon("title")
-	UploadIcon            = materialIcon("upload")
-	DownloadIcon          = materialIcon("download")
-	DeleteSweepIcon       = materialIcon("delete_sweep")
-	AttachFileIcon        = materialIcon("attach_file")
-	ImageIcon             = materialIcon("image")
-	SoundIcon             = materialIcon("music_note")
-	CloudDoneIcon         = materialIcon("cloud_done")
-	TimerOffIcon          = materialIcon("timer_off")
-	ExpandLessIcon        = materialIcon("expand_less")
-	ExpandMoreIcon        = materialIcon("expand_more")
+	NotificationsIcon     = materialIcon(icons.MaterialNotifications)
+	TempleIcon            = materialIcon(icons.MaterialTempleBuddhist)
+	EventIcon             = materialIcon(icons.MaterialEvent)
+	CalendarMonthIcon     = materialIcon(icons.MaterialCalendarMonth)
+	CalendarTodayIcon     = materialIcon(icons.MaterialCalendarToday)
+	FireIcon              = materialIcon(icons.MaterialLocalFireDepartment)
+	PartlyCloudyDayIcon   = materialIcon(icons.MaterialPartlyCloudyDay)
+	PartlyCloudyNightIcon = materialIcon(icons.MaterialPartlyCloudyNight)
+	ClearNightIcon        = materialIcon(icons.MaterialClearNight)
+	CloudOffIcon          = materialIcon(icons.MaterialCloudOff)
+	CloudIcon             = materialIcon(icons.MaterialCloud)
+	RainyIcon             = materialIcon(icons.MaterialRainy)
+	SnowyIcon             = materialIcon(icons.MaterialWeatherSnowy)
+	ThunderstormIcon      = materialIcon(icons.MaterialThunderstorm)
+	FoggyIcon             = materialIcon(icons.MaterialFoggy)
+	GrainIcon             = materialIcon(icons.MaterialGrain)
+	ThermostatIcon        = materialIcon(icons.MaterialThermostat)
+	PaletteIcon           = materialIcon(icons.MaterialPalette)
+	ScheduleIcon          = materialIcon(icons.MaterialSchedule)
+	ThumbUpIcon           = materialIcon(icons.MaterialThumbUp)
+	ThumbDownIcon         = materialIcon(icons.MaterialThumbDown)
+	BlockIcon             = materialIcon(icons.MaterialBlock)
+	ArrowLeftIcon         = materialIcon(icons.MaterialArrowLeft)
+	ArrowRightIcon        = materialIcon(icons.MaterialArrowRight)
+	ArrowForwardIcon      = materialIcon(icons.MaterialArrowForward)
+	ArrowDownIcon         = materialIcon(icons.MaterialArrowDownward)
+	RestoreIcon           = materialIcon(icons.MaterialRestore)
+	LocationIcon          = materialIcon(icons.MaterialLocationOn)
+	DeleteIcon            = materialIcon(icons.MaterialDelete)
+	SearchOffIcon         = materialIcon(icons.MaterialSearchOff)
+	HomeIcon              = materialIcon(icons.MaterialHome)
+	CallIcon              = materialIcon(icons.MaterialCall)
+	CallEndIcon           = materialIcon(icons.MaterialCallEnd)
+	MicIcon               = materialIcon(icons.MaterialMic)
+	MicOffIcon            = materialIcon(icons.MaterialMicOff)
+	VideocamIcon          = materialIcon(icons.MaterialVideocam)
+	VideocamOffIcon       = materialIcon(icons.MaterialVideocamOff)
+	ScreenShareIcon       = materialIcon(icons.MaterialScreenShare)
+	ViewListIcon          = materialIcon(icons.MaterialViewList)
+	ForumIcon             = materialIcon(icons.MaterialForum)
+	SwapVertIcon          = materialIcon(icons.MaterialSwapVert)
+	ClearAllIcon          = materialIcon(icons.MaterialClearAll)
+	TodayIcon             = materialIcon(icons.MaterialToday)
+	WallpaperIcon         = materialIcon(icons.MaterialWallpaper)
+	StopIcon              = materialIcon(icons.MaterialStop)
+	ShareIcon             = materialIcon(icons.MaterialShare)
+	TitleIcon             = materialIcon(icons.MaterialTitle)
+	UploadIcon            = materialIcon(icons.MaterialUpload)
+	DownloadIcon          = materialIcon(icons.MaterialDownload)
+	DeleteSweepIcon       = materialIcon(icons.MaterialDeleteSweep)
+	AttachFileIcon        = materialIcon(icons.MaterialAttachFile)
+	ImageIcon             = materialIcon(icons.MaterialImage)
+	SoundIcon             = materialIcon(icons.MaterialMusicNote)
+	CloudDoneIcon         = materialIcon(icons.MaterialCloudDone)
+	TimerOffIcon          = materialIcon(icons.MaterialTimerOff)
+	ExpandLessIcon        = materialIcon(icons.MaterialExpandLess)
+	ExpandMoreIcon        = materialIcon(icons.MaterialExpandMore)
 
 	// Account activity, affiliations, security, and payment glyphs.
-	CardGiftcardIcon       = materialIcon("card_giftcard")
-	AutoFixHighIcon        = materialIcon("auto_fix_high")
-	SortIcon               = materialIcon("sort")
-	PushPinIcon            = materialIcon("push_pin")
-	QuizIcon               = materialIcon("quiz")
-	HistoryIcon            = materialIcon("history")
-	GavelIcon              = materialIcon("gavel")
-	DeleteForeverIcon      = materialIcon("delete_forever")
-	SyncAltIcon            = materialIcon("sync_alt")
-	CloudSyncIcon          = materialIcon("cloud_sync")
-	ContactMailIcon        = materialIcon("contact_mail")
-	SecurityIcon           = materialIcon("security")
-	DnsIcon                = materialIcon("dns")
-	DashboardCustomizeIcon = materialIcon("dashboard_customize")
-	DnsFillIcon            = materialIcon("dns_fill")
-	TerminalIcon           = materialIcon("terminal")
-	DragIndicatorIcon      = materialIcon("drag_indicator")
-	SyncIcon               = materialIcon("sync")
-	InsightsIcon           = materialIcon("insights")
-	HourglassTopIcon       = materialIcon("hourglass_top")
-	QueryStatsIcon         = materialIcon("query_stats")
-	NotificationsOffIcon   = materialIcon("notifications_off")
+	CardGiftcardIcon       = materialIcon(icons.MaterialCardGiftcard)
+	AutoFixHighIcon        = materialIcon(icons.MaterialAutoFixHigh)
+	SortIcon               = materialIcon(icons.MaterialSort)
+	PushPinIcon            = materialIcon(icons.MaterialPushPin)
+	QuizIcon               = materialIcon(icons.MaterialQuiz)
+	HistoryIcon            = materialIcon(icons.MaterialHistory)
+	GavelIcon              = materialIcon(icons.MaterialGavel)
+	DeleteForeverIcon      = materialIcon(icons.MaterialDeleteForever)
+	SyncAltIcon            = materialIcon(icons.MaterialSyncAlt)
+	CloudSyncIcon          = materialIcon(icons.MaterialCloudSync)
+	ContactMailIcon        = materialIcon(icons.MaterialContactMail)
+	SecurityIcon           = materialIcon(icons.MaterialSecurity)
+	DnsIcon                = materialIcon(icons.MaterialDns)
+	DashboardCustomizeIcon = materialIcon(icons.MaterialDashboardCustomize)
+	DnsFillIcon            = materialFilledIcon(icons.MaterialDns)
+	TerminalIcon           = materialIcon(icons.MaterialTerminal)
+	DragIndicatorIcon      = materialIcon(icons.MaterialDragIndicator)
+	SyncIcon               = materialIcon(icons.MaterialSync)
+	InsightsIcon           = materialIcon(icons.MaterialInsights)
+	HourglassTopIcon       = materialIcon(icons.MaterialHourglassTop)
+	QueryStatsIcon         = materialIcon(icons.MaterialQueryStats)
+	NotificationsOffIcon   = materialIcon(icons.MaterialNotificationsOff)
 )

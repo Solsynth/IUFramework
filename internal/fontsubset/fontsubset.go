@@ -215,48 +215,15 @@ func readLoca(loca []byte, numGlyphs int, format int16) ([]uint32, error) {
 	return offsets, nil
 }
 
-// readCmap finds the font's Unicode cmap: format 12 if present, else
-// format 4, and returns its lookup.
+// readCmap returns the font's Unicode cmap lookup: format 12 if present,
+// else format 4.
 func readCmap(cmap []byte) (func(rune) (uint16, bool), error) {
-	if len(cmap) < 4 {
-		return nil, errors.New("fontsubset: short cmap table")
+	sub, format, err := cmapSubtable(cmap)
+	if err != nil {
+		return nil, err
 	}
-	n := int(be16(cmap[2:]))
-	if len(cmap) < 4+8*n {
-		return nil, errors.New("fontsubset: short cmap table")
-	}
-	best, bestRank := -1, 0
-	for i := range n {
-		rec := cmap[4+8*i:]
-		platform, encoding := be16(rec), be16(rec[2:])
-		off := int(be32(rec[4:]))
-		if off < 0 || off+2 > len(cmap) {
-			continue
-		}
-		rank := 0
-		switch be16(cmap[off:]) {
-		case 12:
-			if platform == 3 && encoding == 10 || platform == 0 && encoding == 4 {
-				rank = 2
-			}
-		case 4:
-			if platform == 3 && encoding == 1 || platform == 0 && encoding == 3 {
-				rank = 1
-			}
-		}
-		if rank > bestRank {
-			best, bestRank = off, rank
-		}
-	}
-	if best < 0 {
-		return nil, errors.New("fontsubset: no Unicode cmap")
-	}
-	sub := cmap[best:]
-	switch be16(sub) {
+	switch format {
 	case 12:
-		if len(sub) < 16 {
-			return nil, errors.New("fontsubset: short format 12 cmap")
-		}
 		groups := int(be32(sub[12:]))
 		if len(sub) < 16+12*groups {
 			return nil, errors.New("fontsubset: short format 12 cmap")
@@ -278,9 +245,6 @@ func readCmap(cmap []byte) (func(rune) (uint16, bool), error) {
 			return 0, false
 		}, nil
 	case 4:
-		if len(sub) < 14 {
-			return nil, errors.New("fontsubset: short format 4 cmap")
-		}
 		segCount := int(be16(sub[6:])) / 2
 		if len(sub) < 16+8*segCount {
 			return nil, errors.New("fontsubset: short format 4 cmap")
@@ -318,7 +282,7 @@ func readCmap(cmap []byte) (func(rune) (uint16, bool), error) {
 			return 0, false
 		}, nil
 	}
-	return nil, errors.New("fontsubset: unsupported cmap format")
+	return nil, fmt.Errorf("fontsubset: unsupported cmap format %d", format)
 }
 
 // writeCmap writes a format 12 map for the given sorted codepoints.

@@ -7,7 +7,7 @@
 // navigation; FadeEdges, ScrollView, HScroll and RefreshableView give scroll
 // containers the IslandUI edge fades, hover chevrons, pull-to-refresh and
 // scroll-edge reveal. Icons come from
-// Google's Material Symbols (material/LICENSE).
+// Google's Material Symbols (icons/material/LICENSE).
 //
 // Colours are style.LightDark pairs, so every component follows the window's
 // light or dark appearance without bindings. Apply LightTheme or DarkTheme

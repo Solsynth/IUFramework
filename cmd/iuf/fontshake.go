@@ -15,14 +15,20 @@ import (
 	"src.solsynth.dev/islandui/iuf/internal/fontsubset"
 )
 
-// iconImportPath is IslandUI's icon package. Its material fonts hold every
-// Material Symbols glyph; a production build shakes them down to the icons
-// the app's sources reference.
-const iconImportPath = "src.solsynth.dev/islandui/iuf/blueprints/iui"
+const (
+	// iconsImportPath is the package of the Material Symbols fonts and their
+	// codepoints. A production build shakes the fonts down to the glyphs the
+	// app's sources reference.
+	iconsImportPath = "src.solsynth.dev/islandui/iuf/icons"
+	// iuiImportPath is IslandUI, whose icon variables wrap the codepoints.
+	iuiImportPath = "src.solsynth.dev/islandui/iuf/blueprints/iui"
+)
 
-// iconFontOverlay adds to overlay the shaken copies of the icon fonts for
-// the blueprints/iui package the app's targets build from. It does nothing
-// when the app does not use IslandUI.
+// iconFontOverlay adds to overlay the shaken copies of the Material Symbols
+// fonts that the app's targets build from package icons: the glyphs its
+// sources reference through blueprints/iui's icon variables or through the
+// icons package's constants directly. It does nothing when the app does not
+// use package icons.
 func iconFontOverlay(c *Config, targets []string, work string, overlay map[string]string) error {
 	var dirs []string
 	seenTarget := map[string]bool{}
@@ -43,22 +49,31 @@ func iconFontOverlay(c *Config, targets []string, work string, overlay map[strin
 			}
 		}
 	}
-	var iuiDir string
+	var iconsDir string
 	for _, dir := range dirs {
-		if fileExists(filepath.Join(dir, "icons.go")) && fileExists(filepath.Join(dir, "material", "MaterialSymbolsOutlined.ttf")) {
-			iuiDir = dir
+		if fileExists(filepath.Join(dir, "material", "MaterialSymbolsOutlined.ttf")) &&
+			fileExists(filepath.Join(dir, "material", "MaterialSymbolsOutlinedFilled.ttf")) {
+			iconsDir = dir
 			break
 		}
 	}
-	if iuiDir == "" {
+	if iconsDir == "" {
 		return nil
 	}
+	iuiDir := packageDirNamed(dirs, "iui")
 
-	defs, err := readIconDefs(iuiDir)
+	consts, err := readIconConstants(iconsDir)
 	if err != nil {
 		return err
 	}
-	used, err := usedIconVars(dirs, iuiDir, defs)
+	defs := map[string]iconDef{}
+	if iuiDir != "" {
+		defs, err = readIconDefs(iuiDir, consts)
+		if err != nil {
+			return err
+		}
+	}
+	used, direct, err := usedIcons(dirs, iuiDir, defs, consts)
 	if err != nil {
 		return err
 	}
@@ -70,6 +85,16 @@ func iconFontOverlay(c *Config, targets []string, work string, overlay map[strin
 		} else {
 			outlined = append(outlined, def.glyph)
 		}
+	}
+	for name := range direct {
+		// Which of the two families the code draws with is not known here,
+		// so both hold the glyph.
+		cp := consts[name]
+		outlined = append(outlined, cp)
+		filled = append(filled, cp)
+	}
+	if len(outlined) == 0 && len(filled) == 0 {
+		return nil
 	}
 	slices.Sort(outlined)
 	outlined = slices.Compact(outlined)
@@ -87,7 +112,7 @@ func iconFontOverlay(c *Config, targets []string, work string, overlay map[strin
 		{"MaterialSymbolsOutlined.ttf", outlined},
 		{"MaterialSymbolsOutlinedFilled.ttf", filled},
 	} {
-		source := filepath.Join(iuiDir, "material", f.name)
+		source := filepath.Join(iconsDir, "material", f.name)
 		data, err := os.ReadFile(source)
 		if err != nil {
 			return err
@@ -124,17 +149,88 @@ func targetPlatform(t string) (goos, goarch string) {
 	}
 }
 
+// packageDirNamed returns the directory of the package of dirs with the
+// given name, if any is among them.
+func packageDirNamed(dirs []string, name string) string {
+	fset := token.NewFileSet()
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			n := e.Name()
+			if e.IsDir() || !strings.HasSuffix(n, ".go") || strings.HasSuffix(n, "_test.go") {
+				continue
+			}
+			f, err := parser.ParseFile(fset, filepath.Join(dir, n), nil, parser.PackageClauseOnly)
+			if err == nil && f.Name.Name == name {
+				return dir
+			}
+		}
+	}
+	return ""
+}
+
 type iconDef struct {
 	glyph  rune
 	filled bool
 }
 
-// readIconDefs reads the Icon vars of the iui package and their glyphs.
-func readIconDefs(dir string) (map[string]iconDef, error) {
-	codepoints, err := readIconCodepoints(filepath.Join(dir, "material", "codepoints"))
+// readIconConstants reads the integer constants of package icons: the
+// Material… codepoints that the generated file names.
+func readIconConstants(dir string) (map[string]rune, error) {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
+	consts := map[string]rune{}
+	fset := token.NewFileSet()
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, 0)
+		if err != nil {
+			return nil, err
+		}
+		for _, decl := range f.Decls {
+			gd, ok := decl.(*ast.GenDecl)
+			if !ok || gd.Tok != token.CONST {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				vs, ok := spec.(*ast.ValueSpec)
+				if !ok {
+					continue
+				}
+				for i, id := range vs.Names {
+					if i >= len(vs.Values) {
+						continue
+					}
+					lit, ok := vs.Values[i].(*ast.BasicLit)
+					if !ok || lit.Kind != token.INT {
+						continue
+					}
+					v, err := strconv.ParseUint(lit.Value, 0, 32)
+					if err != nil {
+						continue
+					}
+					consts[id.Name] = rune(v)
+				}
+			}
+		}
+	}
+	if len(consts) == 0 {
+		return nil, fmt.Errorf("%s: no icon codepoints", dir)
+	}
+	return consts, nil
+}
+
+// readIconDefs reads the Icon vars of the iui package and the glyphs they
+// draw.
+func readIconDefs(dir string, consts map[string]rune) (map[string]iconDef, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -150,6 +246,7 @@ func readIconDefs(dir string) (map[string]iconDef, error) {
 		if err != nil {
 			return nil, err
 		}
+		aliases, dot := importAliases(f, iconsImportPath)
 		for _, decl := range f.Decls {
 			gd, ok := decl.(*ast.GenDecl)
 			if !ok || gd.Tok != token.VAR {
@@ -169,24 +266,18 @@ func readIconDefs(dir string) (map[string]iconDef, error) {
 						continue
 					}
 					fun, ok := call.Fun.(*ast.Ident)
-					if !ok || fun.Name != "materialIcon" {
+					if !ok || fun.Name != "materialIcon" && fun.Name != "materialFilledIcon" {
 						continue
 					}
-					lit, ok := call.Args[0].(*ast.BasicLit)
-					if !ok || lit.Kind != token.STRING {
-						continue
-					}
-					iconName, err := strconv.Unquote(lit.Value)
-					if err != nil {
-						return nil, err
-					}
-					filled := strings.HasSuffix(iconName, "_fill")
-					base := strings.TrimSuffix(iconName, "_fill")
-					cp, ok := codepoints[base]
+					constName, ok := iconConstName(call.Args[0], aliases, dot)
 					if !ok {
-						return nil, fmt.Errorf("iui: material icon %q: no codepoint", iconName)
+						return nil, fmt.Errorf("iui: %s: %s is not an icons constant", id.Name, exprName(call.Args[0]))
 					}
-					defs[id.Name] = iconDef{glyph: cp, filled: filled}
+					cp, ok := consts[constName]
+					if !ok {
+						return nil, fmt.Errorf("iui: %s: icons.%s is not a codepoint", id.Name, constName)
+					}
+					defs[id.Name] = iconDef{glyph: cp, filled: fun.Name == "materialFilledIcon"}
 				}
 			}
 		}
@@ -194,33 +285,68 @@ func readIconDefs(dir string) (map[string]iconDef, error) {
 	return defs, nil
 }
 
-func readIconCodepoints(path string) (map[string]rune, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	m := map[string]rune{}
-	for line := range strings.SplitSeq(strings.TrimSpace(string(data)), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) != 2 {
-			return nil, fmt.Errorf("%s: malformed line %q", path, line)
+// importAliases returns the local names under which f imports path, and
+// whether it dot-imports it.
+func importAliases(f *ast.File, path string) (aliases map[string]bool, dot bool) {
+	for _, imp := range f.Imports {
+		p, err := strconv.Unquote(imp.Path.Value)
+		if err != nil || p != path {
+			continue
 		}
-		cp, err := strconv.ParseUint(fields[1], 16, 32)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %q: %w", path, line, err)
+		if imp.Name == nil {
+			if aliases == nil {
+				aliases = map[string]bool{}
+			}
+			aliases[filepath.Base(path)] = true
+			continue
 		}
-		m[fields[0]] = rune(cp)
+		switch imp.Name.Name {
+		case "_":
+		case ".":
+			dot = true
+		default:
+			if aliases == nil {
+				aliases = map[string]bool{}
+			}
+			aliases[imp.Name.Name] = true
+		}
 	}
-	return m, nil
+	return aliases, dot
 }
 
-// usedIconVars returns the Icon vars referenced by dirs, including the iui
-// package's own components, whose icons any of them may draw.
-func usedIconVars(dirs []string, iuiDir string, defs map[string]iconDef) (map[string]bool, error) {
-	used := map[string]bool{}
+func iconConstName(n ast.Node, aliases map[string]bool, dot bool) (string, bool) {
+	switch x := n.(type) {
+	case *ast.SelectorExpr:
+		if id, ok := x.X.(*ast.Ident); ok && aliases[id.Name] {
+			return x.Sel.Name, true
+		}
+	case *ast.Ident:
+		if dot {
+			return x.Name, true
+		}
+	}
+	return "", false
+}
+
+func exprName(expr ast.Expr) string {
+	switch x := expr.(type) {
+	case *ast.SelectorExpr:
+		return exprName(x.X) + "." + x.Sel.Name
+	case *ast.Ident:
+		return x.Name
+	}
+	return fmt.Sprintf("%T", expr)
+}
+
+// usedIcons returns the iui icon variables that dirs reference (through
+// iui's own components or as an imported package) and the icons constants
+// that packages other than iui reference directly.
+func usedIcons(dirs []string, iuiDir string, defs map[string]iconDef, consts map[string]rune) (used map[string]bool, direct map[string]bool, err error) {
+	used = map[string]bool{}
+	direct = map[string]bool{}
 	fset := token.NewFileSet()
 	for _, dir := range dirs {
-		own := filepath.Clean(dir) == filepath.Clean(iuiDir)
+		own := iuiDir != "" && filepath.Clean(dir) == filepath.Clean(iuiDir)
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			continue
@@ -232,25 +358,32 @@ func usedIconVars(dirs []string, iuiDir string, defs map[string]iconDef) (map[st
 			}
 			data, err := os.ReadFile(filepath.Join(dir, name))
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
-			if !own && !bytes.Contains(data, []byte("blueprints/iui")) {
+			if !own && !bytes.Contains(data, []byte(iuiImportPath)) && !bytes.Contains(data, []byte(iconsImportPath)) {
 				continue
 			}
 			f, err := parser.ParseFile(fset, filepath.Join(dir, name), data, 0)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			if own {
 				collectOwnIcons(f, defs, used)
-			} else {
-				collectImportedIcons(f, defs, used)
+				continue
+			}
+			if aliases, dot := importAliases(f, iuiImportPath); len(aliases) > 0 || dot {
+				collectSelectors(f, aliases, dot, defs, used)
+			}
+			if aliases, dot := importAliases(f, iconsImportPath); len(aliases) > 0 || dot {
+				collectConstantSelectors(f, aliases, dot, consts, direct)
 			}
 		}
 	}
-	return used, nil
+	return used, direct, nil
 }
 
+// collectOwnIcons marks the iui icon variables that the iui package's own
+// components reference.
 func collectOwnIcons(f *ast.File, defs map[string]iconDef, used map[string]bool) {
 	declared := map[*ast.Ident]bool{}
 	ast.Inspect(f, func(n ast.Node) bool {
@@ -273,26 +406,9 @@ func collectOwnIcons(f *ast.File, defs map[string]iconDef, used map[string]bool)
 	})
 }
 
-func collectImportedIcons(f *ast.File, defs map[string]iconDef, used map[string]bool) {
-	aliases := map[string]bool{}
-	dot := false
-	for _, imp := range f.Imports {
-		path, err := strconv.Unquote(imp.Path.Value)
-		if err != nil || path != iconImportPath {
-			continue
-		}
-		if imp.Name == nil {
-			aliases[filepath.Base(path)] = true
-			continue
-		}
-		switch imp.Name.Name {
-		case "_":
-		case ".":
-			dot = true
-		default:
-			aliases[imp.Name.Name] = true
-		}
-	}
+// collectSelectors marks the iui icon variables that f selects from the iui
+// package.
+func collectSelectors(f *ast.File, aliases map[string]bool, dot bool, defs map[string]iconDef, used map[string]bool) {
 	if len(aliases) == 0 && !dot {
 		return
 	}
@@ -310,6 +426,23 @@ func collectImportedIcons(f *ast.File, defs map[string]iconDef, used map[string]
 					used[x.Name] = true
 				}
 			}
+		}
+		return true
+	})
+}
+
+// collectConstantSelectors marks the icons constants that f names.
+func collectConstantSelectors(f *ast.File, aliases map[string]bool, dot bool, consts map[string]rune, used map[string]bool) {
+	if len(aliases) == 0 && !dot {
+		return
+	}
+	ast.Inspect(f, func(n ast.Node) bool {
+		name, ok := iconConstName(n, aliases, dot)
+		if !ok {
+			return true
+		}
+		if _, ok := consts[name]; ok {
+			used[name] = true
 		}
 		return true
 	})
