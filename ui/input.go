@@ -316,7 +316,7 @@ func (e *engine) hitIn(id nodeID, p Point, ox, oy float32) nodeID {
 				return 0
 			}
 		}
-		if st := e.style(id); st.clips() && !st.clipTo(Rect{x, y, n.w, n.h}).Contains(p) {
+		if st := e.style(id); (st.clips() || e.sizeMoving(id)) && !st.clipTo(Rect{x, y, n.w, n.h}).Contains(p) {
 			// What is inside it, slops included, stops at its clip; its
 			// own slop does not.
 			if e.styles.slop > 0 {
@@ -2030,7 +2030,7 @@ func (e *engine) hitWalk(id nodeID, p Point, ox, oy float32, mode hitMode) nodeI
 		if n.first == 0 || n.flags&(flagOverflows|flagPosed|flagMoving) == 0 {
 			return 0
 		}
-		if st := e.style(id); st.clips() && !st.clipTo(Rect{x, y, n.w, n.h}).Contains(p) {
+		if st := e.style(id); (st.clips() || e.sizeMoving(id)) && !st.clipTo(Rect{x, y, n.w, n.h}).Contains(p) {
 			return 0
 		}
 	}

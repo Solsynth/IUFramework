@@ -90,10 +90,14 @@ type Transition struct {
   (such as rows of a `ui.For` reordering). Moving with a scrolling parent
   is not a position change.
 - `Size` animates width and height, laying out the element's content at
-  each intermediate size. `Width` or `Height`, in its place, animates one
-  of them alone, as CSS's `transition-property` names one: the other
-  follows the layout at once, as a panel springing open while the split
-  view holding it is dragged taller.
+  each intermediate size. While its size is on the way, the element clips
+  what it holds to the box it shows then, so content laid out for the size
+  it is going to never paints past its edge (as past its parent's, when
+  the element sits against the parent's bottom or right). `Width` or
+  `Height`, in its place, animates one of them alone, as CSS's
+  `transition-property` names one: the other follows the layout at once,
+  as a panel springing open while the split view holding it is dragged
+  taller.
 
 Neither `Position` nor `Size` (nor `Width` or `Height`) animates unless
 explicitly enabled, and changes caused by resizing the window never
@@ -207,6 +211,18 @@ which goes with it, fading out; `ScaleContent` shows the change of size
 by scaling the element laid out once, so its text keeps its lines. Use a
 type of your own for the identity, so it is no other's. A
 [router](navigation.md) with `PageMatch` lets pages' elements match.
+
+`ui.Hero` wraps an element as Flutter's `Hero` does: the element flies
+between views that use the same comparable tag, with `Fly` on, and
+`HeroOptions.Animation` times the flight.
+
+```go
+type coverTag struct{ id string }
+
+thumb := ui.Hero(coverTag{id}, ui.Box().Style(s.Of(
+	s.Width(64), s.Height(64), s.Radius(8), s.Background(s.Palette.SurfaceHover),
+)), ui.HeroOptions{Animation: ui.Snappy})
+```
 
 ## Content transitions
 

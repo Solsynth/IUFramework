@@ -1912,6 +1912,13 @@ func (e *engine) sized(id nodeID, w, h float32) (float32, float32) {
 	return m.w, m.h
 }
 
+// sizeMoving reports whether id's box is on its way to the size the
+// layout gives it, its Size transition moving.
+func (e *engine) sizeMoving(id nodeID) bool {
+	x := e.ext[id]
+	return x != nil && x.more.motion != nil && x.more.motion.tracks[propSize] != nil
+}
+
 // pin has a size track's width, or height, be w, or h, at rest: what the
 // layout gives a side its transition does not animate.
 func (t *track) pin(width, height bool, w, h float32) {

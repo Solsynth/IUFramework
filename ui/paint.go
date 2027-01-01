@@ -1302,7 +1302,12 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 	}
 	ox, oy := x, y
 	var inner Rect
-	if clips {
+	// With its size on its way, an element shows no more than the box it
+	// is now: what it holds was laid out at the size the layout gives,
+	// larger on the way up, and would otherwise hang past its edge, as
+	// past its parent's.
+	holds := clips || e.sizeMoving(id)
+	if holds {
 		// Inside the border, as CSS clips to the padding box.
 		var innerRadii [4]float32
 		inner, innerRadii = box, radii
@@ -1316,7 +1321,7 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 				innerRadii[i] = max(innerRadii[i]-d, 0)
 			}
 		}
-		if !st.clipsBoth() {
+		if st.clips() && !st.clipsBoth() {
 			// Along one axis, as far as the other reaches, square.
 			inner, innerRadii = st.clipTo(inner), [4]float32{}
 		}
@@ -1326,8 +1331,10 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 	var sx, sy float32
 	var stretchM scene.Affine
 	stretching := false
-	if clips {
+	if holds {
 		p.clip = p.clip.Intersect(st.clipTo(box))
+	}
+	if clips {
 		if xe := e.ext[id]; xe != nil {
 			sx, sy = xe.scroll.scrollX+xe.scroll.overX, xe.scroll.scrollY+xe.scroll.overY
 			if !p.xf.Set && p.scale > 0 {
@@ -1345,30 +1352,34 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 		}
 	}
 	if stretching {
-		if e.touch.paintStretched(p, id, st, box, inner, ox, oy, sx, sy, stretchM, clips) {
+		if e.touch.paintStretched(p, id, st, box, inner, ox, oy, sx, sy, stretchM, holds) {
 			xe = e.ext[id]
 		} else {
 			p.xf = p.xf.Mul(stretchM.Pixels(p.scale))
 			p.stretch = max(p.stretch, 1) * max(stretchM.A, stretchM.D)
-			xe = p.paintKids(id, st, clips, ox, oy, box, childPrev, start, prevOK)
+			xe = p.paintKids(id, st, holds, ox, oy, box, childPrev, start, prevOK)
 			kids = true
 		}
 	} else {
-		xe = p.paintKids(id, st, clips, ox, oy, box, childPrev, start, prevOK)
+		xe = p.paintKids(id, st, holds, ox, oy, box, childPrev, start, prevOK)
 		kids = true
 	}
 	p.clip, p.xf, p.stretch = outer, outerXF, outerStretch
-	if clips {
-		bars := float32(1)
-		if e.touch != nil {
-			// What fingers show of it, as a pull to refresh's indicator,
-			// and its scroll indicators only while it moves.
-			e.touch.paint(p, id, box)
-			bars = e.touch.bars(id)
-		}
-		p.popClip()
-		if xe := e.ext[id]; xe != nil && (bars > 0 || e.touch != nil && (e.barsShown(id, xe) || !e.lastTouch && e.barFlashAlpha(id) > 0)) {
-			p.scrollbars(id, box, xe, bars)
+	if holds {
+		if !clips {
+			p.popClip()
+		} else {
+			bars := float32(1)
+			if e.touch != nil {
+				// What fingers show of it, as a pull to refresh's indicator,
+				// and its scroll indicators only while it moves.
+				e.touch.paint(p, id, box)
+				bars = e.touch.bars(id)
+			}
+			p.popClip()
+			if xe := e.ext[id]; xe != nil && (bars > 0 || e.touch != nil && (e.barsShown(id, xe) || !e.lastTouch && e.barFlashAlpha(id) > 0)) {
+				p.scrollbars(id, box, xe, bars)
+			}
 		}
 	}
 	if borderOver {
