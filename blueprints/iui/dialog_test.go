@@ -75,3 +75,42 @@ func TestDialogBlocksClickThroughAndDismissesOnBackdrop(t *testing.T) {
 		t.Fatalf("underClicks = %d after backdrop click, want 0 (must not click through)", underClicks)
 	}
 }
+
+// TestDialogBodyOwnsItsHorizontalPadding keeps the dialog chrome from adding
+// its own side padding on top of the body's: a full-width body must start at
+// the panel's edge, so an app body's 20 DIP side padding results in a 20 DIP
+// gutter aligned with the header, not 40.
+func TestDialogBodyOwnsItsHorizontalPadding(t *testing.T) {
+	var open *ui.Signal[bool]
+	tt := ui.NewTester(func() {
+		open = ui.NewSignal(true)
+		iui.Dialog(open, iui.DialogOptions{
+			Title:    "Gutter",
+			MaxWidth: 400,
+		}, func() {
+			ui.Column().Style(s.Of(s.Width(s.Fill), s.Padding(0, 20), s.Gap(8))).Children(func() {
+				ui.Box().Label("DialogBody").Style(s.Of(s.Width(s.Fill), s.Height(32)))
+			})
+		})
+	}, 1000, 700)
+	defer tt.Close()
+
+	for range 20 {
+		tt.Frame()
+	}
+
+	panel, ok := tt.Find("Gutter")
+	if !ok {
+		t.Fatal("dialog panel not found")
+	}
+	body, ok := tt.Find("DialogBody")
+	if !ok {
+		t.Fatal("dialog body not found")
+	}
+	if want := panel.X + 20; body.X != want {
+		t.Fatalf("body.X = %v, want %v (panel.X %v + 20)", body.X, want, panel.X)
+	}
+	if want := panel.W - 40; body.W != want {
+		t.Fatalf("body.W = %v, want %v (panel.W %v - 40)", body.W, want, panel.W)
+	}
+}

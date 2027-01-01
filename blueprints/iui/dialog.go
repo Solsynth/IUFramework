@@ -91,11 +91,13 @@ func Dialog(open *ui.Signal[bool], o DialogOptions, body func()) {
 					})
 				})
 			})
-			ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(1), s.Background(LineSoft), s.NoShrink(true)))
 			sv := ScrollView(ScrollOptions{Extent: 20, Color: Base100}, func() {
 				if body != nil {
+					// No side padding here: the body owns its gutters, as
+					// SheetScaffold's content does in Solian, so a body's own
+					// horizontal padding is not doubled against the panel edge.
 					ui.Box().Style(s.Of(
-						s.Width(s.Fill), s.Padding(12, 20, 20), s.Direction(s.Vertical),
+						s.Width(s.Fill), s.Padding(12, 0, 20), s.Direction(s.Vertical),
 					)).Children(func() {
 						body()
 					})
