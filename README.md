@@ -1,19 +1,18 @@
-# Island UI Framework (IUF)
+# Ideal Universal Framework (IUF)
 
-English | [简体中文](README.zh.md)
+Ideal Universal Framework is a framework that built based on the Golang that
+helps you to create the universal app experience.
 
-`src.solsynth.dev/islandui/iuf` — the Solar Network's UI framework: a Go core
-with a retained, GPU-drawn native UI toolkit (`ui`), built for animation and
-fine-grained reactive updates.
+The word universal means consistent UI across platforms, consistent behaviors
+across platforms. And consistent  experience (for both developers and users) across platforms.
 
-IUF keeps an app's logic, reactive graph, layout and painting in Go, draws
-native UI itself instead of using a webview, and offers TSX as an optional
-authoring layer on top. It is inspired by
-[NSGo](https://github.com/nsgo-dev/nsgo) (Apache-2.0), a cross-platform
-native UI engine written in Go; the TSX layer follows
-[NSGo TSX](https://github.com/nsgo-dev/nsgo-tsx). The codebase starts from a
-vendored snapshot of [MyGo](https://github.com/egoist/mygo) (MIT, commit
-`cae431d`, 2026-12-31), re-branded and reworked as our own.
+The IUF can made this quickly is because it based on a pretty good start, shout
+out to following open source projects. Without them, the IUF couldn't appear on this world.
+
+- [MyGo](https://github.com/egoist/mygo) (MIT, the start of IUF render engine, 
+  and we extend it to make it specalized to create animations)
+- [NSGo TSX](https://github.com/nsgo-dev/nsgo-tsx) (Apache-2.0, 
+  the idea of support other languages binding of writing UIs, experimental)
 
 ## What it is
 
@@ -25,6 +24,9 @@ vendored snapshot of [MyGo](https://github.com/egoist/mygo) (MIT, commit
   Vulkan, OpenGL ES and WebGL 2, with an identical CPU rasterizer for headless
   rendering, captures and tests. Text uses each platform's own text stack
   (Core Text, DirectWrite, Pango, canvas), so it looks native.
+
+### Compared to MyGO
+
 - **TSX apps** (opt-in, `tsx/`): write native views in TSX with signals,
   components and Tailwind-like utility classes; compiled with esbuild's Go
   API and run on a pure-Go JS engine, with no Node at runtime. Apps that
@@ -37,6 +39,10 @@ vendored snapshot of [MyGo](https://github.com/egoist/mygo) (MIT, commit
   `Window.NewWebView` surface) — `ui.SurfaceView` still hosts platform surfaces
   such as plugin views, camera previews, maps and video players, which share
   that plumbing.
+
+### Compared to Flutter
+
+- **Lightweight** lightweight as hell
 
 ## TSX and the JSX runtime
 
@@ -106,7 +112,7 @@ no frames.
 - **Layout animation**: `Transition.Position` glides elements when rows move;
   `Size` / `Width` / `Height` resize with content laid out on the way;
   `ScaleContent` keeps text lines.
-- **Shared elements**: `Transition.Match` (+ `Fly`), like SwiftUI's
+- **Shared elements**: `Transition.Match` (+ `Fly`) and `ui.Hero`, like SwiftUI's
   matchedGeometryEffect / Flutter's Hero; content transitions for icons and
   images; text `Morph`.
 - **Timelines & values**: `ui.NewTimeline` choreographs tweens on one playhead
@@ -148,28 +154,3 @@ ICU catalogs and typed Go and TypeScript functions, and `network`,
 `nowplaying`, `watch`, `screen`, `secrets`, `ffi` and `native` cover
 networking, media integration, file watching, desktop capture, secret
 storage, native library FFI and native modules.
-
-## Status
-
-- Module path `src.solsynth.dev/islandui/iuf`; root package `iuf`.
-- Native UI's web view element stripped; core webview/page APIs retained.
-- Easing presets added; animation showcase added.
-- Upstream names renamed to IUF: the `iuf` CLI (`cmd/iuf`), `iuf-plugin.json`,
-  `iuf.json`/`iuf.config.ts`, `IUF_*` environment variables, the npm packages
-  and the docs. The automation CLI is the `iuf automation` subcommand.
-- Planned: JavaScript authoring layer (React Native-like, off the frame path),
-  IUF-specific docs, and a Solian migration path.
-
-## Sources
-
-- [NSGo](https://github.com/nsgo-dev/nsgo) (Apache-2.0) is the design
-  inspiration: a cross-platform native UI engine where app logic, the
-  reactive graph, layout and text run in Go and each platform draws its own
-  native views. Its modules (`core`, `base`, `ui`, `mobile`, `desktop`,
-  `audio`, `camera`, `gamepad`, ...) and the JSX runtime of
-  [NSGo TSX](https://github.com/nsgo-dev/nsgo-tsx) shaped IUF's reactive UI
-  and TSX layer.
-- [MyGo](https://github.com/egoist/mygo) (MIT License) is the codebase IUF
-  starts from, vendored at commit `cae431d`; it provides the desktop
-  framework core, windows, web pages, IPC, menus, docs and plugin base. See
-  `LICENSE`.
