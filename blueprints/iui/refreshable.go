@@ -380,7 +380,14 @@ func RefreshableView(content ui.Element, opts ...RefreshableOptions) ui.Element 
 					s.Shadow(s.BoxShadow{Y: 6, Blur: 18, Spread: -6, Color: s.RGBA(0, 0, 0, 0.35)}),
 				))
 				disc.Children(func() {
-					ui.Spinner().Label(label).Style(s.Of(s.FontSize(15), s.TextColor(Primary)))
+					ProgressRing(ProgressRingOptions{
+						Size:   20,
+						Stroke: 2.5,
+						Color:  Primary,
+						Track:  s.Transparent,
+						Value:  func() float32 { return -1 },
+						Label:  label,
+					})
 				})
 			})
 		})

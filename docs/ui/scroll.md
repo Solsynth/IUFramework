@@ -355,8 +355,9 @@ Android the content stays where it is. A disc comes down over it with
 Material's circular indicator, as in `SwipeRefreshLayout` and Compose's
 `PullToRefreshBox`. The disc follows half of the finger's travel. Its arc
 grows while it's pulled, and it refreshes once pulled 64 DIPs. The disc
-then rests there and spins until `refreshing` is false, and then shrinks
-away. Both draw in the theme's `Surface` and `TextMuted` colors.
+then rests there with an indeterminate `ProgressRing` until `refreshing` is
+false, and then shrinks away. Both draw in the theme's `Surface` and
+`TextMuted` colors.
 
 ## Custom scroll handling
 
