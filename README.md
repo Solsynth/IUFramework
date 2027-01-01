@@ -159,6 +159,7 @@ docs/                IUF documentation, adapted from the upstream MyGo docs
 
 Beyond these, `audio` handles sounds, streaming and mixing, `i18n` provides
 ICU catalogs and typed Go and TypeScript functions, and `network`,
-`nowplaying`, `watch`, `screen`, `secrets`, `ffi` and `native` cover
+`nowplaying`, `watch`, `screen`, `secrets`, `ffi`, `native` and `oauth` cover
 networking, media integration, file watching, desktop capture, secret
-storage, native library FFI and native modules.
+storage, native library FFI, native modules and native system OAuth
+(Authorization Code + PKCE through ASWebAuthenticationSession on macOS and iOS).

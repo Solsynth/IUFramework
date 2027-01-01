@@ -181,6 +181,7 @@ framework safely. Read it before changing anything under `internal/`.
 ├── network/            Network: whether the computer is online, metered
 ├── power/              Power: suspend, resume, lock screen, keeping the computer awake, battery
 ├── secrets/            Secrets: small secrets in the system's credential store
+├── oauth/              OAuth: Authorization Code + PKCE in ASWebAuthenticationSession (macOS, iOS)
 ├── nowplaying/         NowPlaying: what an app plays, where the system shows media (MPNowPlayingInfoCenter, SMTC, MPRIS)
 ├── globalshortcut/     GlobalShortcut: system wide keyboard shortcuts that work in the background
 ├── protocol/           custom schemes served by net/http handlers, FileServer
