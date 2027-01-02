@@ -1049,3 +1049,90 @@ func TestLoadGIFGivesFirstFrame(t *testing.T) {
 		t.Errorf("first frame is %v, want red", c)
 	}
 }
+
+// Rebuilding an Image whose picture is already cached in memory (e.g. when a
+// parent Dynamic re-runs on a sibling update or window resize) shows the
+// picture immediately on the first frame without flashing the placeholder.
+func TestImageRebuildDoesNotFlashPlaceholder(t *testing.T) {
+	data := picture(t, 400, 200)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write(data)
+	}))
+	defer s.Close()
+	m, _ := testCache(t)
+	was := shared
+	shared = m
+	defer func() { shared = was }()
+	placeholderColor := style.RGB(0x10, 0x20, 0x30)
+	rev := ui.NewSignal(0)
+	tt := ui.NewTester(func() {
+		ui.DynamicOn(rev.Get, func(int) {
+			Image(s.URL, Options{
+				Placeholder: placeholderColor,
+				NoFade:      true,
+				MaxSide:     1000,
+			}).Style(style.Width(80), style.Height(80))
+		})
+	}, 200, 200)
+	defer tt.Close()
+	wait.Until(t, "the picture to show", func() bool {
+		tt.Frame()
+		c := tt.Image().RGBAAt(40, 40)
+		return c.R == 200 && c.G == 100
+	})
+	// Rebuild the enclosing Dynamic and resize the window while the image's
+	// own 80×80 bounds stay unchanged.
+	rev.Set(1)
+	tt.Resize(300, 250)
+	if c := tt.Image().RGBAAt(40, 40); c.R != 200 || c.G != 100 {
+		t.Fatalf("first frame after rebuild/resize showed %v, want picture (200,100) without placeholder flash", c)
+	}
+	if tt.FrameRequested() {
+		t.Errorf("rebuild at unchanged bounds unexpectedly requested an extra frame")
+	}
+}
+
+// Mounting an Image in a larger box when a smaller side is already cached in
+// memory shows the cached bitmap immediately and keeps showing it while the
+// larger side decodes, never flashing the placeholder.
+func TestImageUpgradeFromSmallerCachedDoesNotFlashPlaceholder(t *testing.T) {
+	data := picture(t, 400, 400)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "max-age=3600")
+		w.Write(data)
+	}))
+	defer s.Close()
+	m, _ := testCache(t)
+	was := shared
+	shared = m
+	defer func() { shared = was }()
+	// Warm the cache at side 96 (as an 80×80 thumbnail would).
+	get(t, m, s.URL, 96)
+	idle(t, m)
+
+	placeholderColor := style.RGB(0x10, 0x20, 0x30)
+	tt := ui.NewTester(func() {
+		Image(s.URL, Options{
+			Placeholder: placeholderColor,
+			NoFade:      true,
+			MaxSide:     1000,
+		}).Style(style.Width(300), style.Height(300))
+	}, 300, 300)
+	defer tt.Close()
+	// Frame 1 (initial build) must show the cached 96px picture, not placeholder.
+	if c := tt.Image().RGBAAt(150, 150); c.R != 200 || c.G != 100 {
+		t.Fatalf("frame 1 showed %v, want cached picture (200,100)", c)
+	}
+	// While upgrading to 384px, every frame must keep showing the picture.
+	wantSide := autoSide(ui.Rect{W: 300, H: 300}, 1, ui.Cover, 1000)
+	wait.Until(t, "upgrade to larger side", func() bool {
+		tt.Frame()
+		if c := tt.Image().RGBAAt(150, 150); c.R != 200 || c.G != 100 {
+			t.Fatalf("frame during upgrade flashed %v, want picture (200,100)", c)
+		}
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		e := m.entries[key{s.URL, wantSide}]
+		return e != nil && e.src != nil
+	})
+}

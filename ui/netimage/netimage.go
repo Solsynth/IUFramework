@@ -85,35 +85,54 @@ func Image(url string, o ...Options) ui.Element {
 		fill = style.Palette.Border
 	}
 	root := ui.Box().BaseStyle(style.Overflow(style.Clip)).Role(ui.RoleImage)
-	// Pick the bitmap's side once the layout gives the region it shows in,
-	// so a picture is no larger than the screen shows it at, whatever
-	// MaxSide allows.
-	sized := ui.NewSignal(0)
-	ui.AfterFrame(func() {
-		if sized.Peek() != 0 {
-			return
-		}
-		r := root.Bounds()
-		if r.W <= 0 || r.H <= 0 {
-			// No region to fit: keep the explicit bound, as before.
-			sized.Set(side(opt.MaxSide))
-			return
-		}
-		scale := c.Scale().Peek() * c.Zoom()
-		if scale <= 0 {
-			scale = 1
-		}
-		if k := autoSide(r, scale, fit, opt.MaxSide); k > 0 {
-			sized.Set(k)
-		}
-	})
+	limit := side(opt.MaxSide)
+	// Reuse a picture already in memory at once so rebuilding the view
+	// (e.g. on window resize or sibling updates) does not flash a
+	// placeholder for a frame while waiting for layout.
+	initial := 0
+	if fit == ui.NaturalSize {
+		initial = limit
+	} else {
+		initial = shared.cachedSide(url, limit)
+	}
+	sized := ui.NewSignal(initial)
+	if fit != ui.NaturalSize {
+		// Pick the bitmap's side once the layout gives the region it shows in,
+		// so a picture is no larger than the screen shows it at, whatever
+		// MaxSide allows. If a smaller cached picture is already shown,
+		// upgrade only when the laid-out region needs a larger side.
+		measured := false
+		ui.AfterFrame(func() {
+			if measured {
+				return
+			}
+			measured = true
+			r := root.Bounds()
+			if r.W <= 0 || r.H <= 0 {
+				if sized.Peek() == 0 {
+					// No region to fit: keep the explicit bound, as before.
+					sized.Set(limit)
+				}
+				return
+			}
+			scale := c.Scale().Peek() * c.Zoom()
+			if scale <= 0 {
+				scale = 1
+			}
+			if k := autoSide(r, scale, fit, opt.MaxSide); k > sized.Peek() {
+				sized.Set(k)
+			}
+		})
+	}
+	var lastSrc ui.ImageSource
+	var lastPlayer *ui.VideoPlayer
 	root.Children(func() {
 		ui.DynamicOn(sized.Get, func(k int) {
 			if k == 0 {
 				placeholder(fill, opt.Blurhash)
 				return
 			}
-			showImage(c, url, opt, fit, fill, k)
+			showImage(c, url, opt, fit, fill, k, &lastSrc, &lastPlayer)
 		})
 	})
 	return root
@@ -126,7 +145,7 @@ func placeholder(fill style.Color, blurhash string) {
 	}
 }
 
-func showImage(c *ui.Context, url string, opt Options, fit ui.Fit, fill style.Color, k int) {
+func showImage(c *ui.Context, url string, opt Options, fit ui.Fit, fill style.Color, k int, lastSrc *ui.ImageSource, lastPlayer **ui.VideoPlayer) {
 	opt.MaxSide = k
 	src := Load(url, opt)
 	// came is when the picture came, for its fade; opacity how far in it
@@ -148,19 +167,33 @@ func showImage(c *ui.Context, url string, opt Options, fit ui.Fit, fill style.Co
 	}
 	ui.OnCleanup(func() { stop() })
 	ui.Show(func() bool { return src.Get() == nil }, func() {
+		if *lastSrc != nil {
+			styleFill := style.Of(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill))
+			if *lastPlayer != nil {
+				ui.Video(*lastPlayer).Fit(fit).Style(styleFill)
+				return
+			}
+			s := *lastSrc
+			ui.Image(func() ui.ImageSource { return s }).Fit(fit).Style(styleFill)
+			return
+		}
 		placeholder(fill, opt.Blurhash)
 	}, func() {
 		s := ui.Untrack(src.Get)
-		if age := shared.age(url, k); !opt.NoFade && age >= 0 && age < fadeTime {
+		p := shared.player(url, k)
+		hadImage := *lastSrc != nil
+		*lastSrc, *lastPlayer = s, p
+		if age := shared.age(url, k); !hadImage && !opt.NoFade && age >= 0 && age < fadeTime {
 			came = c.Now().Add(-age)
-			opacity.Set(0)
+			initK := float32(age) / float32(fadeTime)
+			opacity.Set(float32(int(initK*16)) / 16)
 			stop = c.After(16*time.Millisecond, fade)
 		}
 		styleFill := style.Dynamic(func() style.Attr {
 			return style.Of(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Opacity(opacity.Get()))
 		})
-		if player := shared.player(url, k); player != nil {
-			ui.Video(player).Fit(fit).Style(styleFill)
+		if p != nil {
+			ui.Video(p).Fit(fit).Style(styleFill)
 			return
 		}
 		ui.Image(func() ui.ImageSource { return s }).Fit(fit).Style(styleFill)
@@ -395,6 +428,7 @@ type entry struct {
 type cache struct {
 	mu        sync.Mutex
 	entries   map[key]*entry
+	byURL     map[string][]*entry
 	queue     []*entry
 	running   int
 	held      int64
@@ -416,7 +450,54 @@ type cache struct {
 var shared = newCache()
 
 func newCache() *cache {
-	return &cache{entries: map[key]*entry{}, now: time.Now, limit: memoryLimit}
+	return &cache{
+		entries: map[key]*entry{},
+		byURL:   map[string][]*entry{},
+		now:     time.Now,
+		limit:   memoryLimit,
+	}
+}
+
+func (m *cache) putLocked(e *entry) {
+	m.entries[e.key] = e
+	if !e.preload {
+		if m.byURL == nil {
+			m.byURL = map[string][]*entry{}
+		}
+		m.byURL[e.key.url] = append(m.byURL[e.key.url], e)
+	}
+}
+
+func (m *cache) deleteLocked(k key) {
+	e := m.entries[k]
+	if e == nil {
+		return
+	}
+	delete(m.entries, k)
+	if list := m.byURL[k.url]; len(list) > 0 {
+		if i := slices.Index(list, e); i >= 0 {
+			list = slices.Delete(list, i, i+1)
+			if len(list) == 0 {
+				delete(m.byURL, k.url)
+			} else {
+				m.byURL[k.url] = list
+			}
+		}
+	}
+}
+
+// cachedSide returns the largest cached side for url no greater than limit
+// that already has a decoded picture in memory, or 0 if none.
+func (m *cache) cachedSide(url string, limit int) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	best := 0
+	for _, e := range m.byURL[url] {
+		if e.src != nil && e.key.side <= limit && e.key.side > best {
+			best = e.key.side
+		}
+	}
+	return best
 }
 
 // request returns the picture, and starts bringing it if it's not there: w,
@@ -434,7 +515,7 @@ func (m *cache) request(url string, side int, w *waiter) (ui.ImageSource, time.D
 	e := m.entries[k]
 	if e == nil {
 		e = &entry{key: k}
-		m.entries[k] = e
+		m.putLocked(e)
 	}
 	e.used = now
 	if e.src != nil {
@@ -518,7 +599,7 @@ func (m *cache) preload(url string) {
 		return
 	}
 	e := &entry{key: k, preload: true, loading: true, used: m.now()}
-	m.entries[k] = e
+	m.putLocked(e)
 	m.queue = append(m.queue, e)
 	m.startLocked()
 }
@@ -540,7 +621,7 @@ func (m *cache) startLocked() {
 			e.loading = false
 			told = append(told, e.waiters...)
 			e.waiters = nil
-			delete(m.entries, e.key)
+			m.deleteLocked(e.key)
 			continue
 		}
 		m.running++
@@ -551,7 +632,7 @@ func (m *cache) startLocked() {
 		for k, e := range m.entries {
 			if e.src == nil && !e.loading && now.Sub(e.failed) >= retryAfter {
 				told = append(told, e.waiters...)
-				delete(m.entries, k)
+				m.deleteLocked(k)
 			}
 		}
 	}
@@ -604,7 +685,7 @@ func (m *cache) bring(e *entry) {
 	switch {
 	case gone || e.preload:
 		if m.entries[e.key] == e {
-			delete(m.entries, e.key)
+			m.deleteLocked(e.key)
 		}
 	case err != nil:
 		e.err, e.failed = err, now
@@ -712,7 +793,7 @@ func (m *cache) evictLocked(keep *entry) {
 		}
 		if e != keep {
 			m.held -= e.size
-			delete(m.entries, e.key)
+			m.deleteLocked(e.key)
 		}
 	}
 }
@@ -739,7 +820,7 @@ func (m *cache) dropMemory() {
 			return
 		}
 		m.held -= e.size
-		delete(m.entries, e.key)
+		m.deleteLocked(e.key)
 	}
 }
 
@@ -774,7 +855,7 @@ func (m *cache) dropLocked(match func(key) bool) {
 		e.forgotten = true
 		m.held -= e.size
 		e.size = 0
-		delete(m.entries, k)
+		m.deleteLocked(k)
 	}
 }
 
