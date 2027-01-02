@@ -49,11 +49,11 @@ func TestCstylePtrdataAndLayMetaSize(t *testing.T) {
 	if got := unsafe.Sizeof(layMeta{}); got != 64 {
 		t.Errorf("sizeof(layMeta) = %d, want 64", got)
 	}
-	if got := unsafe.Sizeof(cstyle{}); got != 856 {
-		t.Errorf("sizeof(cstyle) = %d, want 856", got)
+	if got := unsafe.Sizeof(cstyle{}); got != 872 {
+		t.Errorf("sizeof(cstyle) = %d, want 872", got)
 	}
-	if got := cstylePtrData(); got != 240 {
-		t.Errorf("ptrdata(cstyle) = %d, want 240", got)
+	if got := cstylePtrData(); got != 848 {
+		t.Errorf("ptrdata(cstyle) = %d, want 848", got)
 	}
 }
 

@@ -1368,7 +1368,8 @@ func styleDiff(a, b *cstyle) uint32 {
 	}
 	// The units of text, side by side from Font to Direction: skip the
 	// byte comparison when neither style sets any text unit.
-	if (a.hasAny(textUnitsMask) || b.hasAny(textUnitsMask)) && !sameRange(a, b, sa.OffFont, sa.OffDirection) {
+	if (a.hasAny(textUnitsMask) || b.hasAny(textUnitsMask)) &&
+		(!sameRange(a, b, sa.OffFont, sa.OffDirection) || !sameValue(a.TextGradient, b.TextGradient)) {
 		d |= textDiff(a, b)
 	}
 	if d&dirtyPaint == 0 && (a.Background != b.Background || a.BorderColor != b.BorderColor || a.Radius != b.Radius ||

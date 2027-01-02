@@ -243,7 +243,7 @@ func poke(v reflect.Value, name string) bool {
 		return false
 	case reflect.Interface:
 		switch name {
-		case "Gradient", "BorderGradient":
+		case "Gradient", "BorderGradient", "TextGradient":
 			v.Set(reflect.ValueOf(LinearGradient{}))
 		case "Transition":
 			v.Set(reflect.ValueOf(&Transition{}))
