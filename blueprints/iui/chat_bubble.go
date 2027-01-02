@@ -1,9 +1,24 @@
 package iui
 
 import (
+	"time"
+
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
+
+// ChatBubbleConnectedRadius is the default soft corner radius (in DIP) used
+// on avatar-side corners where consecutive bubbles from the same sender
+// connect, matching Telegram's grouped bubble silhouette.
+const ChatBubbleConnectedRadius float32 = 6
+
+// ChatBubblePopSpring is the bouncy spring used when a newly arriving chat
+// bubble pops into the timeline.
+var ChatBubblePopSpring = ui.BouncySpring(380 * time.Millisecond)
+
+// ChatBubbleMorphSpring is the bouncy spring used when a user-sent chat
+// bubble morphs from the composer into its position in the timeline.
+var ChatBubbleMorphSpring = ui.BouncySpring(420 * time.Millisecond)
 
 // ChatBubbleMotion smoothly morphs a bubble's connected corners when a
 // follow-up message from the same sender arrives below it.
@@ -13,31 +28,71 @@ var ChatBubbleMotion = ui.Animate(&ui.Transition{
 	Colors:    true,
 })
 
+// ChatBubbleEnterMotion returns a bouncy spring enter transition for a newly
+// arriving chat bubble, with an optional stagger delay.
+func ChatBubbleEnterMotion(delay time.Duration) s.Attr {
+	anim := ChatBubblePopSpring
+	anim.Delay = delay
+	return ui.Animate(&ui.Transition{
+		Animation: anim,
+		Colors:    true,
+		Opacity:   true,
+		Radius:    true,
+		Pose:      true,
+	})
+}
+
+// ChatBubbleMorphMotion returns a bouncy shared-element flight transition
+// that morphs a newly sent chat bubble from a matching composer anchor into
+// its resting position in the timeline.
+func ChatBubbleMorphMotion(matchTag any) s.Attr {
+	return ui.Animate(&ui.Transition{
+		Animation: ChatBubbleMorphSpring,
+		Match:     matchTag,
+		Fly:       true,
+		Colors:    true,
+		Opacity:   true,
+		Radius:    true,
+		Pose:      true,
+	})
+}
+
 // ChatBubbleOptions configures a ChatBubble.
 type ChatBubbleOptions struct {
 	// Own selects the outgoing primary-container surface and ink. When OwnFn is
 	// set, OwnFn takes precedence and updates reactively.
 	Own   bool
 	OwnFn func() bool
-	// ConnectsAbove squares the top-left corner when another bubble from the
+	// ConnectsAbove softens the top-left corner when another bubble from the
 	// same sender sits directly above this one.
 	ConnectsAbove func() bool
-	// ConnectsBelow squares the bottom-left corner when another bubble from the
+	// ConnectsBelow softens the bottom-left corner when another bubble from the
 	// same sender sits directly below this one.
 	ConnectsBelow func() bool
 	// Radius is the corner radius of free corners; 16 when zero.
 	Radius float32
+	// ConnectedRadius is the corner radius of connected avatar-side corners;
+	// ChatBubbleConnectedRadius (6) when zero.
+	ConnectedRadius float32
 	// MaxWidth caps the bubble width; 580 when zero.
 	MaxWidth float32
 }
 
 // ChatBubble is IslandUI's messenger-style chat bubble: shrink-wrapped to its
 // content, clipping full-bleed quotes and attachments to its outline, with
-// connected avatar-side corners that morph smoothly as sender groups form.
+// softly rounded connected avatar-side corners that morph smoothly as sender
+// groups form.
 func ChatBubble(o ChatBubbleOptions, content func()) ui.Element {
 	rad := o.Radius
 	if rad <= 0 {
 		rad = 16
+	}
+	connRad := o.ConnectedRadius
+	if connRad <= 0 {
+		connRad = ChatBubbleConnectedRadius
+	}
+	if connRad > rad {
+		connRad = rad
 	}
 	maxW := o.MaxWidth
 	if maxW <= 0 {
@@ -50,11 +105,11 @@ func ChatBubble(o ChatBubbleOptions, content func()) ui.Element {
 	)).Style(s.Dynamic(func() s.Attr {
 		tl := rad
 		if o.ConnectsAbove != nil && o.ConnectsAbove() {
-			tl = 0
+			tl = connRad
 		}
 		bl := rad
 		if o.ConnectsBelow != nil && o.ConnectsBelow() {
-			bl = 0
+			bl = connRad
 		}
 		own := o.Own
 		if o.OwnFn != nil {
