@@ -197,6 +197,7 @@ func SheetScaffold(open *ui.Signal[bool], o SheetScaffoldOptions, body func()) {
 					ui.Text(o.Title).Style(s.Of(
 						s.Grow(1), s.Font(FontSans), s.FontSize(16), s.FontWeight(s.Bold),
 						s.TextColor(BaseContent), s.SingleLine(true),
+						s.MarginLeft(16),
 					))
 				}
 				if o.Actions != nil {
