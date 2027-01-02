@@ -77,13 +77,22 @@ release stays a draft until -publish, or the channel is "rolling".`)
 	}
 	switch *platform {
 	case "ios":
+		if err := generateLicenses(c, "ios"); err != nil {
+			return err
+		}
 		return publishAppStore(c, *file)
 	case "android":
 		if *status != "completed" && *status != "draft" {
 			return fmt.Errorf("unknown status %q: completed or draft", *status)
 		}
+		if err := generateLicenses(c, "android"); err != nil {
+			return err
+		}
 		return publishGooglePlay(c, *file, *track, *status)
 	case "express":
+		if err := generateLicenses(c); err != nil {
+			return err
+		}
 		return publishExpress(c, *file, *baseURL, *product, *channel, *publishRelease)
 	case "":
 		flags.Usage()

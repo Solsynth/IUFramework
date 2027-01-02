@@ -29,6 +29,7 @@ Commands:
 	automation <command> drive a running app through the automation plugin (iuf automation help)
 	generate             write the typed TypeScript client for bound Go services,
 	                     and the accessors of the app's catalogs of messages
+	licenses [dir]       collect open-source license texts into a JSON file
 	tsx                  compile a TSX app to one JavaScript bundle ahead of time
 	i18n check [dir]     check the app's catalogs of messages
 	dev                  run a development build with live reload
@@ -86,6 +87,8 @@ func main() {
 		}
 	case "generate", "gen":
 		err = runGenerate(args)
+	case "licenses":
+		err = runLicenses(args)
 	case "tsx":
 		err = runTSX(args)
 	case "dev":

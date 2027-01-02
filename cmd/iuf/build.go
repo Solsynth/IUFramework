@@ -131,6 +131,9 @@ WebAssembly, named by its content: a static site, to serve from anywhere.`)
 	if err := generateI18n(c); err != nil {
 		return err
 	}
+	if err := generateLicenses(c, targets...); err != nil {
+		return err
+	}
 	if c.I18n != nil {
 		if dirs := compiledDirs(c); dirs != nil {
 			checkCatalogImported(c, dirs)

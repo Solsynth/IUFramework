@@ -120,6 +120,10 @@ type Config struct {
 	// I18n configures the catalogs of the app's messages, which make the
 	// languages it ships. Without it, the app ships English only.
 	I18n *I18n `json:"i18n"`
+	// Licenses is the path where `iuf licenses`, `iuf build`, and
+	// `iuf publish` write the collected open-source license JSON
+	// (relative to the project root, e.g. "assets/licenses.json").
+	Licenses string `json:"licenses"`
 	// Updates configures signed updates, which iuf.Updater installs.
 	Updates *Updates `json:"updates"`
 	MacOS   MacOS    `json:"macos"`
