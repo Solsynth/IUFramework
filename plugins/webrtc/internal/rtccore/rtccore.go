@@ -107,6 +107,18 @@ type RawAudioFrame struct {
 	PCM16       []byte
 }
 
+// AudioProcessingOptions configures acoustic echo cancellation, noise
+// suppression, automatic gain control, and filtering on a local audio track.
+type AudioProcessingOptions struct {
+	EchoCancellation     bool
+	NoiseSuppression     bool
+	AutoGainControl      bool
+	HighPassFilter       bool
+	TypingNoiseDetection bool
+	// Mode selects "auto" (default when empty), "platform", or "software".
+	Mode string
+}
+
 // Engine creates general-purpose WebRTC peers.
 //
 //iuf:native
@@ -124,7 +136,7 @@ type Peer interface {
 	AddICECandidate(ctx context.Context, cand ICECandidate) error
 	CreateDataChannel(label string, opts DataChannelOptions) error
 	SendData(label string, data []byte, text bool) error
-	AddAudioTrack(trackID string, sampleRate, channels int) error
+	AddAudioTrack(trackID string, sampleRate, channels int, opts AudioProcessingOptions) error
 	AddVideoTrack(trackID string, width, height, fps int) error
 	PushAudio(trackID string, sampleRate, channels int, pcm16 *native.Buffer) error
 	PushVideo(trackID string, width, height, rotation int, i420 *native.Buffer) error

@@ -121,3 +121,32 @@ func TestRoomConnectMediaDataAndVideoSink(t *testing.T) {
 		t.Fatalf("expected sink size 16x12, got %dx%d", w, h)
 	}
 }
+
+func TestSetMicrophoneAudioConfigDefaultsAndOverride(t *testing.T) {
+	ctx := context.Background()
+	fb := livekit.NewFakeBackend()
+
+	room, err := livekit.Connect(ctx, "wss://lk.solian.app", "test-jwt", livekit.RoomOptions{Backend: fb})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer room.Disconnect()
+
+	fake := fb.Rooms()[0]
+	if err := room.SetMicrophoneEnabled(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := fake.MicConfig(), webrtc.DefaultAudioConfig(); got != want {
+		t.Fatalf("expected default mic config %+v, got %+v", want, got)
+	}
+
+	custom := webrtc.DefaultAudioConfig()
+	custom.ProcessingMode = webrtc.AudioProcessingSoftware
+	custom.TypingNoiseDetection = true
+	if err := room.SetMicrophoneEnabled(ctx, true, custom); err != nil {
+		t.Fatal(err)
+	}
+	if got := fake.MicConfig(); got != custom {
+		t.Fatalf("expected custom mic config %+v, got %+v", custom, got)
+	}
+}

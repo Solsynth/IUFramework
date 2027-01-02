@@ -296,14 +296,57 @@ const (
 	TrackSourceScreenShareAudio TrackSource = "screen_share_audio"
 )
 
+// AudioProcessingMode selects whether echo cancellation, noise suppression, and
+// automatic gain control prefer the platform's voice processing pipeline (e.g.
+// Apple Voice-Processing I/O on macOS/iOS) or WebRTC's software audio
+// processing module (AEC3/NS/AGC).
+type AudioProcessingMode string
+
+const (
+	// AudioProcessingAuto prefers platform voice processing when available and
+	// falls back to WebRTC software processing otherwise.
+	AudioProcessingAuto AudioProcessingMode = "auto"
+	// AudioProcessingPlatform uses platform voice processing (Apple VPIO on
+	// macOS/iOS). On macOS, VPIO can cancel both WebRTC playout and other apps
+	// playing through built-in speakers.
+	AudioProcessingPlatform AudioProcessingMode = "platform"
+	// AudioProcessingSoftware bypasses platform voice processing and uses
+	// WebRTC's software AEC3/NS/AGC pipeline. Useful on macOS when separate
+	// input/output devices (e.g. USB mic + Mac speakers) break VPIO echo
+	// cancellation.
+	AudioProcessingSoftware AudioProcessingMode = "software"
+)
+
 // AudioConfig configures local microphone capture / publishing.
+// Use [DefaultAudioConfig] for voice calls with echo cancellation, noise
+// suppression, automatic gain control, and a high-pass filter enabled.
 type AudioConfig struct {
-	DeviceID         string
-	SampleRate       int  // default 48000
-	Channels         int  // default 1
-	EchoCancellation bool // default true when supported
-	NoiseSuppression bool // default true when supported
-	AutoGainControl  bool // default true when supported
+	DeviceID             string
+	SampleRate           int  // default 48000
+	Channels             int  // default 1
+	EchoCancellation     bool // acoustic echo cancellation
+	NoiseSuppression     bool // background noise suppression
+	AutoGainControl      bool // automatic gain control
+	HighPassFilter       bool // software high-pass filter for low-frequency rumble
+	TypingNoiseDetection bool // typing noise detection when supported
+	// ProcessingMode selects auto (default when empty), platform, or software
+	// processing on backends that support choosing between them.
+	ProcessingMode AudioProcessingMode
+}
+
+// DefaultAudioConfig returns a voice-call [AudioConfig] (48 kHz mono) with
+// echo cancellation, noise suppression, automatic gain control, and a
+// high-pass filter enabled in [AudioProcessingAuto] mode.
+func DefaultAudioConfig() AudioConfig {
+	return AudioConfig{
+		SampleRate:       48000,
+		Channels:         1,
+		EchoCancellation: true,
+		NoiseSuppression: true,
+		AutoGainControl:  true,
+		HighPassFilter:   true,
+		ProcessingMode:   AudioProcessingAuto,
+	}
 }
 
 // VideoConfig configures local camera capture / publishing.

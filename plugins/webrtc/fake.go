@@ -42,16 +42,25 @@ func (b *FakeBackend) Peers() []*FakePeer {
 
 // FakePeer is an in-memory [PeerHandle] backed by direct callbacks.
 type FakePeer struct {
-	mu         sync.Mutex
-	onEvent    func(PeerEvent)
-	remote     *FakePeer
-	localDesc  SessionDescription
-	remoteDesc SessionDescription
-	candidates []ICECandidate
-	channels   map[string]bool
-	videoSubs  map[string][]func(VideoFrame)
-	audioSubs  map[string][]func(AudioFrame)
-	closed     bool
+	mu          sync.Mutex
+	onEvent     func(PeerEvent)
+	remote      *FakePeer
+	localDesc   SessionDescription
+	remoteDesc  SessionDescription
+	candidates  []ICECandidate
+	channels    map[string]bool
+	audioTracks map[string]AudioConfig
+	videoSubs   map[string][]func(VideoFrame)
+	audioSubs   map[string][]func(AudioFrame)
+	closed      bool
+}
+
+// AudioTrackConfig returns the AudioConfig passed to AddAudioTrack for trackID.
+func (p *FakePeer) AudioTrackConfig(trackID string) (AudioConfig, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	cfg, ok := p.audioTracks[trackID]
+	return cfg, ok
 }
 
 // Link connects two FakePeers so data channels and pushed frames flow directly
@@ -175,8 +184,12 @@ func (p *FakePeer) SendData(label string, data []byte, text bool) error {
 	return nil
 }
 
-func (p *FakePeer) AddAudioTrack(trackID string, _ AudioConfig) error {
+func (p *FakePeer) AddAudioTrack(trackID string, cfg AudioConfig) error {
 	p.mu.Lock()
+	if p.audioTracks == nil {
+		p.audioTracks = map[string]AudioConfig{}
+	}
+	p.audioTracks[trackID] = cfg
 	remote := p.remote
 	p.mu.Unlock()
 	if remote != nil && remote.onEvent != nil {

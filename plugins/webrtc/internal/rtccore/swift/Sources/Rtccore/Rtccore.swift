@@ -7,14 +7,76 @@ func makeEngine() -> any Engine {
 
 final class AppleRTCEngine: Engine {
     private let factory: LKRTCPeerConnectionFactory
+    private let audioProcessingModule: LKRTCDefaultAudioProcessingModule
+    private var audioProcessingConfig: LKRTCAudioProcessingConfig
+    private let audioLock = NSLock()
 
     init() {
         LKRTCInitializeSSL()
         let encoderFactory = LKRTCDefaultVideoEncoderFactory()
         let decoderFactory = LKRTCDefaultVideoDecoderFactory()
+
+        let apmConfig = LKRTCAudioProcessingConfig()
+        apmConfig.isEchoCancellationEnabled = true
+        apmConfig.isNoiseSuppressionEnabled = true
+        apmConfig.isHighpassFilterEnabled = true
+        apmConfig.isAutoGainControl1Enabled = true
+        self.audioProcessingConfig = apmConfig
+        let apm = LKRTCDefaultAudioProcessingModule(
+            config: apmConfig,
+            capturePostProcessingDelegate: nil,
+            renderPreProcessingDelegate: nil
+        )
+        self.audioProcessingModule = apm
+
+        // Use AVAudioEngine ADM on macOS/iOS so Apple Voice-Processing I/O
+        // provides hardware/OS acoustic echo cancellation for speaker output.
         self.factory = LKRTCPeerConnectionFactory(
+            audioDeviceModuleType: .audioEngine,
+            bypassVoiceProcessing: false,
             encoderFactory: encoderFactory,
-            decoderFactory: decoderFactory
+            decoderFactory: decoderFactory,
+            audioProcessingModule: apm
+        )
+    }
+
+    func applyAudioProcessing(_ opts: AudioProcessingOptions) -> LKRTCMediaConstraints {
+        let mode = opts.mode.isEmpty ? "auto" : opts.mode
+        let wantVPIO = mode != "software" && (opts.echoCancellation || opts.noiseSuppression)
+
+        audioLock.lock()
+        let apmConfig = LKRTCAudioProcessingConfig()
+        if mode == "platform" && wantVPIO {
+            // Let Apple VPIO handle AEC/NS/AGC without double-processing in software APM.
+            apmConfig.isEchoCancellationEnabled = false
+            apmConfig.isNoiseSuppressionEnabled = false
+            apmConfig.isAutoGainControl1Enabled = false
+        } else {
+            apmConfig.isEchoCancellationEnabled = opts.echoCancellation
+            apmConfig.isNoiseSuppressionEnabled = opts.noiseSuppression
+            apmConfig.isAutoGainControl1Enabled = opts.autoGainControl
+        }
+        apmConfig.isHighpassFilterEnabled = opts.highPassFilter
+        // Retain config on self because RTCDefaultAudioProcessingModule.config is `assign`.
+        self.audioProcessingConfig = apmConfig
+        self.audioProcessingModule.config = apmConfig
+        audioLock.unlock()
+
+        let adm = self.factory.audioDeviceModule
+        adm.isVoiceProcessingBypassed = !wantVPIO
+        if wantVPIO {
+            adm.isVoiceProcessingAGCEnabled = opts.autoGainControl
+        }
+
+        return LKRTCMediaConstraints(
+            mandatoryConstraints: nil,
+            optionalConstraints: [
+                "googEchoCancellation": opts.echoCancellation ? "true" : "false",
+                "googNoiseSuppression": opts.noiseSuppression ? "true" : "false",
+                "googAutoGainControl": opts.autoGainControl ? "true" : "false",
+                "googHighpassFilter": opts.highPassFilter ? "true" : "false",
+                "googTypingNoiseDetection": opts.typingNoiseDetection ? "true" : "false",
+            ]
         )
     }
 
@@ -29,12 +91,13 @@ final class AppleRTCEngine: Engine {
             )
         }
         let constraints = LKRTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
-        let peer = AppleRTCPeer(factory: factory, config: rtcConfig, constraints: constraints)
+        let peer = AppleRTCPeer(engine: self, factory: factory, config: rtcConfig, constraints: constraints)
         return peer
     }
 }
 
 final class AppleRTCPeer: NSObject, Peer, LKRTCPeerConnectionDelegate, LKRTCDataChannelDelegate {
+    private let engine: AppleRTCEngine
     private let factory: LKRTCPeerConnectionFactory
     private let lock = NSLock()
     private var pc: LKRTCPeerConnection?
@@ -43,7 +106,8 @@ final class AppleRTCPeer: NSObject, Peer, LKRTCPeerConnectionDelegate, LKRTCData
     private var remoteVideoTracks: [String: LKRTCVideoTrack] = [:]
     private var eventContinuations: [UUID: AsyncThrowingStream<Event, Error>.Continuation] = [:]
 
-    init(factory: LKRTCPeerConnectionFactory, config: LKRTCConfiguration, constraints: LKRTCMediaConstraints) {
+    init(engine: AppleRTCEngine, factory: LKRTCPeerConnectionFactory, config: LKRTCConfiguration, constraints: LKRTCMediaConstraints) {
+        self.engine = engine
         self.factory = factory
         super.init()
         self.pc = factory.peerConnection(with: config, constraints: constraints, delegate: self)
@@ -138,9 +202,10 @@ final class AppleRTCPeer: NSObject, Peer, LKRTCPeerConnectionDelegate, LKRTCData
         }
     }
 
-    func addAudioTrack(trackID: String, sampleRate: Int, channels: Int) throws {
+    func addAudioTrack(trackID: String, sampleRate: Int, channels: Int, opts: AudioProcessingOptions) throws {
         guard let pc = pc else { throw RtccoreError.closed }
-        let src = factory.audioSource(with: nil)
+        let constraints = engine.applyAudioProcessing(opts)
+        let src = factory.audioSource(with: constraints)
         let track = factory.audioTrack(with: src, trackId: trackID)
         pc.add(track, streamIds: ["iuf-local"])
     }

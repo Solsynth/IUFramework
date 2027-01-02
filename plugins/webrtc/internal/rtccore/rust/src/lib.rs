@@ -287,7 +287,13 @@ impl Peer for RustRTCPeer {
         Ok(())
     }
 
-    fn add_audio_track(&self, _track_id: String, _sample_rate: i64, _channels: i64) -> Result<(), Error> {
+    fn add_audio_track(
+        &self,
+        _track_id: String,
+        _sample_rate: i64,
+        _channels: i64,
+        _opts: AudioProcessingOptions,
+    ) -> Result<(), Error> {
         Err(Error::Unsupported)
     }
 

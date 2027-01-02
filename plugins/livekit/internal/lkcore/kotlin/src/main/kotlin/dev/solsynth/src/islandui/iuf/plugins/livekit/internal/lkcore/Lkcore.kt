@@ -169,7 +169,7 @@ private class AndroidLiveKitRoom(private val room: LKRoom) : Room {
     override fun remoteParticipants(): List<Participant> =
         room.remoteParticipants.values.map { toParticipant(it, false) }
 
-    override suspend fun setMicrophoneEnabled(enabled: Boolean) {
+    override suspend fun setMicrophoneEnabled(enabled: Boolean, opts: AudioProcessingOptions) {
         room.localParticipant.setMicrophoneEnabled(enabled)
     }
 

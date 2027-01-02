@@ -302,6 +302,9 @@ func (r *Room) checkOpen() error {
 }
 
 // SetMicrophoneEnabled enables or disables the local microphone track.
+// When no AudioConfig is provided, [webrtc.DefaultAudioConfig] is used (48 kHz
+// mono with echo cancellation, noise suppression, automatic gain control, and
+// a high-pass filter enabled).
 func (r *Room) SetMicrophoneEnabled(ctx context.Context, enabled bool, cfgs ...webrtc.AudioConfig) error {
 	if err := r.checkOpen(); err != nil {
 		return err
@@ -310,13 +313,7 @@ func (r *Room) SetMicrophoneEnabled(ctx context.Context, enabled bool, cfgs ...w
 	if len(cfgs) > 0 {
 		cfg = cfgs[0]
 	} else {
-		cfg = webrtc.AudioConfig{
-			SampleRate:       48000,
-			Channels:         1,
-			EchoCancellation: true,
-			NoiseSuppression: true,
-			AutoGainControl:  true,
-		}
+		cfg = webrtc.DefaultAudioConfig()
 	}
 	return r.handle.SetMicrophoneEnabled(ctx, enabled, cfg)
 }

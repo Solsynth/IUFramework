@@ -143,7 +143,12 @@ impl Room for RustLiveKitRoom {
             .collect()
     }
 
-    fn set_microphone_enabled(&self, _ctx: &Context, enabled: bool) -> Result<(), Error> {
+    fn set_microphone_enabled(
+        &self,
+        _ctx: &Context,
+        enabled: bool,
+        opts: AudioProcessingOptions,
+    ) -> Result<(), Error> {
         if !enabled {
             let sid = self.mic_pub_sid.lock().unwrap().take();
             self.mic_source.lock().unwrap().take();
@@ -159,9 +164,9 @@ impl Room for RustLiveKitRoom {
         }
         let source = NativeAudioSource::new(
             AudioSourceOptions {
-                echo_cancellation: true,
-                noise_suppression: true,
-                auto_gain_control: true,
+                echo_cancellation: opts.echo_cancellation,
+                noise_suppression: opts.noise_suppression,
+                auto_gain_control: opts.auto_gain_control,
             },
             48000,
             1,

@@ -70,8 +70,28 @@ final class SwiftLiveKitRoom: NSObject, Room, RoomDelegate {
         }
     }
 
-    func setMicrophoneEnabled(enabled: Bool) async throws {
-        try await room.localParticipant.setMicrophone(enabled: enabled)
+    func setMicrophoneEnabled(enabled: Bool, opts: AudioProcessingOptions) async throws {
+        if !enabled {
+            try await room.localParticipant.setMicrophone(enabled: false)
+            return
+        }
+        let captureOptions = makeAudioCaptureOptions(opts)
+        if let existing = room.localParticipant.localAudioTracks.first(where: { $0.source == .microphone })?.track as? LocalAudioTrack {
+            // setMicrophone(enabled: true) only unmutes an existing track and ignores
+            // captureOptions, so apply updated processing settings directly first.
+            let processing = LiveKit.AudioProcessingOptions(
+                echoCancellation: captureOptions.echoCancellation,
+                autoGainControl: captureOptions.autoGainControl,
+                noiseSuppression: captureOptions.noiseSuppression,
+                highpassFilter: captureOptions.highpassFilter,
+                echoCancellationMode: captureOptions.echoCancellationMode,
+                autoGainControlMode: captureOptions.autoGainControlMode,
+                noiseSuppressionMode: captureOptions.noiseSuppressionMode,
+                highpassFilterMode: captureOptions.highpassFilterMode
+            )
+            try existing.setAudioProcessingOptions(processing)
+        }
+        try await room.localParticipant.setMicrophone(enabled: true, captureOptions: captureOptions)
     }
 
     func setCameraEnabled(enabled: Bool, width: Int, height: Int, fps: Int, front: Bool) async throws {
@@ -290,6 +310,41 @@ private func trackSourceString(_ s: Track.Source) -> String {
     case .screenShareAudio: return "screen_share_audio"
     default: return "unknown"
     }
+}
+
+private func makeAudioCaptureOptions(_ opts: AudioProcessingOptions) -> AudioCaptureOptions {
+    let ecMode: EchoCancellationMode
+    let nsMode: NoiseSuppressionMode
+    let agcMode: AutoGainControlMode
+    let hpMode: HighpassFilterMode
+    switch opts.mode {
+    case "platform":
+        ecMode = .platform
+        nsMode = .platform
+        agcMode = .platform
+        hpMode = .automatic
+    case "software":
+        ecMode = .software
+        nsMode = .software
+        agcMode = .software
+        hpMode = .software
+    default:
+        ecMode = .automatic
+        nsMode = .automatic
+        agcMode = .automatic
+        hpMode = .automatic
+    }
+    return AudioCaptureOptions(
+        echoCancellation: opts.echoCancellation,
+        autoGainControl: opts.autoGainControl,
+        noiseSuppression: opts.noiseSuppression,
+        highpassFilter: opts.highPassFilter,
+        typingNoiseDetection: opts.typingNoiseDetection,
+        echoCancellationMode: ecMode,
+        autoGainControlMode: agcMode,
+        noiseSuppressionMode: nsMode,
+        highpassFilterMode: hpMode
+    )
 }
 
 private func emptyEvent(kind: EventKind, state: String = "") -> Event {

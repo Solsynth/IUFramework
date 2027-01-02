@@ -104,6 +104,18 @@ type RawAudioFrame struct {
 	PCM16       []byte
 }
 
+// AudioProcessingOptions configures acoustic echo cancellation, noise
+// suppression, automatic gain control, and filtering on the local microphone.
+type AudioProcessingOptions struct {
+	EchoCancellation     bool
+	NoiseSuppression     bool
+	AutoGainControl      bool
+	HighPassFilter       bool
+	TypingNoiseDetection bool
+	// Mode selects "auto" (default when empty), "platform", or "software".
+	Mode string
+}
+
 // Engine connects to LiveKit rooms.
 //
 //iuf:native
@@ -122,7 +134,7 @@ type Room interface {
 	Name() string
 	LocalParticipant() Participant
 	RemoteParticipants() []Participant
-	SetMicrophoneEnabled(ctx context.Context, enabled bool) error
+	SetMicrophoneEnabled(ctx context.Context, enabled bool, opts AudioProcessingOptions) error
 	SetCameraEnabled(ctx context.Context, enabled bool, width, height, fps int, front bool) error
 	SetScreenShareEnabled(ctx context.Context, enabled bool, includeAudio bool) error
 	PublishData(ctx context.Context, payload []byte, reliable bool, topic string, destinations []string) error

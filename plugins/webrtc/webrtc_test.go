@@ -151,3 +151,35 @@ func TestPeerConnectionFakeOfferAnswerDataAndVideo(t *testing.T) {
 		t.Fatalf("expected remote video sink 8x6, got %dx%d", w, h)
 	}
 }
+
+func TestDefaultAudioConfigAndForwarding(t *testing.T) {
+	cfg := webrtc.DefaultAudioConfig()
+	if cfg.SampleRate != 48000 || cfg.Channels != 1 {
+		t.Fatalf("unexpected format: %+v", cfg)
+	}
+	if !cfg.EchoCancellation || !cfg.NoiseSuppression || !cfg.AutoGainControl || !cfg.HighPassFilter {
+		t.Fatalf("expected AEC/NS/AGC/HPF enabled in default config: %+v", cfg)
+	}
+	if cfg.ProcessingMode != webrtc.AudioProcessingAuto {
+		t.Fatalf("expected auto processing mode, got %q", cfg.ProcessingMode)
+	}
+
+	ctx := context.Background()
+	fb := webrtc.NewFakeBackend()
+	pc, err := webrtc.NewPeerConnection(ctx, webrtc.PeerConfig{Backend: fb})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pc.Close()
+
+	want := cfg
+	want.ProcessingMode = webrtc.AudioProcessingSoftware
+	want.TypingNoiseDetection = true
+	if err := pc.AddAudioTrack("mic-1", want); err != nil {
+		t.Fatal(err)
+	}
+	got, ok := fb.Peers()[0].AudioTrackConfig("mic-1")
+	if !ok || got != want {
+		t.Fatalf("expected forwarded audio config %+v, got %+v (ok=%v)", want, got, ok)
+	}
+}

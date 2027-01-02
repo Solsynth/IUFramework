@@ -166,10 +166,18 @@ func (h *nativeRoomHandle) RemoteParticipants() []Participant {
 }
 
 func (h *nativeRoomHandle) SetMicrophoneEnabled(ctx context.Context, enabled bool, cfg webrtc.AudioConfig) error {
-	if !h.hostMedia {
-		return h.room.SetMicrophoneEnabled(ctx, enabled)
+	opts := lkcore.AudioProcessingOptions{
+		EchoCancellation:     cfg.EchoCancellation,
+		NoiseSuppression:     cfg.NoiseSuppression,
+		AutoGainControl:      cfg.AutoGainControl,
+		HighPassFilter:       cfg.HighPassFilter,
+		TypingNoiseDetection: cfg.TypingNoiseDetection,
+		Mode:                 string(cfg.ProcessingMode),
 	}
-	if err := h.room.SetMicrophoneEnabled(ctx, enabled); err != nil {
+	if !h.hostMedia {
+		return h.room.SetMicrophoneEnabled(ctx, enabled, opts)
+	}
+	if err := h.room.SetMicrophoneEnabled(ctx, enabled, opts); err != nil {
 		return err
 	}
 	h.mu.Lock()

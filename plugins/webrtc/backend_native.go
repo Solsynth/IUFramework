@@ -132,7 +132,14 @@ func (h *nativePeerHandle) AddAudioTrack(trackID string, cfg AudioConfig) error 
 	if ch <= 0 {
 		ch = 1
 	}
-	return h.peer.AddAudioTrack(trackID, rate, ch)
+	return h.peer.AddAudioTrack(trackID, rate, ch, rtccore.AudioProcessingOptions{
+		EchoCancellation:     cfg.EchoCancellation,
+		NoiseSuppression:     cfg.NoiseSuppression,
+		AutoGainControl:      cfg.AutoGainControl,
+		HighPassFilter:       cfg.HighPassFilter,
+		TypingNoiseDetection: cfg.TypingNoiseDetection,
+		Mode:                 string(cfg.ProcessingMode),
+	})
 }
 
 func (h *nativePeerHandle) AddVideoTrack(trackID string, cfg VideoConfig) error {

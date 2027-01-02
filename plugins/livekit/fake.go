@@ -53,6 +53,7 @@ type FakeRoom struct {
 	remotes   []Participant
 	onEvent   func(Event)
 	micOn     bool
+	micCfg    webrtc.AudioConfig
 	camOn     bool
 	screenOn  bool
 	published []DataPacket
@@ -65,6 +66,13 @@ func (r *FakeRoom) MicEnabled() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.micOn
+}
+
+// MicConfig returns the last AudioConfig passed to SetMicrophoneEnabled.
+func (r *FakeRoom) MicConfig() webrtc.AudioConfig {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.micCfg
 }
 
 // CamEnabled reports whether the fake local camera is enabled.
@@ -124,9 +132,10 @@ func (r *FakeRoom) RemoteParticipants() []Participant {
 	return out
 }
 
-func (r *FakeRoom) SetMicrophoneEnabled(_ context.Context, enabled bool, _ webrtc.AudioConfig) error {
+func (r *FakeRoom) SetMicrophoneEnabled(_ context.Context, enabled bool, cfg webrtc.AudioConfig) error {
 	r.mu.Lock()
 	r.micOn = enabled
+	r.micCfg = cfg
 	r.mu.Unlock()
 	return nil
 }

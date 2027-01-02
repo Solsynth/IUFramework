@@ -240,9 +240,16 @@ private class AndroidRTCPeer(
         }
     }
 
-    override fun addAudioTrack(trackID: String, sampleRate: Long, channels: Long) {
+    override fun addAudioTrack(trackID: String, sampleRate: Long, channels: Long, opts: AudioProcessingOptions) {
         val p = requirePC()
-        val src = factory.createAudioSource(MediaConstraints())
+        val constraints = MediaConstraints().apply {
+            optional.add(MediaConstraints.KeyValuePair("googEchoCancellation", opts.echoCancellation.toString()))
+            optional.add(MediaConstraints.KeyValuePair("googNoiseSuppression", opts.noiseSuppression.toString()))
+            optional.add(MediaConstraints.KeyValuePair("googAutoGainControl", opts.autoGainControl.toString()))
+            optional.add(MediaConstraints.KeyValuePair("googHighpassFilter", opts.highPassFilter.toString()))
+            optional.add(MediaConstraints.KeyValuePair("googTypingNoiseDetection", opts.typingNoiseDetection.toString()))
+        }
+        val src = factory.createAudioSource(constraints)
         val track = factory.createAudioTrack(trackID, src)
         p.addTrack(track, listOf("iuf-local"))
     }
