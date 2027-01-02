@@ -1329,6 +1329,14 @@ type Menu struct {
 	// interface laid out so: its items from the right, opening to the
 	// left of where it shows, which is its top right corner.
 	RightToLeft bool
+	// Anchor is the optional rectangle (in window DIPs) of the element
+	// or lifted preview a context menu belongs to, used by mobile hosts
+	// to place the native menu beside it. Ignored when empty.
+	Anchor Rect
+	// OnClosing, when non-nil, is called on the main thread when a
+	// mobile host begins dismissing the menu (before PopupMenu returns),
+	// so a lifted preview can animate back down alongside it.
+	OnClosing func()
 }
 
 // BadgeAlignment is where an item's badge sits in the column the badges of

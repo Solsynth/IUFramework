@@ -731,6 +731,8 @@ func (h *windowHost) popupMenu(m *platform.Menu, x, y float32, chosen func(int))
 	return true
 }
 
+func (h *windowHost) liftsMenu() bool { return h.conn.ContextMenuLifts }
+
 func (h *windowHost) setCursor(c style.CursorShape) {
 	// The style's cursors are the platform's after 0, not set.
 	pc := platform.CursorDefault

@@ -854,16 +854,25 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
                 }
             }
             if elements.isEmpty {
+                Go.send(Event.menuClosing(req: c.req))
                 Go.send(Event.menuPicked(req: c.req, item: 0))
                 return
             }
-            let at = c.x == 0 && c.y == 0
-                ? CGPoint(x: hostView.bounds.midX, y: hostView.bounds.midY)
-                : CGPoint(x: c.x, y: c.y)
-            anchor.frame = CGRect(x: at.x, y: at.y, width: 1, height: 1)
+            if c.anchorWidth > 0 && c.anchorHeight > 0 {
+                anchor.frame = CGRect(x: c.anchorX, y: c.anchorY, width: c.anchorWidth, height: c.anchorHeight)
+            } else {
+                let at = c.x == 0 && c.y == 0
+                    ? CGPoint(x: hostView.bounds.midX, y: hostView.bounds.midY)
+                    : CGPoint(x: c.x, y: c.y)
+                anchor.frame = CGRect(x: at.x, y: at.y, width: 1, height: 1)
+            }
             anchor.backgroundColor = .clear
+            anchor.isOpaque = false
             anchor.menu = UIMenu(title: "", children: elements)
             anchor.showsMenuAsPrimaryAction = true
+            anchor.onClosing = {
+                Go.send(Event.menuClosing(req: c.req))
+            }
             anchor.onResult = { id in
                 Go.send(Event.menuPicked(req: c.req, item: id))
             }
@@ -1091,23 +1100,37 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
 /// Invisible 1×1 UIButton anchored at the requested menu point so UIKit
 /// presents a native UIMenu via performPrimaryAction() and reports dismissal.
 private final class MenuAnchorButton: UIButton {
+    var onClosing: (() -> Void)?
     var onResult: ((Int) -> Void)?
     private(set) var displayed = false
     private(set) var sent = false
+    private var closingSent = false
     private var picked = 0
 
     func choose(_ id: Int) {
         picked = id
+        notifyClosing()
         send()
     }
 
     func cancelSilently() {
+        closingSent = true
         sent = true
+        onClosing = nil
         onResult = nil
         removeFromSuperview()
     }
 
+    private func notifyClosing() {
+        if closingSent { return }
+        closingSent = true
+        let cb = onClosing
+        onClosing = nil
+        cb?()
+    }
+
     private func send() {
+        notifyClosing()
         if sent { return }
         sent = true
         let cb = onResult
@@ -1130,6 +1153,7 @@ private final class MenuAnchorButton: UIButton {
         animator: (any UIContextMenuInteractionAnimating)?
     ) {
         super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        notifyClosing()
         let finish = { [weak self] in
             self?.send()
             self?.removeFromSuperview()

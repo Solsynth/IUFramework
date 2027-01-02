@@ -255,6 +255,13 @@ func (b *Backend) handle(msg []byte) []byte {
 		var e wire.NetworkChangedEvent
 		e.Decode(&r)
 		b.h.NetworkChanged(platform.NetworkStatus{Online: e.Online, Metered: e.Metered})
+	case wire.EventMenuClosing:
+		var e wire.MenuClosingEvent
+		e.Decode(&r)
+		if fn := b.menuClosing[e.Req]; fn != nil {
+			delete(b.menuClosing, e.Req)
+			fn()
+		}
 	case wire.EventAsyncResult, wire.EventCaptured, wire.EventMessageBoxResult, wire.EventFilesResult, wire.EventNotifyDone,
 		wire.EventShareResult, wire.EventMenuPicked, wire.EventPluginResult, wire.EventSiteDataDone:
 		// Answers to a request: its number first, then the rest.

@@ -735,6 +735,14 @@ func (t *menuTrigger) show(p Point, keys bool) {
 		pm := m.platformMenu(&byID)
 		pm.RightToLeft = rtl
 		at := e.windowPoint(p)
+		var cancelLift func()
+		if !t.button && e.host.liftsMenu() {
+			if anchor, onClose := e.startMenuLift(id); anchor.Width > 0 && anchor.Height > 0 {
+				pm.Anchor = anchor
+				pm.OnClosing = onClose
+				cancelLift = onClose
+			}
+		}
 		if e.host.popupMenu(pm, at.X, at.Y, func(n int) {
 			if n >= 1 && n <= len(byID) && byID[n-1].onClick != nil && !byID[n-1].disabled {
 				e.handle(byID[n-1].onClick)
@@ -742,6 +750,9 @@ func (t *menuTrigger) show(p Point, keys bool) {
 		}) {
 			follow.Dispose()
 			return
+		}
+		if cancelLift != nil {
+			cancelLift()
 		}
 	}
 	if o, _ := e.menuOpen.(*menuTrigger); o != nil && o != t {

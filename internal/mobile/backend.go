@@ -61,8 +61,9 @@ type Backend struct {
 	// Main thread only.
 	windows map[int]*window
 	nextID  int
-	reqs    map[int]func(wire.Reader)
-	nextReq int
+	reqs        map[int]func(wire.Reader)
+	menuClosing map[int]func()
+	nextReq     int
 	schemes map[int]*schemeRequest
 	tabs    map[int]*tabBar
 	notes   map[string]bool
@@ -387,6 +388,10 @@ func (b *Backend) NewWindow(opts *platform.WindowOptions, h platform.WindowHandl
 	return b.newWindow(opts, h)
 }
 
+// ContextMenuLifts reports that this backend pairs context menus with a
+// lifted preview and blurred backdrop drawn by package ui (iOS).
+func (b *Backend) ContextMenuLifts() bool { return runtime.GOOS == "ios" }
+
 // PopupMenu shows the system's menu at pos in w, and waits for the user's
 // choice, handling events meanwhile, as menus do on desktops. What it
 // chooses reaches the item's handlers through MenuItemClicked.
@@ -396,6 +401,9 @@ func (b *Backend) PopupMenu(m *platform.Menu, pw platform.Window, pos *platform.
 		w = b.front()
 	}
 	if w == nil || m == nil {
+		if m != nil && m.OnClosing != nil {
+			m.OnClosing()
+		}
 		return
 	}
 	var enc wire.Writer
@@ -411,10 +419,32 @@ func (b *Backend) PopupMenu(m *platform.Menu, pw platform.Window, pos *platform.
 		picked, done = e.Item, true
 		b.Wake()
 	})
-	b.call(&wire.PopupMenu{ID: w.id, Req: req, X: x, Y: y, Items: enc.Buf}, nil)
+	closingCalled := false
+	notifyClosing := func() {
+		if closingCalled || m.OnClosing == nil {
+			return
+		}
+		closingCalled = true
+		m.OnClosing()
+		b.Wake()
+	}
+	if m.OnClosing != nil {
+		if b.menuClosing == nil {
+			b.menuClosing = map[int]func(){}
+		}
+		b.menuClosing[req] = notifyClosing
+	}
+	b.call(&wire.PopupMenu{
+		ID: w.id, Req: req, X: x, Y: y,
+		AnchorX: float64(m.Anchor.X), AnchorY: float64(m.Anchor.Y),
+		AnchorWidth: float64(m.Anchor.Width), AnchorHeight: float64(m.Anchor.Height),
+		Items: enc.Buf,
+	}, nil)
 	for !done && !b.quit.Load() {
 		b.Step()
 	}
+	delete(b.menuClosing, req)
+	notifyClosing()
 	if picked != 0 {
 		b.h.MenuItemClicked(picked)
 	}

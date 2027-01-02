@@ -197,6 +197,7 @@ func (h *recordHost) setFrameRate(float32)                     {}
 func (h *recordHost) popupMenu(*platform.Menu, float32, float32, func(int)) bool {
 	return false
 }
+func (h *recordHost) liftsMenu() bool { return false }
 func (h *recordHost) post(fn func()) {
 	h.mu.Lock()
 	h.posted = append(h.posted, fn)

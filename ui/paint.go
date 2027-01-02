@@ -51,13 +51,16 @@ func (e *engine) paint() {
 	if e.gesture != nil {
 		e.gesture.beforePaint()
 	}
+	if e.menuLift != nil {
+		e.menuLift.beforePaint(e)
+	}
 	e.painting = true
 	defer e.markPainted()
 	cur, prev := e.cur, e.prev
 	s := e.scale
 	pw, ph := e.pixels()
 	gens := [2]uint64{e.text.MaskAtlas.Generation(), e.text.ColorAtlas.Generation()}
-	reuse := prev.Width == pw && prev.Height == ph && prev.Scale == s && gens == e.textGen && e.theme0 == e.theme
+	reuse := e.menuLift == nil && prev.Width == pw && prev.Height == ph && prev.Scale == s && gens == e.textGen && e.theme0 == e.theme
 	// A window whose system does not round its corners (Windows 10,
 	// Linux) cuts its frames to the radius here (surface.Conn.ContentCorners),
 	// through a clip that both the raster and the GPU renderers antialias:
@@ -112,39 +115,43 @@ func (e *engine) paint() {
 			// layers above it.
 			under = append(under, opaqueBox{r: Rect{0, 0, e.width, e.height}, opaque: true})
 		}
-		e.painter = Painter{e: e, s: cur, prev: prev, scale: s, opacity: 1, reuse: reuse,
-			clip: Rect{0, 0, e.width, e.height}, under: under, holes: e.holes[:0], sameHoles: true}
-		e.painter.node(e.root, 0, 0, [3]int32{}, [3]int32{}, true)
-		lift, _ := e.matches.(lifter)
-		if lift != nil {
-			lift.paintLifted(&e.painter, e.root)
-		}
-		// The layers above, each from where it starts in the scenes.
-		for _, l := range e.layers {
-			var saved Stats
-			if inspectorBuilt {
-				saved = e.stats
-			}
-			if e.themed {
-				// The theme of the element it opened from (Themed).
-				e.withTheme(l.root, func() { e.painter.node(l.root, 0, 0, [3]int32{}, [3]int32{}, true) })
-			} else {
-				e.painter.node(l.root, 0, 0, [3]int32{}, [3]int32{}, true)
-			}
+		if e.menuLift != nil && e.menuLift.paint(e, pw, ph, s, corner) {
+			// Background, blurred scrim and lifted preview painted directly.
+		} else {
+			e.painter = Painter{e: e, s: cur, prev: prev, scale: s, opacity: 1, reuse: reuse,
+				clip: Rect{0, 0, e.width, e.height}, under: under, holes: e.holes[:0], sameHoles: true}
+			e.painter.node(e.root, 0, 0, [3]int32{}, [3]int32{}, true)
+			lift, _ := e.matches.(lifter)
 			if lift != nil {
-				lift.paintLifted(&e.painter, l.root)
+				lift.paintLifted(&e.painter, e.root)
 			}
-			if inspectorBuilt && l.flags&layerUncounted != 0 {
-				e.stats = saved
+			// The layers above, each from where it starts in the scenes.
+			for _, l := range e.layers {
+				var saved Stats
+				if inspectorBuilt {
+					saved = e.stats
+				}
+				if e.themed {
+					// The theme of the element it opened from (Themed).
+					e.withTheme(l.root, func() { e.painter.node(l.root, 0, 0, [3]int32{}, [3]int32{}, true) })
+				} else {
+					e.painter.node(l.root, 0, 0, [3]int32{}, [3]int32{}, true)
+				}
+				if lift != nil {
+					lift.paintLifted(&e.painter, l.root)
+				}
+				if inspectorBuilt && l.flags&layerUncounted != 0 {
+					e.stats = saved
+				}
 			}
-		}
-		if e.gesture != nil {
-			// The copy of what a drag carries, under the pointer.
-			e.gesture.paint(&e.painter)
-		}
-		if e.touch != nil {
-			// A text's handles, over all of it.
-			e.touch.paintTop(&e.painter)
+			if e.gesture != nil {
+				// The copy of what a drag carries, under the pointer.
+				e.gesture.paint(&e.painter)
+			}
+			if e.touch != nil {
+				// A text's handles, over all of it.
+				e.touch.paintTop(&e.painter)
+			}
 		}
 		if len(e.canvasRedo) > 0 {
 			// Painted again, the frame draws again the canvases it drew.

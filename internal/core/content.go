@@ -94,14 +94,19 @@ func (w *Window) attachContent(content Content) {
 		PopupMenu: func(m *platform.Menu, x, y float64, chosen func(int)) {
 			pos := &platform.Point{X: int(math.Round(x)), Y: int(math.Round(y))}
 			menu := NewMenu(contentMenu(m, chosen))
+			anchor, onClosing, rtl := m.Anchor, m.OnClosing, m.RightToLeft
 			// The menu waits for the user in a loop of its own: not in the
 			// event that asked for it, which the surface is handling.
 			postMain(func() {
 				if w.native != nil {
-					menu.popup(w, pos, m.RightToLeft)
+					menu.popupWith(w, pos, rtl, anchor, onClosing)
 				}
 			})
 		},
+		ContextMenuLifts: func() bool {
+			b, ok := backend().(interface{ ContextMenuLifts() bool })
+			return ok && b.ContextMenuLifts()
+		}(),
 	}
 	if f := w.fit; f != nil && f.native != nil && w.flyout != nil {
 		f.native(w, w.conn)

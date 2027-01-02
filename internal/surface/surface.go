@@ -100,6 +100,9 @@ type Conn struct {
 	// DIPs, once the event being handled returns. chosen receives the ID of
 	// the item chosen, if one is.
 	PopupMenu func(m *platform.Menu, x, y float64, chosen func(id int))
+	// ContextMenuLifts reports whether the platform lifts context menu
+	// elements with a blurred backdrop behind the native menu (iOS).
+	ContextMenuLifts bool
 	// PlaceWebViews shows the window's web views where the content's last
 	// frame shows them (Surface.PlaceWebViews).
 	PlaceWebViews func(views []platform.WebViewPlacement)

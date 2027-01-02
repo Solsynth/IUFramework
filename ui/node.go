@@ -386,8 +386,9 @@ type moreExt struct {
 	// onMenu opens the node's context menu at a point of the window;
 	// menuPress runs as a click opens one on the node or inside it, as a
 	// row of a collection is then chosen.
-	onMenu    func(at Point, keys bool)
-	menuPress func(target nodeID)
+	onMenu      func(at Point, keys bool)
+	menuPress   func(target nodeID)
+	menuPreview func() Element
 	draw      func(p *Painter, r Rect)
 	drawOver  func(p *Painter, r Rect)
 	// rules are the lines drawn for it (Element.Dividers, Element.Debug,

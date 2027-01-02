@@ -49,10 +49,11 @@ type testHost struct {
 	remakes *remakeLog
 	// text is the window's text system, set before it starts, or one of
 	// the Testers' (useTesterText).
-	text   *text.System
-	asked  bool
-	last   *scene.Scene
-	cursor style.CursorShape
+	text      *text.System
+	asked     bool
+	last      *scene.Scene
+	cursor    style.CursorShape
+	menuLifts bool
 	input  platform.TextInputState
 	// inputCalls counts the host's setTextInput calls.
 	inputCalls int
@@ -148,6 +149,8 @@ func (h *testHost) popupMenu(m *platform.Menu, x, y float32, chosen func(int)) b
 	h.menu, h.chosen, h.menuAt = m, chosen, Point{x, y}
 	return true
 }
+
+func (h *testHost) liftsMenu() bool { return h.menuLifts }
 
 // testClipboard is a Tester's clipboard: its text, and the formats
 // beside it last written (Clipboard.SetData).

@@ -326,8 +326,14 @@ func (m *Menu) PopupAt(win *Window, x, y int) {
 // popup shows the menu at pos, laid out right to left with rtl, as those of
 // native UI laid out so.
 func (m *Menu) popup(win *Window, pos *platform.Point, rtl bool) {
+	m.popupWith(win, pos, rtl, platform.Rect{}, nil)
+}
+
+func (m *Menu) popupWith(win *Window, pos *platform.Point, rtl bool, anchor platform.Rect, onClosing func()) {
 	snap := m.snapshot()
 	snap.RightToLeft = rtl
+	snap.Anchor = anchor
+	snap.OnClosing = onClosing
 	onMain(func() {
 		var n platform.Window
 		if win != nil {

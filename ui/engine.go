@@ -435,6 +435,9 @@ type engine struct {
 	menuOpen any
 	// menuSig tells those that read PopoverMenuOpen, nil until one does.
 	menuSig changeSig
+	// menuLift is the active lifted context menu preview (menu_lift.go), nil
+	// when none is showing.
+	menuLift menuLifter
 
 	// motion is the code that animates, once an element has a transition
 	// (transition.go): nil in apps without, which do not link it. moving
@@ -874,6 +877,9 @@ type host interface {
 	// with the ID of the item chosen, if one is; it reports whether the
 	// host has such menus.
 	popupMenu(m *platform.Menu, x, y float32, chosen func(id int)) bool
+	// liftsMenu reports whether the host pairs context menus with a lifted
+	// preview and blurred backdrop drawn in the window (iOS).
+	liftsMenu() bool
 }
 
 // clipboard is what widgets use of the system clipboard.
@@ -1050,7 +1056,8 @@ func (e *engine) wake() {
 // moves reports whether something moves from frame to frame: tracks,
 // fingers, a wheel's glide or a frame loop.
 func (e *engine) moves() bool {
-	return len(e.moving) > 0 || e.fingersMove || len(e.wheels) > 0 || e.barFading || e.loops != nil && e.loops.running()
+	return len(e.moving) > 0 || e.fingersMove || len(e.wheels) > 0 || e.barFading ||
+		e.menuLift != nil && e.menuLift.animating() || e.loops != nil && e.loops.running()
 }
 
 // aheadHost is a host that may have frames asked for as the last starts
@@ -1117,7 +1124,8 @@ func (e *engine) outOfSight() bool {
 // a fixed-size box to lay out anew in place (tightDirty) too, which marks
 // nothing above it.
 func (e *engine) dirty() bool {
-	return e.n(e.root).dirty&workBits != 0 || len(e.tightDirty) > 0 || e.width != e.laidW || e.height != e.laidH || e.layersDirty()
+	return e.n(e.root).dirty&workBits != 0 || len(e.tightDirty) > 0 || e.width != e.laidW || e.height != e.laidH || e.layersDirty() ||
+		e.menuLift != nil && e.menuLift.needsPaint()
 }
 
 // frame lays out and paints what changed, and presents it.
@@ -1169,6 +1177,9 @@ func (e *engine) frame(now time.Time) {
 	}
 	if len(e.barFlashes) > 0 {
 		e.tickBarFlashes(now)
+	}
+	if e.menuLift != nil {
+		e.menuLift.tick(e, now)
 	}
 	if e.moves() {
 		e.frameAhead()

@@ -132,61 +132,62 @@ const (
 	EventPluginEvent             = 15
 	EventNetworkChanged          = 16
 	EventShareResult             = 17
-	EventMenuPicked              = 18
-	EventBarItemClicked          = 19
-	EventTabSelected             = 20
-	EventStackPopped             = 21
-	EventPopped                  = 22
-	EventBackPressed             = 23
-	EventMessage                 = 24
-	EventWillNavigate            = 25
-	EventNewWindow               = 26
-	EventPageState               = 27
-	EventNavigationStarted       = 28
-	EventNavigationCommitted     = 29
-	EventLoadFinished            = 30
-	EventLoadFailed              = 31
-	EventClosedByPage            = 32
-	EventWindowFront             = 33
-	EventProcessGone             = 34
-	EventPermissionRequested     = 35
-	EventSchemeRequest           = 36
-	EventSchemeCancel            = 37
-	EventAsyncResult             = 38
-	EventCaptured                = 39
-	EventMessageBoxResult        = 40
-	EventFilesResult             = 41
-	EventNotifyDone              = 42
-	EventSecretResult            = 43
-	EventNotificationClicked     = 44
-	EventNotificationAction      = 45
-	EventFrame                   = 46
-	EventSurfaceChanged          = 47
-	EventSurfaceDestroyed        = 48
-	EventTouch                   = 49
-	EventScroll                  = 50
-	EventKey                     = 51
-	EventTextReplace             = 52
-	EventTextMark                = 53
-	EventTextUnmark              = 54
-	EventTextDelete              = 55
-	EventTextSelect              = 56
-	EventTextCommand             = 57
-	EventTextState               = 58
-	EventTextRange               = 59
-	EventTextBounds              = 60
-	EventTextIndexAt             = 61
-	EventTextInputEnded          = 62
-	EventAccessibilityTree       = 63
-	EventAccessibilityAction     = 64
-	EventSheetDismissed          = 65
-	EventSheetDetent             = 66
-	EventScrollsAt               = 67
-	EventPictureInPictureChanged = 68
-	EventPictureInPictureRestore = 69
-	EventOpenShare               = 70
-	EventStackPopAttempt         = 71
-	EventSiteDataDone            = 72
+	EventMenuClosing             = 18
+	EventMenuPicked              = 19
+	EventBarItemClicked          = 20
+	EventTabSelected             = 21
+	EventStackPopped             = 22
+	EventPopped                  = 23
+	EventBackPressed             = 24
+	EventMessage                 = 25
+	EventWillNavigate            = 26
+	EventNewWindow               = 27
+	EventPageState               = 28
+	EventNavigationStarted       = 29
+	EventNavigationCommitted     = 30
+	EventLoadFinished            = 31
+	EventLoadFailed              = 32
+	EventClosedByPage            = 33
+	EventWindowFront             = 34
+	EventProcessGone             = 35
+	EventPermissionRequested     = 36
+	EventSchemeRequest           = 37
+	EventSchemeCancel            = 38
+	EventAsyncResult             = 39
+	EventCaptured                = 40
+	EventMessageBoxResult        = 41
+	EventFilesResult             = 42
+	EventNotifyDone              = 43
+	EventSecretResult            = 44
+	EventNotificationClicked     = 45
+	EventNotificationAction      = 46
+	EventFrame                   = 47
+	EventSurfaceChanged          = 48
+	EventSurfaceDestroyed        = 49
+	EventTouch                   = 50
+	EventScroll                  = 51
+	EventKey                     = 52
+	EventTextReplace             = 53
+	EventTextMark                = 54
+	EventTextUnmark              = 55
+	EventTextDelete              = 56
+	EventTextSelect              = 57
+	EventTextCommand             = 58
+	EventTextState               = 59
+	EventTextRange               = 60
+	EventTextBounds              = 61
+	EventTextIndexAt             = 62
+	EventTextInputEnded          = 63
+	EventAccessibilityTree       = 64
+	EventAccessibilityAction     = 65
+	EventSheetDismissed          = 66
+	EventSheetDetent             = 67
+	EventScrollsAt               = 68
+	EventPictureInPictureChanged = 69
+	EventPictureInPictureRestore = 70
+	EventOpenShare               = 71
+	EventStackPopAttempt         = 72
+	EventSiteDataDone            = 73
 )
 
 // AppInfo is the app's bundle and the system's settings, asked once at start.
@@ -1383,13 +1384,17 @@ func (m *SetClipboardImage) Encode(w *Writer) {
 // Wait reports whether the caller waits for the host to run it.
 func (*SetClipboardImage) Wait() bool { return false }
 
-// PopupMenu is the system's menu at a point of the window: Items are encoded by Go (encodeMenu); MenuPicked answers with the item's ID, 0 when dismissed.
+// PopupMenu is the system's menu at a point of the window: Items are encoded by Go (encodeMenu); AnchorX/Y/Width/Height (when Width and Height are positive) give the lifted preview's rect to anchor beside; MenuClosing notifies when dismissal begins; MenuPicked answers with the item's ID, 0 when dismissed.
 type PopupMenu struct {
-	ID    int
-	Req   int
-	X     float64
-	Y     float64
-	Items []byte
+	ID           int
+	Req          int
+	X            float64
+	Y            float64
+	AnchorX      float64
+	AnchorY      float64
+	AnchorWidth  float64
+	AnchorHeight float64
+	Items        []byte
 }
 
 func (m *PopupMenu) Encode(w *Writer) {
@@ -1398,6 +1403,10 @@ func (m *PopupMenu) Encode(w *Writer) {
 	w.Int(m.Req)
 	w.Float(m.X)
 	w.Float(m.Y)
+	w.Float(m.AnchorX)
+	w.Float(m.AnchorY)
+	w.Float(m.AnchorWidth)
+	w.Float(m.AnchorHeight)
 	w.Bytes(m.Items)
 }
 
@@ -2449,6 +2458,15 @@ type ShareResultEvent struct {
 func (m *ShareResultEvent) Decode(r *Reader) {
 	m.Req = r.Int()
 	m.Error = r.String()
+}
+
+// MenuClosingEvent is the menu of Req began dismissing, before MenuPicked.
+type MenuClosingEvent struct {
+	Req int
+}
+
+func (m *MenuClosingEvent) Decode(r *Reader) {
+	m.Req = r.Int()
 }
 
 type MenuPickedEvent struct {
