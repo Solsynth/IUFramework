@@ -1936,8 +1936,12 @@ func (r *Router) keys(c *Context) {
 	goBack := func() { r.userBack(1) }
 	// Back only while there is a page to go back to: on Android, a back
 	// nothing takes leaves the app.
-	shortcutWhen(c, 0, KeyBack, func() bool { return r.at > 0 }, goBack).router = r
-	Shortcut(0, KeyForward, r.Forward)
+	back := shortcutWhen(c, 0, KeyBack, func() bool { return r.at > 0 }, goBack)
+	back.router, back.noSwipe = r, true
+	// A swipe between pages is the system's, not the router's: the keys
+	// it makes are left to the app, as a page that handles them does.
+	fwd := shortcutWhen(c, 0, KeyForward, nil, r.Forward)
+	fwd.noSwipe = true
 	if platform.MacKeys {
 		Shortcut(Super, KeyBracketLeft, goBack)
 		Shortcut(Super, KeyBracketRight, r.Forward)

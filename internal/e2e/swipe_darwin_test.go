@@ -11,10 +11,12 @@ import (
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 
-// TestRouterSwipe goes back and forward with swipes, as a touchpad swiping
-// between pages sends them, and as mice's side buttons do through their
-// makers' software (Logi Options+): they come as KeyBack and KeyForward.
-func TestRouterSwipe(t *testing.T) {
+// TestRouterIgnoresSwipe checks that a swipe between pages, as a touchpad
+// or a mouse maker's software (Logi Options+) sends it, leaves a Router
+// where it is: they come as KeyBack and KeyForward marked Swipe, which a
+// Router leaves to the app. A mouse's side button still goes back, which
+// TestRouterSideButtons checks.
+func TestRouterIgnoresSwipe(t *testing.T) {
 	var frames atomic.Int32
 	r := onMain(func() *ui.Router { return ui.NewRouter("/a") })
 	iuf.RunOnMain(func() { r.Push("/b") })
@@ -35,7 +37,11 @@ func TestRouterSwipe(t *testing.T) {
 		}
 	}
 	swipe(true)
-	eventually(t, "back to /a", func() bool { return path() == "/a" })
+	if got := path(); got != "/b" {
+		t.Fatalf("a swipe back left the router at %q, want /b", got)
+	}
 	swipe(false)
-	eventually(t, "forward to /b", func() bool { return path() == "/b" })
+	if got := path(); got != "/b" {
+		t.Fatalf("a swipe forward left the router at %q, want /b", got)
+	}
 }

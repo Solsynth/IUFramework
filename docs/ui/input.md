@@ -299,6 +299,9 @@ ui.Shortcut(ui.Cmd, ui.KeyS, save)
 - `ui.Cmd` is Command on macOS and iOS, and Control elsewhere.
 - `ui.KeyBack` and `ui.KeyForward` match mouse back/forward buttons and
   browser keys (handled automatically by [`ui.Router`](navigation.md)).
+  A swipe between pages on macOS comes as one with `ui.KeyEvent.Swipe`
+  set; `ui.Router` ignores those, while a shortcut of your own still
+  takes them.
 - Focus comes first: if the focused element or an ancestor handles the key
   in `OnKey`, the shortcut does not run.
 - A field taking text takes the keys that type: `ui.Shortcut(0, ui.KeyJ, …)`
@@ -352,6 +355,9 @@ the keyboard.
   right modifiers (`ui.CodeShiftLeft`, `ui.CodeSuperRight`,
   `ui.CodeNumpad5`, …).
 - `Mods` (`ui.Modifiers`) and `Repeat` (`bool`).
+- `Swipe` (`bool`): the key came from a swipe between pages (macOS's
+  `ui.KeyBack` or `ui.KeyForward` from a touchpad or a mouse maker's
+  software), not from a key or a button of the device.
 
 ```go
 ui.Box().Style(s.Grow(1)).Focusable().

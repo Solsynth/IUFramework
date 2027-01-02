@@ -1125,8 +1125,8 @@ func scrollWheel(s *surface, ev id) {
 	// A two-finger swipe nothing scrolled sideways goes back or forward,
 	// as the side buttons do.
 	if back, ok := s.swipe.scroll(phase, dx, dy, taken); ok {
-		s.sideButton(platform.PointerDown, back, mods)
-		s.sideButton(platform.PointerUp, back, mods)
+		s.sideButton(platform.PointerDown, back, mods, true)
+		s.sideButton(platform.PointerUp, back, mods, true)
 	}
 }
 
@@ -1156,17 +1156,18 @@ func (s *surface) location(ev id) (float64, float64) {
 }
 
 // sideButton sends a mouse's back or forward button pressed or released
-// as KeyBack or KeyForward.
-func (s *surface) sideButton(kind platform.SurfaceEventKind, back bool, mods platform.Modifiers) {
+// as KeyBack or KeyForward, marked Swipe when it came from a swipe between
+// pages rather than a button of the mouse.
+func (s *surface) sideButton(kind platform.SurfaceEventKind, back bool, mods platform.Modifiers, swipe bool) {
 	k := platform.KeyForward
 	if back {
 		k = platform.KeyBack
 	}
 	switch kind {
 	case platform.PointerDown:
-		s.send(platform.SurfaceEvent{Kind: platform.KeyPressed, Key: k, Mods: mods})
+		s.send(platform.SurfaceEvent{Kind: platform.KeyPressed, Key: k, Mods: mods, Swipe: swipe})
 	case platform.PointerUp:
-		s.send(platform.SurfaceEvent{Kind: platform.KeyReleased, Key: k, Mods: mods})
+		s.send(platform.SurfaceEvent{Kind: platform.KeyReleased, Key: k, Mods: mods, Swipe: swipe})
 	}
 }
 
@@ -1441,7 +1442,7 @@ func registerSurfaceClass() {
 				n := sendInt(ev, "buttonNumber")
 				if n == 3 || n == 4 {
 					// The side buttons go back and forward, as keys do.
-					s.sideButton(kind, n == 3, eventMods(ev))
+					s.sideButton(kind, n == 3, eventMods(ev), false)
 					return
 				}
 				btn = min(n, 2)
@@ -1745,8 +1746,8 @@ func registerSurfaceClass() {
 			// between pages.
 			if back, ok := swipeBack(msgFloat(ev, sel("deltaX"))); ok {
 				mods := eventMods(ev)
-				s.sideButton(platform.PointerDown, back, mods)
-				s.sideButton(platform.PointerUp, back, mods)
+				s.sideButton(platform.PointerDown, back, mods, true)
+				s.sideButton(platform.PointerUp, back, mods, true)
 			}
 		}),
 		method("keyDown:", func(self id, _ objc.SEL, ev id) {

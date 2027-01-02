@@ -30,6 +30,39 @@ func TestAndroidsBackGoesBackInAWindow(t *testing.T) {
 	}
 }
 
+// A swipe between pages comes as KeyBack or KeyForward marked Swipe: a
+// Router leaves it to the app, while the key and a mouse's side button
+// still go.
+func TestRouterIgnoresSwipeKeys(t *testing.T) {
+	r := NewRouter("/")
+	tt := NewTester(func() { r.View(func(route *Route) { Text(route.Path()) }) }, 400, 600)
+	defer tt.Close()
+	r.Push("/a")
+	r.Push("/b")
+	tt.Frame()
+	press := func(key platform.Key, swipe bool) {
+		tt.e.event(platform.SurfaceEvent{Kind: platform.KeyPressed, Key: key, Swipe: swipe})
+		tt.e.event(platform.SurfaceEvent{Kind: platform.KeyReleased, Key: key, Swipe: swipe})
+		tt.Frame()
+	}
+	press(platform.KeyBack, true)
+	if got := r.Path(); got != "/b" {
+		t.Fatalf("a swipe back left the router at %q, want /b", got)
+	}
+	press(platform.KeyBack, false)
+	if got := r.Path(); got != "/a" {
+		t.Fatalf("KeyBack left the router at %q, want /a", got)
+	}
+	press(platform.KeyForward, true)
+	if got := r.Path(); got != "/a" {
+		t.Fatalf("a swipe forward left the router at %q, want /a", got)
+	}
+	press(platform.KeyForward, false)
+	if got := r.Path(); got != "/b" {
+		t.Fatalf("KeyForward left the router at %q, want /b", got)
+	}
+}
+
 // After a DynamicOn runs again, the keys of the Router it shows belong
 // to the DynamicOn's group, not to the group the run was built in aside,
 // whose id the element made next gets: #3186.

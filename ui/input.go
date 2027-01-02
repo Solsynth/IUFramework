@@ -71,6 +71,11 @@ type KeyEvent struct {
 	Physical Key
 	Mods     Modifiers
 	Repeat   bool
+	// Swipe marks a KeyBack or KeyForward that came from a swipe between
+	// pages (macOS), as a touchpad's or a mouse maker's software's, not
+	// from a key or a side button of the device. A Router leaves them
+	// alone, not going back or forward on a swipe.
+	Swipe bool
 }
 
 // PointerEvent is the pointer pressing, moving or releasing on an element.
@@ -133,6 +138,9 @@ type shortcut struct {
 	// takes the page of (router_swipe.go): an any, as a field of type
 	// *Router would have every app link the Router's methods.
 	router any
+	// noSwipe leaves KeyBack and KeyForward that a swipe between pages
+	// made (KeyEvent.Swipe), as a Router's do.
+	noSwipe bool
 }
 
 // Shortcut runs fn when key is pressed with mods, anywhere in the window,
@@ -176,7 +184,7 @@ func (s *shortcut) takes() bool {
 // which an element typing to choose leaves to it.
 func (e *engine) shortcutTakes(k KeyEvent) bool {
 	for _, s := range e.shortcuts {
-		if s.key == k.Key && s.mods == k.Mods && !e.shortcutHeld(s.at) && s.takes() {
+		if s.key == k.Key && s.mods == k.Mods && !e.shortcutHeld(s.at) && s.takes() && !(s.noSwipe && k.Swipe) {
 			return true
 		}
 	}
@@ -531,7 +539,7 @@ func (e *engine) event(ev platform.SurfaceEvent) bool {
 		}
 		return took
 	case platform.KeyPressed:
-		took := e.key(KeyEvent{Key: Key(ev.Key), Code: KeyCode(ev.Code), Physical: Key(ev.PhysicalKey), Mods: Modifiers(ev.Mods), Repeat: ev.Repeat})
+		took := e.key(KeyEvent{Key: Key(ev.Key), Code: KeyCode(ev.Code), Physical: Key(ev.PhysicalKey), Mods: Modifiers(ev.Mods), Repeat: ev.Repeat, Swipe: ev.Swipe})
 		if ev.Handled != nil {
 			// A key that types, taken by an element taking text itself,
 			// still goes to the input method (keyTypes).
@@ -628,10 +636,11 @@ func (e *engine) event(ev platform.SurfaceEvent) bool {
 }
 
 // shortcutFor returns the shortcut taking key with mods now, nil for none.
-func (e *engine) shortcutFor(mods Modifiers, key Key) *shortcut {
+// swipe is whether a swipe between pages made the key (KeyEvent.Swipe).
+func (e *engine) shortcutFor(mods Modifiers, key Key, swipe bool) *shortcut {
 	for i := len(e.shortcuts) - 1; i >= 0; i-- {
 		s := e.shortcuts[i]
-		if s.key == key && s.mods == mods && !e.shortcutHeld(s.at) && s.takes() {
+		if s.key == key && s.mods == mods && !e.shortcutHeld(s.at) && s.takes() && !(s.noSwipe && swipe) {
 			return s
 		}
 	}
@@ -674,7 +683,7 @@ func (e *engine) commandShortcut(name string, run bool) bool {
 			return false
 		}
 	}
-	s := e.shortcutFor(mods, key)
+	s := e.shortcutFor(mods, key, false)
 	if s != nil && run {
 		e.handle(s.fn)
 	}
@@ -1548,7 +1557,7 @@ func (e *engine) key(k KeyEvent) bool {
 			return true
 		}
 	}
-	if s := e.shortcutFor(k.Mods, k.Key); s != nil && !e.leavesToText(k) {
+	if s := e.shortcutFor(k.Mods, k.Key, k.Swipe); s != nil && !e.leavesToText(k) {
 		e.repeat = k.Repeat
 		e.handle(s.fn)
 		e.repeat = false

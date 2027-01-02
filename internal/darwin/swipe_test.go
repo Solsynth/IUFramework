@@ -123,8 +123,9 @@ func TestTwoFingerSwipe(t *testing.T) {
 		h := &swipeHandler{}
 		swipe(h, 30)
 		keys := h.keys()
-		if len(keys) != 2 || keys[0].Kind != platform.KeyPressed || keys[0].Key != platform.KeyBack || keys[1].Kind != platform.KeyReleased || keys[1].Key != platform.KeyBack {
-			t.Fatalf("keys after a swipe toward the left = %+v, want KeyBack pressed and released", keys)
+		if len(keys) != 2 || keys[0].Kind != platform.KeyPressed || keys[0].Key != platform.KeyBack || !keys[0].Swipe ||
+			keys[1].Kind != platform.KeyReleased || keys[1].Key != platform.KeyBack || !keys[1].Swipe {
+			t.Fatalf("keys after a swipe toward the left = %+v, want KeyBack pressed and released, Swipe", keys)
 		}
 		for _, ev := range h.events {
 			if ev.Kind == platform.PointerScroll && !ev.Swipe {
@@ -133,8 +134,8 @@ func TestTwoFingerSwipe(t *testing.T) {
 		}
 		h = &swipeHandler{}
 		swipe(h, -30)
-		if keys := h.keys(); len(keys) != 2 || keys[0].Key != platform.KeyForward {
-			t.Fatalf("keys after a swipe toward the right = %+v, want KeyForward", keys)
+		if keys := h.keys(); len(keys) != 2 || keys[0].Key != platform.KeyForward || !keys[0].Swipe || !keys[1].Swipe {
+			t.Fatalf("keys after a swipe toward the right = %+v, want KeyForward, Swipe", keys)
 		}
 		h = &swipeHandler{sideways: true}
 		swipe(h, 30)

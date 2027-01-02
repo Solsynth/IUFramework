@@ -518,7 +518,7 @@ type keyReleaser interface {
 func (e *engine) hearReleases() {
 	if e.events[platform.KeyReleased] == nil {
 		released := func(ev platform.SurfaceEvent) bool {
-			return e.keyReleased(KeyEvent{Key: Key(ev.Key), Code: KeyCode(ev.Code), Physical: Key(ev.PhysicalKey), Mods: Modifiers(ev.Mods)})
+			return e.keyReleased(KeyEvent{Key: Key(ev.Key), Code: KeyCode(ev.Code), Physical: Key(ev.PhysicalKey), Mods: Modifiers(ev.Mods), Swipe: ev.Swipe})
 		}
 		e.on(platform.KeyReleased, released)
 		e.on(platform.RawKeyReleased, released)

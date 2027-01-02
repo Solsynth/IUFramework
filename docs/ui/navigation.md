@@ -133,7 +133,10 @@ Users move back and forward with:
 - `Cmd+[` and `Cmd+]` on macOS, `Alt+Left` and `Alt+Right` on Linux and
   Windows.
 - Mouse back and forward buttons and keyboard navigation keys
-  (`ui.KeyBack`, `ui.KeyForward`).
+  (`ui.KeyBack`, `ui.KeyForward`). A touchpad's swipe between pages on
+  macOS (or a mouse maker's software's swipe) does not move the router:
+  it arrives as `ui.KeyBack` or `ui.KeyForward` with `KeyEvent.Swipe`
+  set, which the router leaves to the app.
 - `ui.BackButton(app.router)` and `ui.ForwardButton(app.router)`, which
   disable themselves automatically when `CanGoBack` or `CanGoForward` is
   false, and whose right-click menu lists the pages to go back or

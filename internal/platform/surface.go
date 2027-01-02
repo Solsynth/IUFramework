@@ -769,11 +769,13 @@ type SurfaceEvent struct {
 	// DX and DY are scroll distances in DIPs; Precise marks touchpads and
 	// other devices that scroll by pixels rather than by lines. Momentum
 	// marks scrolling that continues after the fingers leave a touchpad.
-	// Swipe marks a touchpad's scroll that may be a swipe between pages
-	// (macOS): the content then reports whether it took the scroll
-	// sideways, for the swipe goes on where it did not. Phase is where in
-	// a touchpad's scrolling gesture PointerScroll is, where the platform
-	// tells it.
+	// Swipe marks the event as a swipe between pages (macOS): a
+	// PointerScroll that may be one, which the content then reports
+	// whether it took sideways, for the swipe goes on where it did not;
+	// or the KeyPressed and KeyReleased of KeyBack or KeyForward that a
+	// swipe makes, from a touchpad or a mouse maker's software. Phase is
+	// where in a touchpad's scrolling gesture PointerScroll is, where the
+	// platform tells it.
 	DX, DY   float64
 	Precise  bool
 	Momentum bool

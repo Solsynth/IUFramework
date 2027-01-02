@@ -592,7 +592,7 @@ func (w *webViews) key(ev platform.SurfaceEvent) bool {
 	}
 	e := w.e
 	e.setFocus(we.id, false)
-	return e.key(KeyEvent{Key: Key(ev.Key), Code: KeyCode(ev.Code), Mods: Modifiers(ev.Mods), Repeat: ev.Repeat})
+	return e.key(KeyEvent{Key: Key(ev.Key), Code: KeyCode(ev.Code), Mods: Modifiers(ev.Mods), Repeat: ev.Repeat, Swipe: ev.Swipe})
 }
 
 // tabOut moves the focus on from the element showing the web view whose

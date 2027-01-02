@@ -88,7 +88,8 @@ const (
 	KeyZ            = Key(platform.KeyZ)
 	// KeyBack and KeyForward go back and forward in a history: the side
 	// buttons of a mouse, the keys of keyboards that have them, and on
-	// macOS swipes between pages. A Router takes them.
+	// macOS swipes between pages. A Router takes the buttons and keys,
+	// leaving swipes between pages to the app (KeyEvent.Swipe).
 	KeyBack    = Key(platform.KeyBack)
 	KeyForward = Key(platform.KeyForward)
 )
