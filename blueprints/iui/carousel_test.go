@@ -78,6 +78,42 @@ func TestCarouselCardsPeekAndStep(t *testing.T) {
 	}
 }
 
+// TestCarouselSingleCardFillsStrip proves a lone card takes the whole strip
+// instead of Fraction of it or the MaxItemWidth cap, so no chevron appears.
+func TestCarouselSingleCardFillsStrip(t *testing.T) {
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Width(500)).Children(func() {
+			iui.Carousel(iui.CarouselOptions{
+				Gap: 8, Fraction: 0.75, MaxItemWidth: 300, AspectRatio: 1, MaxHeight: 500,
+				PrevLabel: "Back", NextLabel: "Forward",
+			}, 1, func(i int) ui.Element {
+				return ui.Box().Label("only-card").Style(s.Width(s.Fill), s.Height(s.Fill))
+			})
+		})
+	}, 600, 560)
+	defer tt.Close()
+	tt.Frame()
+	tt.Frame()
+
+	card, ok := tt.Find("only-card")
+	if !ok {
+		t.Fatal("single card not found")
+	}
+	if d := card.W - 500; d < -1 || d > 1 {
+		t.Errorf("single card width = %.1f, want full strip width 500", card.W)
+	}
+	tt.MoveTo(ui.Point{X: 490, Y: card.Y + card.H/2})
+	tt.Frame()
+	if tt.HasText("Forward") {
+		t.Error("single-card strip offered a forward chevron")
+	}
+	tt.MoveTo(ui.Point{X: 10, Y: card.Y + card.H/2})
+	tt.Frame()
+	if tt.HasText("Back") {
+		t.Error("single-card strip offered a back chevron")
+	}
+}
+
 // TestCarouselEdgeFades proves the strip fades only the edges that still
 // have cards beyond them, blending into the configured fade color.
 func TestCarouselEdgeFades(t *testing.T) {

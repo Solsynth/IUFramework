@@ -14,9 +14,11 @@ type CarouselOptions struct {
 	// Gap is the space between cards, 8 DIPs when zero.
 	Gap float32
 	// Fraction is the share of the strip's width one card takes, 0.75 when
-	// zero, so the next card peeks in from the right.
+	// zero, so the next card peeks in from the right. A lone card ignores it
+	// and takes the whole strip.
 	Fraction float32
-	// MaxItemWidth caps a card's width, 640 DIPs when zero.
+	// MaxItemWidth caps a card's width, 640 DIPs when zero. It only applies
+	// when the strip holds several cards; a lone card takes the whole strip.
 	MaxItemWidth float32
 	// AspectRatio is the strip's width over height, 4/3 when zero.
 	AspectRatio float32
@@ -37,7 +39,8 @@ type CarouselOptions struct {
 // drags, flicks or rolls the wheel, as Solian's CarouselView: the cards take
 // Fraction of the strip's width so the next one peeks at the right edge, and
 // hovering near an edge that still has cards beyond shows a circular chevron
-// that glides one card that way.
+// that glides one card that way. A strip with a single card gives it the full
+// width, ignoring Fraction and MaxItemWidth.
 //
 // card makes the content of card i; it fills the cell the Carousel gives it,
 // which carries the radius, clip and background.
@@ -85,6 +88,9 @@ func Carousel(o CarouselOptions, count int, card func(i int) ui.Element) ui.Elem
 		w := size.Get().Width
 		if w <= 0 {
 			return 0
+		}
+		if count == 1 {
+			return w
 		}
 		return float32(math.Min(float64(w*fraction), float64(maxItem)))
 	}
