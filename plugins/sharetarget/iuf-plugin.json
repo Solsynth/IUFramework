@@ -1,0 +1,71 @@
+{
+  "mobile": {
+    "id": "sharetarget",
+    "ios": {
+      "sources": [
+        "ios/*.swift"
+      ],
+      "class": "ShareTargetPlugin",
+      "frameworks": [
+        "Intents",
+        "UniformTypeIdentifiers"
+      ],
+      "defaultAppGroup": "group.$(IDENTIFIER)",
+      "appGroupKey": "IUFShareAppGroup",
+      "defaultURLScheme": "iufshare.$(IDENTIFIER)",
+      "infoPlist": {
+        "NSUserActivityTypes": [
+          "INSendMessageIntent"
+        ],
+        "IUFShareAppGroup": "$(APP_GROUP)"
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "$(APP_GROUP)"
+        ]
+      },
+      "extensions": [
+        {
+          "name": "ShareExtension",
+          "identifierSuffix": "share",
+          "urlSchemeKey": "IUFShareURLScheme",
+          "sources": [
+            "ios/extension/*.swift"
+          ],
+          "frameworks": [
+            "UIKit",
+            "Foundation",
+            "Intents",
+            "UniformTypeIdentifiers"
+          ],
+          "entitlements": {
+            "com.apple.security.application-groups": [
+              "$(APP_GROUP)"
+            ]
+          },
+          "infoPlist": {
+            "IUFAppGroup": "$(APP_GROUP)",
+            "IUFURLScheme": "$(URL_SCHEME)",
+            "NSExtension": {
+              "NSExtensionPointIdentifier": "com.apple.share-services",
+              "NSExtensionPrincipalClass": "ShareViewController",
+              "NSExtensionAttributes": {
+                "IntentsSupported": [
+                  "INSendMessageIntent"
+                ],
+                "NSExtensionActivationRule": {
+                  "NSExtensionActivationSupportsText": true,
+                  "NSExtensionActivationSupportsWebURLWithMaxCount": 10,
+                  "NSExtensionActivationSupportsWebPageWithMaxCount": 10,
+                  "NSExtensionActivationSupportsImageWithMaxCount": 10,
+                  "NSExtensionActivationSupportsMovieWithMaxCount": 10,
+                  "NSExtensionActivationSupportsFileWithMaxCount": 10
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
