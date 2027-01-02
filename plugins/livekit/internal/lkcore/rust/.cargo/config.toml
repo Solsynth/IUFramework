@@ -1,0 +1,8 @@
+# WebRTC's prebuilt Windows library is built with the static CRT (/MT).
+# Build lkcore and its C++ bridges with the static CRT too so the final
+# link does not mix /MT and /MD objects (LNK2038).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

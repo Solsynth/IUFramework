@@ -255,6 +255,20 @@ func zigbuild(goos, goarch string) bool {
 	return err1 == nil && err2 == nil
 }
 
+// cargoRustFlags returns the RUSTFLAGS for a cargo build of target:
+// flags, with the static CRT added for Windows MSVC. WebRTC's prebuilt
+// Windows library is built with /MT, so Rust and its C++ bridges must use
+// the static CRT too instead of MSVC's default /MD.
+func cargoRustFlags(target, flags string) string {
+	if !strings.HasSuffix(target, "-pc-windows-msvc") || strings.Contains(flags, "+crt-static") {
+		return flags
+	}
+	if flags != "" {
+		flags += " "
+	}
+	return flags + "-C target-feature=+crt-static"
+}
+
 // buildCargo builds the cdylib of the crate in src with cargo, or
 // cargo-zigbuild (see zigbuild).
 func buildCargo(root, src string, lib nativelib.Library, goos, goarch, minMacOS string, t *task) (string, error) {
@@ -288,6 +302,18 @@ func buildCargo(root, src string, lib nativelib.Library, goos, goarch, minMacOS 
 	c.Env = append(os.Environ(), "CARGO_TARGET_DIR="+filepath.Join(root, ".iuf", "native", "cargo"))
 	if goos == "darwin" {
 		c.Env = append(c.Env, "MACOSX_DEPLOYMENT_TARGET="+cmp.Or(minMacOS, "12.0"))
+	}
+	if strings.HasSuffix(target, "-pc-windows-msvc") {
+		if encoded, ok := os.LookupEnv("CARGO_ENCODED_RUSTFLAGS"); ok {
+			if !strings.Contains(encoded, "+crt-static") {
+				if encoded != "" {
+					encoded += "\x1f"
+				}
+				c.Env = append(c.Env, "CARGO_ENCODED_RUSTFLAGS="+encoded+"-C\x1ftarget-feature=+crt-static")
+			}
+		} else if flags := os.Getenv("RUSTFLAGS"); cargoRustFlags(target, flags) != flags {
+			c.Env = append(c.Env, "RUSTFLAGS="+cargoRustFlags(target, flags))
+		}
 	}
 	var stdout bytes.Buffer
 	stderr := &progress{t: t}
