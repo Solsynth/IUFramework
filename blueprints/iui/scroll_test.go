@@ -9,6 +9,36 @@ import (
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 
+// HScroll can align items to the top of the row; cards of different heights
+// must share their top edge instead of floating at the vertical center.
+func TestHScrollAlignStart(t *testing.T) {
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12))).Children(func() {
+			iui.HScroll(iui.HScrollOptions{
+				Align: s.Start,
+				Content: func() {
+					ui.Box().Label("tall").Style(s.Of(s.Width(80), s.Height(90), s.Background(iui.CardBg)))
+					ui.Box().Label("short").Style(s.Of(s.Width(80), s.Height(30), s.Background(iui.CardBg)))
+				},
+			}).Label("Featured")
+		})
+	}, 240, 140)
+	defer tt.Close()
+	tt.Frame()
+
+	tall, ok := tt.Find("tall")
+	if !ok {
+		t.Fatal("tall card not found")
+	}
+	short, ok := tt.Find("short")
+	if !ok {
+		t.Fatal("short card not found")
+	}
+	if d := short.Y - tall.Y; d < -1 || d > 1 {
+		t.Errorf("short card Y = %.1f, tall card Y = %.1f, want both at the start edge", short.Y, tall.Y)
+	}
+}
+
 // FadeEdges extends its fades under the window's top and bottom safe-area
 // insets with the scrollable, so they cover the full edge instead of
 // stopping at the safe area.

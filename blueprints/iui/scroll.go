@@ -248,6 +248,9 @@ type HScrollOptions struct {
 	Gap float32
 	// PaddingX and PaddingY inset the row's content.
 	PaddingX, PaddingY float32
+	// Align places the row's items across its direction (top, middle,
+	// bottom). Center when zero, matching ui.Row.
+	Align s.Alignment
 	// Step is how far a chevron button scrolls, 260 DIPs when zero.
 	Step float32
 	// NoScrollButtons hides the hover chevrons and leaves the fades alone.
@@ -316,7 +319,11 @@ func HScroll(o HScrollOptions) ui.Element {
 		row := ui.Row().Style(s.Of(
 			s.Direction(s.Horizontal), s.Width(s.Fill), s.MinWidth(0),
 			s.Overflow(s.ScrollX), s.Gap(gap), s.Padding(o.PaddingY, o.PaddingX),
-		)).TrackScroll(st)
+		))
+		if o.Align != 0 {
+			row.Style(s.Of(s.Align(o.Align)))
+		}
+		row.TrackScroll(st)
 		if !o.Scrollbars {
 			row.Scrollbars(ui.ScrollbarHidden)
 		}
