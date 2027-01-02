@@ -324,7 +324,7 @@ func (o *Options) SetImage(url string, src ui.ImageSource) {
 	if url == "" {
 		return
 	}
-	c := &o.images
+	c := o.imageCache()
 	c.mu.Lock()
 	if src == nil {
 		var cancel context.CancelFunc
@@ -380,7 +380,23 @@ func (o *Options) SetImage(url string, src ui.ImageSource) {
 // running or queued: views made after load them again with LoadImage.
 // Safe from any goroutine.
 func (o *Options) ClearImages() {
-	o.images.clear()
+	o.imageCache().clear()
+}
+
+// TrimImages drops all unreferenced cached images (e.g. on a system memory
+// warning) while leaving currently mounted views intact. Safe from any
+// goroutine.
+func (o *Options) TrimImages() {
+	c := o.imageCache()
+	c.mu.Lock()
+	for url, e := range c.entries {
+		if !e.set && e.done && e.src != nil && len(e.views) == 0 {
+			c.held -= e.size
+			e.dead = true
+			delete(c.entries, url)
+		}
+	}
+	c.mu.Unlock()
 }
 
 // imageRef is an image of a paragraph of images.
@@ -455,7 +471,7 @@ func (st *viewState) image(c *ui.Context, r *blockRow, url string) ui.Reader[ui.
 	if url == "" {
 		return ui.NewSignal[ui.ImageSource](nil)
 	}
-	cache := &o.images
+	cache := o.imageCache()
 	cache.mu.Lock()
 	e := cache.entries[url]
 	if e == nil {
@@ -519,7 +535,7 @@ func (st *viewState) leaveAllImages() {
 		}
 	}
 	clear(st.imgLeases)
-	st.o.images.leaveBatch(leases)
+	st.o.imageCache().leaveBatch(leases)
 }
 
 func (st *viewState) releaseRowImages(rows []*blockRow) {
@@ -541,7 +557,7 @@ func (st *viewState) releaseRowImages(rows []*blockRow) {
 	for _, r := range rows {
 		walk(r)
 	}
-	st.o.images.leaveBatch(leases)
+	st.o.imageCache().leaveBatch(leases)
 }
 
 // images makes a paragraph of images alone: each as large as it is, at

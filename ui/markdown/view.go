@@ -188,7 +188,18 @@ type Options struct {
 	// CopyData, and as Markdown with CopyMarkdown.
 	ShareSelection bool
 
+	// ShareImages, when set, shares the loaded image cache with another
+	// Options instance instead of allocating a separate 128 MiB cache.
+	ShareImages *Options
+
 	images imageCache
+}
+
+func (o *Options) imageCache() *imageCache {
+	if o.ShareImages != nil {
+		return o.ShareImages.imageCache()
+	}
+	return &o.images
 }
 
 // InlineObject is math within text, as Options.InlineMath makes it, or a
