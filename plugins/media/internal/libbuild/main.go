@@ -550,7 +550,12 @@ func ensureSources(cache string) error {
 		}
 	}
 	log.Printf("unpacking FFmpeg %s", ffmpegVersion)
-	return run(cache, "tar", "--force-local", "-xJf", tarball, "-C", cache).err
+	err := run(cache, "tar", "--force-local", "-xJf", tarball, "-C", cache).err
+	if err != nil {
+		// Windows' built-in tar does not support --force-local; fall back.
+		err = run(cache, "tar", "-xJf", tarball, "-C", cache).err
+	}
+	return err
 }
 
 func download(url, path string) error {
