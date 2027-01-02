@@ -1,10 +1,79 @@
 package richtext
 
 import (
+	"math"
+	"time"
+
 	"src.solsynth.dev/islandui/iuf/internal/text"
 	"src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
+
+// caretGlideState is the painted caret's move from the place it last showed
+// to the place the document now puts it. It is display state only: editing,
+// selection and input methods keep using the real caret.
+type caretGlideState struct {
+	valid    bool
+	ox, oy   float32
+	scrollY  float32
+	from, to ui.Point
+	start    time.Time
+	moving   bool
+	last     ui.Point
+}
+
+// caretAt advances the glide to now and returns the painted caret position.
+func (ed *editor) caretAt(p *ui.Painter, tx, ty float32) (float32, float32) {
+	d := ed.opts.CaretGlide
+	g := &ed.caretAnim
+	if d <= 0 || p.ReduceMotion() || ed.dragging || ed.compose != "" {
+		g.valid = false
+		return tx, ty
+	}
+	bounds := ed.el.LayoutBounds()
+	var scrollY float32
+	if ed.scroll != nil {
+		scrollY = ui.Untrack(func() float32 { return ed.scroll.Y() })
+	}
+	to := ui.Point{X: tx, Y: ty}
+	now := p.Now()
+	if !g.valid || g.ox != bounds.X || g.oy != bounds.Y || g.scrollY != scrollY {
+		g.valid = true
+		g.ox, g.oy = bounds.X, bounds.Y
+		g.scrollY = scrollY
+		g.from, g.to = to, to
+		g.start = now
+		g.moving = false
+	} else if g.to != to {
+		prev, _ := g.position(now, d)
+		g.from, g.to = prev, to
+		g.start = now
+		g.moving = g.from != g.to
+	}
+	at, moving := g.position(now, d)
+	g.last = at
+	if moving {
+		p.RepaintNext()
+	}
+	return at.X, at.Y
+}
+
+func (g *caretGlideState) position(now time.Time, d time.Duration) (ui.Point, bool) {
+	elapsed := now.Sub(g.start)
+	if !g.moving || elapsed >= d {
+		g.moving = false
+		return g.to, false
+	}
+	if elapsed < 0 {
+		elapsed = 0
+	}
+	left := 1 - float32(elapsed)/float32(d)
+	t := 1 - left*left*left
+	return ui.Point{
+		X: g.from.X + t*(g.to.X-g.from.X),
+		Y: g.from.Y + t*(g.to.Y-g.from.Y),
+	}, true
+}
 
 // checkmark draws the check of a task done.
 var checkmark = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`))
@@ -98,8 +167,14 @@ func (ed *editor) draw(id uint64, p *ui.Painter, r ui.Rect) {
 	}
 	if pv.shown.caret >= 0 {
 		cx, cy, ch := ed.caretIn(i, pv)
-		w := max(lk.CaretWidth, 1/p.Scale())
-		p.Fill(ui.Rect{X: x + cx, Y: y + cy, W: w, H: ch}, lk.Caret, 0)
+		sc := p.Scale()
+		w := max(lk.CaretWidth, 1/sc)
+		gx, gy := x+cx, y+cy
+		if ed.opts.CaretGlide > 0 {
+			gx, gy = ed.caretAt(p, gx, gy)
+		}
+		gx = float32(math.Round(float64(gx*sc))) / sc
+		p.Fill(ui.Rect{X: gx, Y: gy, W: w, H: ch}, lk.Caret, 0)
 	}
 }
 
@@ -116,6 +191,9 @@ func (ed *editor) paintKeyOf(i int, pv *paraView) paintKey {
 		// Without the focus, as a toolbar's button takes it, the
 		// selection shows in gray.
 		k.dim = !ed.focused
+	}
+	if !ed.focused || ed.opts.ReadOnly || a != z || (ed.active != nil && !ed.active.Peek()) {
+		ed.caretAnim.valid = false
 	}
 	if ed.focused && !ed.opts.ReadOnly && a == z && ed.caretPara() == i && ed.blinkOn && (ed.active == nil || ed.active.Peek()) {
 		k.caret = ed.caret - ps

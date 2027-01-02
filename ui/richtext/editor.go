@@ -102,6 +102,10 @@ type EditorOptions struct {
 	// page's bar alone. The editor still scrolls to keep the caret in
 	// view, and with the wheel.
 	NoScrollbar bool
+	// CaretGlide makes the caret ease from its old place to a new one over
+	// that duration instead of jumping there; zero draws it in place. The
+	// window's reduce-motion setting still turns the motion off.
+	CaretGlide time.Duration
 }
 
 // rowKey is a row of the editor's list: a paragraph, by its id, shown as
@@ -123,6 +127,7 @@ type editor struct {
 	// pointer went down on the text (pressBlock).
 	pressTaken bool
 	list       *ui.ListElement[rowKey, rowKey]
+	scroll     *ui.ScrollState
 	el         ui.Element
 	// items are the list's rows, one a paragraph.
 	items *ui.Signal[[]rowKey]
@@ -206,6 +211,7 @@ type editor struct {
 	blinkCancel func()
 	blinkSince  time.Time
 	active      ui.Reader[bool]
+	caretAnim   caretGlideState
 
 	// While a drag selecting holds the pointer past the editor's top or
 	// bottom, the text scrolls: dragAt is where the pointer is, and
@@ -282,6 +288,7 @@ func build(c *ui.Context, doc *Document, options []EditorOptions, styled bool) u
 	ed.text, ed.version, ed.selVersion = doc.text, doc.version, doc.selVersion
 	ed.anchor, ed.caret = doc.anchor, doc.caret
 	ed.items = ui.NewSignalFunc(ed.rowKeys(), func(a, b []rowKey) bool { return false }).OwnedWrite() // synced as the document changes
+	ed.scroll = ui.NewScrollState()
 	ed.list = ui.List(ed.items, func(k rowKey) rowKey { return k }, ed.mount).
 		EstimatedRowHeight(ed.look.size * 1.4).RowStyle(rowStyle).Keep(ed.keptRows).
 		HoldRow(ed.heldLine).
@@ -296,6 +303,7 @@ func build(c *ui.Context, doc *Document, options []EditorOptions, styled bool) u
 				ed.width = w
 			}
 		})
+	ed.list.TrackScroll(ed.scroll)
 	el := ed.list.Element
 	ed.el = el
 	st := baseEditorStyle

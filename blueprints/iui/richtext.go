@@ -224,6 +224,7 @@ func RichTextEditor(doc *richtext.Document, opts ...RichTextEditorOptions) *Rich
 			OnLink:        o.OnLink,
 			OnLinkCommand: o.OnLinkCommand,
 			Theme:         RichTextTheme(),
+			CaretGlide:    CaretGlideDuration,
 		})
 		ed.FocusRing(false)
 		ed.Style(s.Of(

@@ -183,6 +183,10 @@ omits those for custom framing.
   item would go. Above a block of code, more room is a margin outside its
   background. The editor follows the signals it reads;
 - `NoScrollbar` — draws no scroll bar of the editor's own, for an editor
+  sized to its text inside an outer scroll container;
+- `CaretGlide time.Duration` — eases the painted caret from its old place to a
+  new one over that duration instead of jumping (respects reduced motion;
+  `iui.RichTextEditor` defaults to `iui.CaretGlideDuration`).
   as tall as its text in a page that scrolls; a press where the bar would
   be goes to the text.
 
