@@ -567,8 +567,22 @@ func (b *Builder) Build(s *scene.Scene, image func(*scene.Image) uintptr) *scene
 			b.rp.curOpRunBase = int32(len(b.rp.runs))
 			b.rp.opRun = append(b.rp.opRun, b.rp.curOpRunBase)
 			b.rp.ops = append(b.rp.ops, opRecord{cores: int32(b.OpaqueCores)})
-			if op.Kind == scene.OpImage || op.Kind == scene.OpEffect || op.Kind == scene.OpHole || op.Paint.HasStops() {
+			if op.Kind == scene.OpEffect || op.Kind == scene.OpHole || op.Paint.HasStops() {
 				b.rp.hasNonReplayable = true
+			} else if op.Kind == scene.OpImage && !b.culled[i] {
+				// Plain static images participate in tryPatch when their
+				// resolved texture, ID, version and size are unchanged.
+				// Blurred or NV12 video images keep the full build path.
+				img := s.ImageOf(op)
+				if img == nil || op.Rect.Empty() || img.W == 0 || img.H == 0 ||
+					(op.Blur > 0 && b.BlurredImage != nil) ||
+					(img.Surface != nil && img.Surface.Format == scene.SurfaceNV12 && b.Chroma != nil) {
+					b.rp.hasNonReplayable = true
+				} else {
+					b.rp.imageChecks = append(b.rp.imageChecks, imageCheck{
+						opIdx: int32(i), id: img.ID(), ver: img.Version(), w: img.W, h: img.H,
+					})
+				}
 			}
 		}
 		if b.culled[i] {
@@ -635,7 +649,13 @@ func (b *Builder) Build(s *scene.Scene, image func(*scene.Image) uintptr) *scene
 				tex = image(img)
 			}
 			if tex == 0 {
+				if b.rp.recording {
+					b.rp.hasNonReplayable = true
+				}
 				continue
+			}
+			if b.rp.recording && len(b.rp.imageChecks) > 0 && b.rp.imageChecks[len(b.rp.imageChecks)-1].opIdx == int32(i) {
+				b.rp.imageChecks[len(b.rp.imageChecks)-1].tex = tex
 			}
 			gray, nearest := float32(0), float32(0)
 			if op.Grayscale {

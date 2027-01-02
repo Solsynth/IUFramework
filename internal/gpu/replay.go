@@ -109,6 +109,16 @@ type frameKey struct {
 }
 
 // replay is what Build keeps of a frame to replay it in the next.
+// imageCheck tracks a static OpImage recorded in the previous frame so
+// tryPatch can verify its backing image and texture pointer remain unchanged.
+type imageCheck struct {
+	opIdx int32
+	id    uint64
+	ver   uint64
+	w, h  int
+	tex   uintptr
+}
+
 type replay struct {
 	// recording says Build keeps what it built (a Differ is set), valid
 	// that it may replay the last frame's ops in this one.
@@ -137,6 +147,7 @@ type replay struct {
 	reshaped, lastReshaped []uint8
 	// In-place patch metadata recorded during Build/planCull for tryPatch.
 	hasNonReplayable, hasClips, lastFolded bool
+	imageChecks                            []imageCheck
 	replayableCount                        int
 	haveOccluder                           bool
 	afterOcc                               []Scissor
@@ -223,6 +234,7 @@ func (b *Builder) startReplay(s *scene.Scene) {
 	rp.lastPlanClips, rp.planClips = rp.planClips, rp.lastPlanClips[:0]
 	rp.lastReshaped, rp.reshaped = rp.reshaped, rp.lastReshaped[:0]
 	rp.hasNonReplayable, rp.hasClips, rp.replayableCount = false, false, 0
+	rp.imageChecks = rp.imageChecks[:0]
 	rp.haveOccluder = false
 }
 
@@ -522,6 +534,33 @@ func setPatchClip(c *clip, ctx clipCtx) {
 	*c = clip{rect: ctx.rect, radii: ctx.radii, scissor: ctx.scissor}
 }
 
+// imagesUnchanged reports whether every static OpImage recorded in the
+// previous frame is still present at the same op index with identical image
+// identity, version, size and resolved GPU texture handle.
+func (b *Builder) imagesUnchanged(s *scene.Scene) bool {
+	if b.imageTexture == nil {
+		return false
+	}
+	for _, ic := range b.rp.imageChecks {
+		idx := int(ic.opIdx)
+		if idx < 0 || idx >= len(s.Ops) {
+			return false
+		}
+		op := &s.Ops[idx]
+		if op.Kind != scene.OpImage {
+			return false
+		}
+		img := s.ImageOf(op)
+		if img == nil || img.ID() != ic.id || img.Version() != ic.ver || img.W != ic.w || img.H != ic.h {
+			return false
+		}
+		if b.imageTexture(img) != ic.tex {
+			return false
+		}
+	}
+	return true
+}
+
 // tryPatch updates b.Instances and b.Batches in place when the Differ found
 // that s matches the previously built scene in order with 0 or at most 32
 // replayable ops changed, avoiding markEnclosing, planCull, and full instance
@@ -531,6 +570,9 @@ func setPatchClip(c *clip, ctx clipCtx) {
 func (b *Builder) tryPatch(s *scene.Scene, folded bool) bool {
 	rp := &b.rp
 	if b.Differ == nil || b.NoReplay || !rp.builtWithDiffer || rp.hasNonReplayable {
+		return false
+	}
+	if len(rp.imageChecks) > 0 && !b.imagesUnchanged(s) {
 		return false
 	}
 	diffs, remembers := b.Differ.Counts()
