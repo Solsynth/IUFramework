@@ -1,6 +1,10 @@
-# Comparison with GPUI, nsh, zgui and Rune
+# Comparison with MyGo, Flutter, GPUI, nsh, zgui and Rune
 
-The same small apps written with IUF's native UI, [GPUI](https://www.gpui.rs),
+The same small apps written with IUF's native UI, [MyGo](https://github.com/egoist/mygo)
+(the upstream project IUF is forked from: `benchmarks/mygo` is a Go module of
+its own that requires `github.com/egoist/mygo`),
+[Flutter](https://flutter.dev) (macOS desktop, `benchmarks/flutter`),
+[GPUI](https://www.gpui.rs),
 [nsh](https://github.com/longbridge/nsh) (native AppKit backend, pure Rust
 without JS), [zgui](https://github.com/zortax/zgui) and
 [Rune](https://github.com/anomalyco/rune), each through the usual
@@ -11,9 +15,12 @@ way of its framework. The website's
 go run ./benchmarks/run --out benchmarks/results.json   # opens windows for about 15 minutes
 ```
 
-Run it on a Mac with a real display and GPU, and commit the file.
+Run it on a Mac with a real display and GPU, Go, Rust (`cargo`), Xcode and
+Flutter (macOS desktop) installed, and commit the file.
 `.github/workflows/comparison.yml` only checks that the apps still build and
 run: GitHub's runners are virtual machines, whose results would not compare.
+`benchmarks/run` skips Flutter's app on other systems, which have no macOS
+runner; `-only` selects the frameworks to measure.
 
 ## Scenes
 
@@ -56,8 +63,10 @@ medians. CPU per frame has moved by as much as a third between full runs of
 the same build, more than the range of one run shows, for reasons not found:
 compare runs before reading much into a small gap. The first 120 frames of a
 run are not measured. **Binary size** is
-that of a release build: for IUF as `iuf build` compiles it, and for the
-others with fat LTO, one codegen unit and symbols stripped.
+that of a release build: for IUF as `iuf build` compiles it, for MyGo as
+`mygo build` does, for Flutter its whole `.app` bundle (the frameworks it
+ships included), and for the Rust apps with fat LTO, one codegen unit and
+symbols stripped.
 
 # Dashboard comparison (gui-bench)
 

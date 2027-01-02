@@ -1,9 +1,10 @@
 name: Comparison
 
-# Checks that the apps written with IUF, GPUI, nsh, zgui and Rune (benchmarks/README.md)
-# still build and run, on changes to them or when started by hand. The website
-# shows benchmarks/results.json, from a real Mac: this runner's virtual GPU
-# and display would not compare with it, so its results stay an artifact.
+# Checks that the apps written with IUF, MyGo, Flutter, GPUI, nsh, zgui and Rune
+# (benchmarks/README.md) still build and run, on changes to them or when started
+# by hand. The website shows benchmarks/results.json, from a real Mac: this
+# runner's virtual GPU and display would not compare with it, so its results
+# stay an artifact.
 on:
   pull_request:
     paths:
@@ -33,6 +34,12 @@ jobs:
       # GPUI's build compiles its Metal shaders.
       - name: Install the Metal toolchain
         run: xcrun -f metal || xcodebuild -downloadComponent MetalToolchain
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.4'
+          cache: true
       - uses: actions/cache@v5
         with:
           path: |

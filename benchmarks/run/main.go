@@ -11,6 +11,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"os/exec"
@@ -25,7 +26,7 @@ import (
 
 // frameworks are measured in this order within each round, so that a machine
 // slowing down over a run weighs on them alike.
-var frameworks = []string{"iuf", "gpui", "nsh", "zgui", "rune"}
+var frameworks = []string{"iuf", "mygo", "flutter", "gpui", "nsh", "zgui", "rune"}
 
 // scenes that draw every frame, as opposed to the counter.
 var animated = []string{"list", "grid", "document"}
@@ -95,7 +96,11 @@ func main() {
 		}
 	} else if runtime.GOOS == "windows" {
 		// nsh currently only depends on nsh-platform-macos.
-		selected = []string{"iuf", "gpui", "zgui", "rune"}
+		selected = []string{"iuf", "mygo", "gpui", "zgui", "rune"}
+	}
+	if runtime.GOOS != "darwin" {
+		// The Flutter app has only its macOS runner.
+		selected = slices.DeleteFunc(slices.Clone(selected), func(f string) bool { return f == "flutter" })
 	}
 
 	root, err := moduleRoot()
@@ -124,12 +129,12 @@ func main() {
 		if err != nil {
 			log.Fatalf("building %s: %v", f, err)
 		}
-		info, err := os.Stat(path)
+		size, err := sizeOf(f, path)
 		if err != nil {
 			log.Fatal(err)
 		}
 		paths[f] = path
-		res.Frameworks[f] = &App{Size: uint64(info.Size()), Scenes: map[string]map[string]Series{}}
+		res.Frameworks[f] = &App{Size: size, Scenes: map[string]map[string]Series{}}
 	}
 
 	// The system checks a program the first time it starts, and its pages are
@@ -205,8 +210,9 @@ func moduleRoot() (string, error) {
 	return filepath.Dir(strings.TrimSpace(string(b))), nil
 }
 
-// build compiles a framework's app as it ships: IUF's as iuf build and
-// scripts/bench.ts do, the others with the profile in their Cargo.toml.
+// build compiles a framework's app as it ships: IUF's and MyGo's as their
+// commands do, Flutter's as flutter build does, the others with the profile
+// in their Cargo.toml.
 func build(root, bin, f string) (string, error) {
 	ext := ""
 	if runtime.GOOS == "windows" {
@@ -214,21 +220,36 @@ func build(root, bin, f string) (string, error) {
 	}
 	path := filepath.Join(bin, f+ext)
 	var cmd *exec.Cmd
-	if f == "iuf" {
+	var built string
+	switch f {
+	case "iuf":
 		cmd = exec.Command("go", "build", "-trimpath", "-tags", "iuf_noinspector",
 			"-ldflags", "-s -w -X src.solsynth.dev/islandui/iuf/internal/core.production=1", "-o", path, "./benchmarks/iuf")
 		cmd.Dir = root
-	} else {
+	case "mygo":
+		// Its own module, which requires MyGo from upstream.
+		cmd = exec.Command("go", "build", "-trimpath", "-tags", "mygo_noinspector",
+			"-ldflags", "-s -w -X github.com/egoist/mygo.production=1", "-o", path, ".")
+		cmd.Dir = filepath.Join(root, "benchmarks", "mygo")
+	case "flutter":
+		cmd = exec.Command("flutter", "build", "macos", "--release")
+		cmd.Dir = filepath.Join(root, "benchmarks", "flutter")
+		built = filepath.Join(cmd.Dir, "build", "macos", "Build", "Products", "Release", "bench_flutter.app", "Contents", "MacOS", "bench_flutter")
+	default:
 		cmd = exec.Command("cargo", "build", "--release", "--locked")
 		cmd.Dir = filepath.Join(root, "benchmarks", f)
+		built = filepath.Join(cmd.Dir, "target", "release", "bench-"+f+ext)
 	}
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return "", err
 	}
-	if f != "iuf" {
-		dir := filepath.Join(root, "benchmarks", f, "target", "release", "bench-"+f+ext)
-		b, err := os.ReadFile(dir)
+	if built != "" {
+		if f == "flutter" {
+			// Its app bundle holds the frameworks the executable loads.
+			return built, nil
+		}
+		b, err := os.ReadFile(built)
 		if err != nil {
 			return "", err
 		}
@@ -237,6 +258,41 @@ func build(root, bin, f string) (string, error) {
 		}
 	}
 	return path, nil
+}
+
+// sizeOf is the size of a release build: the binary as built, except for
+// Flutter, whose frameworks ship inside its .app bundle.
+func sizeOf(f, path string) (uint64, error) {
+	if f != "flutter" {
+		info, err := os.Stat(path)
+		if err != nil {
+			return 0, err
+		}
+		return uint64(info.Size()), nil
+	}
+	app := path
+	for !strings.HasSuffix(app, ".app") {
+		parent := filepath.Dir(app)
+		if parent == app {
+			return 0, fmt.Errorf("no .app bundle for %s", path)
+		}
+		app = parent
+	}
+	var size int64
+	err := filepath.WalkDir(app, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type().IsRegular() {
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			size += info.Size()
+		}
+		return nil
+	})
+	return uint64(size), err
 }
 
 // process is a running app, with the lines it says.
@@ -411,9 +467,25 @@ func versions(root string, selected []string) map[string]string {
 	if rv := strings.Fields(output(root, "rustc", "--version")); len(rv) >= 2 {
 		v["rustc"] = rv[1]
 	}
-	if b, err := os.ReadFile(filepath.Join(root, "iuf.go")); err == nil {
+	if b, err := os.ReadFile(filepath.Join(root, "internal", "core", "iuf.go")); err == nil {
 		if m := regexp.MustCompile(`const Version = "([^"]+)"`).FindSubmatch(b); m != nil {
 			v["iuf"] = string(m[1])
+		}
+	}
+	if slices.Contains(selected, "mygo") {
+		b, err := os.ReadFile(filepath.Join(root, "benchmarks", "mygo", "go.mod"))
+		if err != nil {
+			log.Fatal(err)
+		}
+		m := regexp.MustCompile(`github.com/egoist/mygo (v\S+)`).FindSubmatch(b)
+		if m == nil {
+			log.Fatal("no github.com/egoist/mygo in benchmarks/mygo/go.mod")
+		}
+		v["mygo"] = string(m[1])
+	}
+	if slices.Contains(selected, "flutter") {
+		if m := regexp.MustCompile(`(?m)^Flutter (\S+)`).FindStringSubmatch(output(root, "flutter", "--version")); m != nil {
+			v["flutter"] = m[1]
 		}
 	}
 	crates := map[string]string{"gpui": "gpui", "nsh": "nsh-core", "zgui": "zgui", "rune": "rune"}
