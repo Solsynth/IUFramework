@@ -356,6 +356,10 @@ type IOS struct {
 	// built with Xcode, which the app carries in PlugIns/, each signed
 	// with its own provisioning profile before the app.
 	Extensions []IOSExtension `json:"extensions"`
+	// WatchApp is a prebuilt watchOS app, such as the SwiftUI watch app
+	// built for Solian, which the app carries in Watch/ and signs with
+	// its own provisioning profile before the app.
+	WatchApp *IOSExtension `json:"watchApp"`
 }
 
 // IOSExtension is a prebuilt app extension of the iOS app.
@@ -804,6 +808,9 @@ func (c *Config) validateMobile() error {
 			return fmt.Errorf("ios.extensions[%d].path: another extension is %s, which PlugIns/ holds one of", i, name)
 		}
 		names[name] = true
+	}
+	if w := c.IOS.WatchApp; w != nil && !strings.HasSuffix(strings.TrimRight(w.Path, `/\`), ".app") {
+		return fmt.Errorf("ios.watchApp.path: %q is not a watch app, as build/SolianWatch.app", w.Path)
 	}
 	for _, l := range c.Android.AppLinks {
 		h, path, ok := strings.Cut(l, "/")

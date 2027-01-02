@@ -395,3 +395,66 @@ func mustRead(t *testing.T, path string) []byte {
 	}
 	return data
 }
+
+func TestIOSWatchAppConfig(t *testing.T) {
+	for config, want := range map[string]string{
+		`{"ios": {"watchApp": {"path": "build/SolianWatch"}}}`: "not a watch app",
+		`{"ios": {"watchApp": {"path": ""}}}`:                  "not a watch app",
+	} {
+		dir := t.TempDir()
+		writeBytes(t, filepath.Join(dir, jsonConfig), []byte(config))
+		if _, err := loadConfig(dir); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", config, err)
+		}
+	}
+	dir := t.TempDir()
+	writeBytes(t, filepath.Join(dir, jsonConfig), []byte(`{"identifier": "com.example.app", "ios": {"watchApp": {
+		"path": "build/SolianWatch.app", "provisioningProfile": "Watch App Store"}}}`))
+	c, err := loadConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.IOS.WatchApp == nil || c.IOS.WatchApp.ProvisioningProfile != "Watch App Store" {
+		t.Errorf("%+v", c.IOS.WatchApp)
+	}
+}
+
+func TestEmbedWatchApp(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "build", "SolianWatch.app")
+	writeBytes(t, filepath.Join(src, "Info.plist"), []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.example.app.watchkitapp</string>
+<key>WKCompanionAppBundleIdentifier</key><string>com.example.app</string>
+</dict></plist>`))
+	writeBytes(t, filepath.Join(src, "SolianWatchApp"), []byte("watch binary"))
+	os.Chmod(filepath.Join(src, "SolianWatchApp"), 0o755)
+	c := &Config{root: dir, Identifier: "com.example.app", IOS: IOS{WatchApp: &IOSExtension{Path: "build/SolianWatch.app"}}}
+	dc := *c
+	dc.Identifier = "com.example.app.dev"
+	exts, err := iosExtensions(c, &dc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(exts) != 1 || !exts[0].watch() || exts[0].id != "com.example.app.dev.watchkitapp" {
+		t.Fatalf("extensions = %+v", exts)
+	}
+	bundle := filepath.Join(dir, "App.app")
+	writeBytes(t, filepath.Join(bundle, "App"), []byte("app"))
+	if err := embedExtensions(bundle, exts); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(bundle, "Watch", "SolianWatch.app")
+	if _, err := os.Stat(filepath.Join(dst, "SolianWatchApp")); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(filepath.Join(bundle, "PlugIns", "SolianWatch.app")); !os.IsNotExist(err) {
+		t.Error("watch app was put in PlugIns")
+	}
+	info := string(mustRead(t, filepath.Join(dst, "Info.plist")))
+	if !strings.Contains(info, "<string>com.example.app.dev.watchkitapp</string>") ||
+		!strings.Contains(info, "<string>com.example.app.dev</string>") {
+		t.Errorf("watch Info.plist = %s", info)
+	}
+}

@@ -145,6 +145,28 @@ on a device signs them with development profiles, and the development app,
 `com.example.vpn.dev.tunnel`: derive the extension's identifier in the app's
 code from `Bundle.main.bundleIdentifier`.
 
+## Watch app
+
+A watchOS app is built apart, as a SwiftUI watch app (`WKApplication`), and
+named in `ios.watchApp`:
+
+```json
+{
+  "identifier": "com.example.app",
+  "ios": {
+    "watchApp": { "path": "build/SolianWatch.app", "provisioningProfile": "Watch App Store" }
+  }
+}
+```
+
+The CLI copies it into the app's `Watch/` directory, updates its
+`WKCompanionAppBundleIdentifier` for the app (including the development app's
+identifier), and signs it before the app with its own profile and entitlement
+capabilities. Its bundle identifier must end in `.watchkitapp`; the installed
+profile is chosen by that identifier and `ios.distribution`, as with an app
+extension. The profile must allow the watch app's capabilities, such as App
+Groups.
+
 ## Publishing
 
 `iuf publish` uploads what `iuf build` wrote for this version, or `--file`.

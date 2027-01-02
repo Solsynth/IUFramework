@@ -115,6 +115,8 @@ final class PushPlugin: IUFPlugin {
             } else {
                 opened.append(plain(info))
             }
+        default:
+            break
         }
     }
 }

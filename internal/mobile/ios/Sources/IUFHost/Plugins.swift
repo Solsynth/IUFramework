@@ -40,6 +40,9 @@ public enum ApplicationEvent {
     case pushMessage([AnyHashable: Any])
     /// The user tapped a push's notification.
     case pushOpened([AnyHashable: Any])
+    /// The system delivered a notification response: a tap, dismiss or one
+    /// of the notification's actions, including inline text replies.
+    case notificationResponse(UNNotificationResponse)
 }
 
 /// What plugins have of the host.

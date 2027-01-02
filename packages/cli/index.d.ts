@@ -421,6 +421,8 @@ export interface IOSConfig {
    * profile before the app.
    */
   extensions?: IOSExtension[];
+  /** A prebuilt watchOS app (`.app`) carried in `Watch/` and signed with its own provisioning profile. Its identifier must end in `.watchkitapp`. */
+  watchApp?: IOSExtension;
 }
 
 /** A prebuilt app extension of the iOS app. */

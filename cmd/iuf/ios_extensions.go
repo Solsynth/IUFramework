@@ -16,13 +16,23 @@ import (
 
 // iosExtension is an extension of ios.extensions, as the app carries it.
 type iosExtension struct {
-	src    string // the .appex
-	name   string // its directory in PlugIns
-	srcID  string // the identifier it was built with
-	id     string // its identifier in the app, which a development app's changes
-	config IOSExtension
-	prof   *profile // what signs it for devices
+	src      string // the .appex or .app
+	name     string // its directory in PlugIns or Watch
+	srcID    string // the identifier it was built with
+	id       string // its identifier in the app, which a development app's changes
+	embedDir string // PlugIns (default) or Watch
+	config   IOSExtension
+	prof     *profile // what signs it for devices
 }
+
+func (e *iosExtension) dir() string {
+	if e.embedDir != "" {
+		return e.embedDir
+	}
+	return "PlugIns"
+}
+
+func (e *iosExtension) watch() bool { return e.dir() == "Watch" }
 
 // iosExtensions reads the extensions of c's ios.extensions for the app dc
 // bundles, c's or its development app.
@@ -46,7 +56,30 @@ func iosExtensions(c, dc *Config) ([]*iosExtension, error) {
 		if err != nil {
 			return nil, fmt.Errorf("ios.extensions[%d]: %s: %v", i, e.Path, err)
 		}
-		out = append(out, &iosExtension{src: src, name: filepath.Base(src), srcID: info.CFBundleIdentifier, id: id, config: e})
+		out = append(out, &iosExtension{src: src, name: filepath.Base(src), srcID: info.CFBundleIdentifier, id: id, embedDir: "PlugIns", config: e})
+	}
+	if w := c.IOS.WatchApp; w != nil {
+		src := c.path(w.Path)
+		raw, err := os.ReadFile(filepath.Join(src, "Info.plist"))
+		if err != nil {
+			return nil, fmt.Errorf("ios.watchApp: %s is not a built watch app: %v", w.Path, err)
+		}
+		js, err := plistToJSON(raw)
+		if err != nil {
+			return nil, fmt.Errorf("ios.watchApp: %s's Info.plist: %v", w.Path, err)
+		}
+		var info struct{ CFBundleIdentifier string }
+		if err := json.Unmarshal(js, &info); err != nil {
+			return nil, fmt.Errorf("ios.watchApp: %s's Info.plist: %v", w.Path, err)
+		}
+		id, err := extensionIdentifier(c.Identifier, dc.Identifier, info.CFBundleIdentifier)
+		if err != nil {
+			return nil, fmt.Errorf("ios.watchApp: %s: %v", w.Path, err)
+		}
+		if !strings.HasSuffix(id, ".watchkitapp") {
+			return nil, fmt.Errorf("ios.watchApp: %s: its identifier %q must end in .watchkitapp", w.Path, info.CFBundleIdentifier)
+		}
+		out = append(out, &iosExtension{src: src, name: filepath.Base(src), srcID: info.CFBundleIdentifier, id: id, embedDir: "Watch", config: *w})
 	}
 	return out, nil
 }
@@ -68,7 +101,7 @@ func extensionIdentifier(identifier, appID, id string) (string, error) {
 // own profile, or leaves both out of an unsigned build.
 func embedExtensions(bundle string, exts []*iosExtension) error {
 	for _, e := range exts {
-		dst := filepath.Join(bundle, "PlugIns", e.name)
+		dst := filepath.Join(bundle, e.dir(), e.name)
 		if err := os.RemoveAll(dst); err != nil {
 			return err
 		}
@@ -85,6 +118,12 @@ func embedExtensions(bundle string, exts []*iosExtension) error {
 		}
 		if e.id != e.srcID {
 			if err := runQuiet("plutil", "-replace", "CFBundleIdentifier", "-string", e.id, filepath.Join(dst, "Info.plist")); err != nil {
+				return err
+			}
+		}
+		if e.watch() {
+			companion := strings.TrimSuffix(e.id, ".watchkitapp")
+			if err := runQuiet("plutil", "-replace", "WKCompanionAppBundleIdentifier", "-string", companion, filepath.Join(dst, "Info.plist")); err != nil {
 				return err
 			}
 		}
@@ -129,7 +168,7 @@ func (p *profile) extensionEntitlements(id string) map[string]any {
 // frameworks.
 func signExtensions(work, bundle string, exts []*iosExtension) error {
 	for _, e := range exts {
-		dir := filepath.Join(bundle, "PlugIns", e.name)
+		dir := filepath.Join(bundle, e.dir(), e.name)
 		data, err := os.ReadFile(e.prof.path)
 		if err != nil {
 			return err

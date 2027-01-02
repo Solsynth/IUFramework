@@ -647,6 +647,7 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler done: @escaping () -> Void) {
+        PluginHost.applicationEvent(.notificationResponse(response))
         let n = response.notification
         if n.request.trigger is UNPushNotificationTrigger {
             PluginHost.applicationEvent(.pushOpened(n.request.content.userInfo))

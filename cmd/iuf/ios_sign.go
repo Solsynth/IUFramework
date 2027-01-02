@@ -25,6 +25,18 @@ func signForSimulator(bundle string) error {
 			return err
 		}
 	}
+	watches, err := filepath.Glob(filepath.Join(bundle, "Watch", "*.app"))
+	if err != nil {
+		return err
+	}
+	for _, dir := range watches {
+		if err := signFrameworks(dir, "-"); err != nil {
+			return err
+		}
+		if err := iosCodesign("--force", "--sign", "-", dir); err != nil {
+			return err
+		}
+	}
 	return iosCodesign("--force", "--sign", "-", bundle)
 }
 
