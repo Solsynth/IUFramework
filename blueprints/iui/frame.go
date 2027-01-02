@@ -55,7 +55,8 @@ type FrameOptions struct {
 // Frame is the Solian-style window frame: a custom title bar over an icon
 // rail beside a rounded page panel. The rail folds away when Wide is false.
 // On phones and in browsers there is no window chrome to sit under, so the
-// title bar is left out and the page fills the top edge.
+// title bar is left out, the page fills the top edge and its panel stays
+// square to the display instead of rounding against a frame.
 func Frame(o FrameOptions) ui.Element {
 	wide := func() bool {
 		if o.Wide == nil {
@@ -120,10 +121,11 @@ func Frame(o FrameOptions) ui.Element {
 				s.Grow(1), s.MinWidth(0), s.Height(s.Fill),
 				s.Background(Base100),
 				s.Dynamic(func() s.Attr {
+					tl, tr, br, bl := panelCornerRadii(wide(), hasWindowChrome)
 					if wide() {
-						return s.Of(s.Radius(PageRadius, 0, 0, 0), s.Overflow(s.Clip))
+						return s.Of(s.Radius(tl, tr, br, bl), s.Overflow(s.Clip))
 					}
-					edge := s.Radius(PageRadius, PageRadius, 0, 0)
+					edge := s.Radius(tl, tr, br, bl)
 					top, bottom := insets()
 					if top <= 0 && bottom <= 0 {
 						return s.Of(edge, s.Overflow(s.Clip))
@@ -133,7 +135,7 @@ func Frame(o FrameOptions) ui.Element {
 						s.ClipInset(s.Inset{
 							Top:    -(top + 0.01),
 							Bottom: -(bottom + 0.01),
-							Radius: PageRadius,
+							Radius: tl,
 						}),
 					)
 				}),
@@ -157,6 +159,20 @@ func Frame(o FrameOptions) ui.Element {
 		})
 	})
 	return root
+}
+
+// panelCornerRadii returns the page panel's corner radii: the rail-side top
+// corner rounds against the rail while it shows; in a narrow window with
+// window chrome both top corners round against the frame. Phones and browsers
+// have no frame around the page, so their panel stays square to the display.
+func panelCornerRadii(wide, chrome bool) (tl, tr, br, bl float32) {
+	if wide {
+		return PageRadius, 0, 0, 0
+	}
+	if chrome {
+		return PageRadius, PageRadius, 0, 0
+	}
+	return 0, 0, 0, 0
 }
 
 // RailItem is one destination in a NavRail or BottomNav.
