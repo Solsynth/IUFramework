@@ -10,3 +10,6 @@ crate-type = ["cdylib"]
 livekit = { version = "0.15", features = ["native-tls"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 futures-util = "0.3"
+
+[patch.crates-io]
+webrtc-sys = { path = "vendor/webrtc-sys" }
