@@ -86,17 +86,17 @@ bun run build                              # build internal/bridge/bridge.js and
 bun run --cwd packages/cli binaries        # cross-compile the CLI into the iuf-cli platform packages
 go run ./cmd/iuf generate examples/todo   # regenerate an example's TypeScript client
 go run ./cmd/iuf dev examples/todo        # live reload (dev bundle in examples/todo/.iuf)
-go run ./cmd/iuf dev -web examples/counter-native   # native UI in the browser, with live reload
+go run ./cmd/iuf dev --web examples/counter-native   # native UI in the browser, with live reload
 go run ./cmd/iuf build examples/todo      # .app + .dmg in examples/todo/build
 go run ./cmd/iuf generate examples/native-module   # regenerate a native module, build its Swift package (macOS)
 go run ./cmd/iuf native check examples/native-module/modules/language   # a native module's problems, as file:line
-go run ./cmd/iuf build -platform web examples/counter-native   # a static site in examples/counter-native/dist/web
-go run ./cmd/iuf dev -platform ios examples/todo        # on the booted iOS simulator (Xcode)
-go run ./cmd/iuf dev -platform android examples/todo    # on the device or emulator adb reaches (SDK + NDK)
-go run ./cmd/iuf build -platform ios/simulator examples/counter-native   # an .app for the simulator (ios: a signed .ipa)
-go run ./cmd/iuf build -platform android examples/counter-native         # an .apk and an .aab
+go run ./cmd/iuf build --platform web examples/counter-native   # a static site in examples/counter-native/dist/web
+go run ./cmd/iuf dev --platform ios examples/todo        # on the booted iOS simulator (Xcode)
+go run ./cmd/iuf dev --platform android examples/todo    # on the device or emulator adb reaches (SDK + NDK)
+go run ./cmd/iuf build --platform ios/simulator examples/counter-native   # an .app for the simulator (ios: a signed .ipa)
+go run ./cmd/iuf build --platform android examples/counter-native         # an .apk and an .aab
 go generate ./internal/mobile/wire          # the messages of phones' backend and hosts: Go, Swift, Kotlin
-go run ./cmd/iuf dev -platform ios examples/mobile      # phones' gestures, widgets, plugins (ui/mobile)
+go run ./cmd/iuf dev --platform ios examples/mobile      # phones' gestures, widgets, plugins (ui/mobile)
 go run ./examples/gallery                  # the native UI toolkit's tour
 go run ./examples/code-editor              # the code editor and the diff viewer (ui/editor)
 go run ./examples/markdown-chat            # Markdown replies streaming in (ui/markdown)
@@ -111,7 +111,7 @@ go run ./cmd/iuf skills                  # the guides for agents the CLI serves 
 go run ./examples/sf-symbols               # the system's SF Symbols on macOS (plugins/sfsymbols)
 go run ./examples/screencapture            # a display or a window, taken and shown (plugins/screencapture)
 IUF_SCREENCAPTURE=1 go test -run TestDevice ./plugins/screencapture   # real captures: asks for Screen Recording on macOS, through the portals on Linux
-go run ./cmd/iuf native build -target host examples/rust-native  # build a package's Rust/Zig library for go run and go test (cargo)
+go run ./cmd/iuf native build --target host examples/rust-native  # build a package's Rust/Zig library for go run and go test (cargo)
 go run ./cmd/iuf native build ./pkg       # its libraries for every platform, into iuf-plugin.json, ready to publish
 go generate ./plugins/terminal             # build libghostty-vt for every platform (with Zig), write Ghostty's themes
 go generate ./internal/gpu/d3d11           # recompile the Direct3D shader (on Windows)
@@ -122,7 +122,7 @@ go generate ./internal/l10n                # IUF's own strings: their functions,
 go generate ./plugins/glass                # recompile the glass plugin's shaders (on macOS, on Windows, and on Linux to SPIR-V with glslangValidator)
 bun run --cwd website dev                  # the website, with docs/ at /docs (see website/README.md)
 bun scripts/bench.ts run [--e2e]           # benchmarks and app sizes, medians of 6 runs (CI: bench.yml, /measures)
-go run ./benchmarks/run -out benchmarks/results.json  # IUF, GPUI, GPUI Fast and egui on the same apps, for /benchmarks (opens windows, on a real Mac)
+go run ./benchmarks/run --out benchmarks/results.json  # IUF, GPUI, GPUI Fast and egui on the same apps, for /benchmarks (opens windows, on a real Mac)
 go run ./internal/idlemem app...           # apps' memory once idle, with their webviews' processes
 go run ./internal/inputlatency             # native UI's input-to-screen latency on macOS (opens windows)
 ```
@@ -151,7 +151,7 @@ Windows GUI tests need Windows with the WebView2 Runtime (a GitHub Actions
   `internal/nativegen/support.go` with `TestScaffoldBuilds` passing
   without warnings. The Rust and Zig glue (`rustsupport.go`,
   `zigsupport.go`) is checked by the roundtrip module built in each
-  language: `go run ./cmd/iuf native build -target host -lang <swift|rust|zig>
+  language: `go run ./cmd/iuf native build --target host --lang <swift|rust|zig>
   native/internal/roundtrip && go test ./native/internal/roundtrip`. On
   phones the same checks (`native/internal/roundtrip/check`) run in the app
   `native/internal/roundtrip/app`, with its Swift on the iOS simulator and
@@ -160,8 +160,8 @@ Windows GUI tests need Windows with the WebView2 Runtime (a GitHub Actions
   `TestKotlinUpToDate` checks the committed Kotlin.
 - Official plugins live in `plugins/<name>`: the Go package and its npm
   package (`@iuf-plugins/<name>`) side by side, released with
-  iuf-runtime's version. The updater plugin is Go only, its update
-  window drawn in native UI (no webview). The terminal plugin is Go
+  iuf-runtime's version. The express plugin (formerly updater) is Go only,
+  its update window for Solsynth Express drawn in native UI (no webview). The terminal plugin is Go
   only too, for native UI, with libghostty-vt loaded through purego. Its
   `native/` (a Zig package pinning Ghostty's commit) is a native library
   like any: `iuf-plugin.json` names its published builds (release assets
@@ -169,7 +169,7 @@ Windows GUI tests need Windows with the WebView2 Runtime (a GitHub Actions
   `go generate` publishes new ones (`iuf native build`, with Zig 0.16.0).
   The SQLite plugin's SQLite is a native module,
   `plugins/sqlite/internal/sqlitecore`: Zig on desktops, which `iuf
-  native build -target host` builds for its tests and `-upload`
+  native build --target host` builds for its tests and `--upload`
   publishes, Swift on iOS (linking `CSQLite.xcframework`, which
   `swift/build-xcframework.sh` builds on a Mac and the release
   `native-sqlitecore` holds) and Kotlin with C (CMake) on Android, all

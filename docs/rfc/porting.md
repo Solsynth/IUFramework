@@ -309,7 +309,7 @@ selection, right to left and the Glass page):
 
 - The updater plugin draws its window in native UI only (2026-12-03,
   done): `updater.Plugin` shows the native window `updater/native` drew
-  (now `nativewindow.go` and `notes.go` in package updater), and the web
+  (now `nativewindow.go` and `notes.go` in package express), and the web
   page window (`window.go`, `page.html`, its service) and the `native`
   package went. The bridge between the updater and its window,
   `internal/frontend`, stays.
@@ -318,7 +318,7 @@ selection, right to left and the Glass page):
 
 Ported, with their examples and tests: `plugins/terminal`
 (`examples/terminal`), `plugins/loading` (`examples/loading`),
-`plugins/sfsymbols` (`examples/sf-symbols`), `plugins/updater/native`,
+`plugins/sfsymbols` (`examples/sf-symbols`), `plugins/express`,
 `plugins/game` with `plugins/game/gamepad` (`examples/farm`).
 
 How they are built:
@@ -1041,7 +1041,7 @@ end-to-end test of automation through a window.
 ## iuf vet and iuf migrate-ui
 
 Ported: `iuf vet`'s checks of native UI for the 1.0 model
-(`internal/uivet`, on go/types, with `-json` as before): signal reads
+(`internal/uivet`, on go/types, with `--json` as before): signal reads
 in a body outside any binding, elements made outside a view, `Draw`
 reading signals, `ui.Current()` in a goroutine or `init`, writes while a
 binding runs or from a goroutine, signals made in a binding, unstable

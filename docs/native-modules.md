@@ -131,13 +131,13 @@ forget a method and the language's compiler names it.
 ## Create a module
 
 ```sh
-iuf native new [-lang <languages>] <module name>
+iuf native new [--lang <languages>] <module name>
 ```
 
 makes a module named `<module name>` in `modules/<module name>` of the app,
 or at the path you give instead of a name, such as `internal/<module name>`.
-`-lang` names the languages to implement it in, separated by commas:
-`swift` by default, `kotlin`, `rust`, `zig`. `-lang none` makes the Go side alone, to
+`--lang` names the languages to implement it in, separated by commas:
+`swift` by default, `kotlin`, `rust`, `zig`. `--lang none` makes the Go side alone, to
 agree on the interface first and implement it later.
 
 ```
@@ -542,8 +542,8 @@ returning a `*native.Buffer`, rather than taking one.
 ## Phones
 
 iPhones and Android phones build a module from its sources, with the app:
-`iuf dev` and `iuf build` for `-platform ios` build its Swift with
-`xcodebuild` into a framework of the app, and for `-platform android` add
+`iuf dev` and `iuf build` for `--platform ios` build its Swift with
+`xcodebuild` into a framework of the app, and for `--platform android` add
 its Kotlin to the app's Gradle build, one library per module. They never
 use published builds: iOS signs what it runs with the app, and an
 Android app's libraries are its own build. A module has no
@@ -1125,7 +1125,7 @@ must allow, such as App Groups, needs one that does
 
 Building a module needs its language's tools: for `swift/`, Xcode or its
 Command Line Tools, with Swift 6 (Xcode for iOS, and for both of a Mac's
-architectures at once, as `iuf native build` and `iuf build -platform
+architectures at once, as `iuf native build` and `iuf build --platform
 darwin/universal` build them); for `kotlin/`, what
 Android apps need already, the Android SDK and Gradle's JDK
 ([phones](mobile/README.md#what-you-need)), and CMake from the SDK Manager for
@@ -1161,17 +1161,17 @@ module builds, its step shows what the compiler is doing, as `[87/100]
 Compiling Language`.
 
 `go test` and `go run` run the implementation of the platform they run on
-once `iuf dev`, or `iuf native build -target host`, has built it;
+once `iuf dev`, or `iuf native build --target host`, has built it;
 they say to run it when the build is missing or older than the sources.
-`-lang` builds another of the module's languages instead, to test each:
+`--lang` builds another of the module's languages instead, to test each:
 
 ```sh
-iuf native build -target host -lang rust ./modules/language && go test ./modules/language
-iuf native build -target host -lang zig ./modules/language && go test ./modules/language
+iuf native build --target host --lang rust ./modules/language && go test ./modules/language
+iuf native build --target host --lang zig ./modules/language && go test ./modules/language
 ```
 
-On phones, the module runs in the app: `iuf dev -platform ios` and
-`-platform android` build it with the app and run it on the simulator,
+On phones, the module runs in the app: `iuf dev --platform ios` and
+`--platform android` build it with the app and run it on the simulator,
 emulator or device, where its logs show beside Go's. `go test` does not
 run there, so test the Go that uses the module through a fake of its
 interface, below, and the implementation in an app.
@@ -1210,7 +1210,7 @@ runner of GitHub Actions building a macOS app, use its published builds
 instead. `iuf native build` makes them:
 
 ```sh
-iuf native build -upload [module dir]
+iuf native build --upload [module dir]
 ```
 
 builds the implementation for macOS, Linux and Windows on amd64 and arm64,
@@ -1225,17 +1225,17 @@ they match the sources.
 It uploads with the [GitHub CLI](https://cli.github.com) to the module's
 own release, `native-<name>` (`native-adder`), of the repository of the
 module's git checkout, which it creates once, not as the latest release,
-or to the `-release` URL; every build of the module goes there. Each file is named after its SHA-256 and
+or to the `--release` URL; every build of the module goes there. Each file is named after its SHA-256 and
 never replaced, so the builds that older commits record stay
-downloadable. Without `-upload`, it writes the files into
+downloadable. Without `--upload`, it writes the files into
 `.iuf/native/release` of the Go module, for you to publish under
-`-release`.
+`--release`.
 
 The hash of the sources covers the files of the language's directory,
 with line endings as LF so that checkouts on every platform agree, and,
 for Swift, those of the native modules the module uses. A platform whose
 recorded build matches them is left alone, so publishing on every push
-uploads only what changed; `-force` builds it again. Publish each module
+uploads only what changed; `--force` builds it again. Publish each module
 the app uses: a module's Swift archive holds its own library, not those of
 the modules it uses.
 
@@ -1258,8 +1258,8 @@ off a Mac, are skipped, listed at the end, and left as they were in
   libraries need Apple's SDK: build them on a Mac.
 
 ```sh
-iuf native build -target darwin-arm64,darwin-amd64 -upload ./modules/language   # on a Mac
-iuf native build -target linux-amd64,linux-arm64,windows-amd64,windows-arm64 -upload ./modules/language
+iuf native build --target darwin-arm64,darwin-amd64 --upload ./modules/language   # on a Mac
+iuf native build --target linux-amd64,linux-arm64,windows-amd64,windows-arm64 --upload ./modules/language
 ```
 
 Linux libraries are linked against glibc 2.28 (by Zig, and by
@@ -1271,12 +1271,12 @@ libraries it builds.
 
 | Flag | |
 |---|---|
-| `-target` | the platforms, `GOOS-GOARCH` separated by commas, `all` (the default) or `host` |
-| `-lang` | builds modules in this language where they have it, rather than each platform's |
-| `-release` | the URL of the directory the files are published in (default: the library's `release`) |
-| `-out` | the directory of the files to publish (default: `.iuf/native/release` of the module) |
-| `-upload` | uploads the files to the GitHub release of `-release` |
-| `-force` | builds the platforms whose published files were built from the sources as they are too |
+| `--target` | the platforms, `GOOS-GOARCH` separated by commas, `all` (the default) or `host` |
+| `--lang` | builds modules in this language where they have it, rather than each platform's |
+| `--release` | the URL of the directory the files are published in (default: the library's `release`) |
+| `--out` | the directory of the files to publish (default: `.iuf/native/release` of the module) |
+| `--upload` | uploads the files to the GitHub release of `--release` |
+| `--force` | builds the platforms whose published files were built from the sources as they are too |
 
 ## Check and call a module
 
@@ -1284,17 +1284,17 @@ Two commands check a module without opening the app, for you and for
 agents:
 
 ```sh
-iuf native check [-lang <language>] [module dir]
+iuf native check [--lang <language>] [module dir]
 ```
 
 generates the module, builds its implementation for this machine (or in
-`-lang`) and vets the Go package, then lists every problem as
+`--lang`) and vets the Go package, then lists every problem as
 `file:line: message`, with what to change, such as `language.go:14: Tokens
 returns chan Token, which an implementation cannot return: return
 iter.Seq2[Token, error]`. It exits with status 1 when there are problems.
 
 ```sh
-iuf native call [-timeout <duration>] [module dir] <Interface>.<Method> [<arguments>]
+iuf native call [--timeout <duration>] [module dir] <Interface>.<Method> [<arguments>]
 ```
 
 makes the implementation of the interface, an entry point, calls one of its
@@ -1306,7 +1306,7 @@ stream:
 iuf native call modules/language Analyzer.DetectLanguage '{"text": "Bonjour"}'
 ```
 
-It takes no `ctx` argument: it makes a context, which `-timeout` limits.
+It takes no `ctx` argument: it makes a context, which `--timeout` limits.
 Callbacks print their calls.
 
 Every command of `iuf native` is in [the CLI's reference](cli.md#iuf-native).
@@ -1423,11 +1423,11 @@ func Add(a, b int32) (int32, error) {
 ```
 
 `iuf dev` and `iuf build` build it as they do modules, `iuf native
-build` builds it for `go test` (`-target host`) and publishes it, and a
+build` builds it for `go test` (`--target host`) and publishes it, and a
 `go:generate` line in the package builds it for tests:
 
 ```go
-//go:generate go tool iuf native build -target host .
+//go:generate go tool iuf native build --target host .
 ```
 
 `{"zig": "./zig"}` names a Zig package instead, whose library the CLI
@@ -1603,7 +1603,7 @@ the build, relative to the package's directory (they default to `go`): the
 CLI rebuilds the library when they change. It runs
 
 ```sh
-go run <go> -target <goos>-<goarch> -out <file>
+go run <go> --target <goos>-<goarch> --out <file>
 ```
 
 in the package's directory, takes the file the program writes and keeps it
@@ -1616,7 +1616,7 @@ the module cache download the published files instead. `build` and
 
 **release** is the URL of the directory the published files go into, as
 `https://github.com/<owner>/<repo>/releases/download/<tag>` for a GitHub
-release, which `-release` sets and later runs reuse. Apps never read it:
+release, which `--release` sets and later runs reuse. Apps never read it:
 each file has its full `url`.
 
 **files** are the published builds, by `GOOS-GOARCH` (`darwin-arm64`,

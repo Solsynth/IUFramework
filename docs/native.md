@@ -720,7 +720,7 @@ resolver, which reads GNOME's settings, or KDE's through libproxy.
 Go's `http.DefaultClient` reads only `HTTP_PROXY`, `HTTPS_PROXY` and
 `NO_PROXY`. Package `netproxy` makes Go's requests follow the system's
 settings as the pages do, and IUF's own requests use it: those of the
-[updater](updates.md) and, unless their options name a client, of the
+[express](plugins/express.md) plugin's and [updater](updates.md)'s, and, unless their options name a client, of the
 [fetch](plugins/fetch.md) and [websocket](plugins/websocket.md) plugins.
 Your own clients opt in with its transport:
 
@@ -816,7 +816,7 @@ apps of the same user: macOS asks the user before another app reads them,
 and before a rebuilt app does when it is not signed with the same
 identity, while Linux and Windows let them read. `iuf dev` signs every
 build with the user's Apple Development identity, so "Always Allow" lasts
-across rebuilds; apps signed ad hoc, as without one, with `-sign -` or with
+across rebuilds; apps signed ad hoc, as without one, with `--sign -` or with
 `go run`, are asked again after each build.
 
 ### Secrets for this device and its user
@@ -872,7 +872,7 @@ On macOS the data protection keychain needs the app signed with a
 keychain access group that its provisioning profile grants: a
 `keychain-access-groups` entitlement of `<team ID>.<identifier>` in
 `macos.entitlements` and the profile in `macos.provisioningProfile`
-(`iuf dev -sign <identity>` signs with them too, for an identifier the
+(`iuf dev --sign <identity>` signs with them too, for an identifier the
 profile grants).
 An app without it, as with `go run`, `iuf dev` without a profile or an ad
 hoc signature, gets `errors.ErrUnsupported` from such a `Set`, rather than

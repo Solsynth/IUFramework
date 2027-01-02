@@ -64,7 +64,7 @@ the fields of [the frontend](#development-and-the-frontend).
 | `tsxEntry` | `App.tsx` | the entry module of a TSX app (`dialect/tsx`), relative to the project; `iuf dev` compiles it and hot reloads TSX changes without restarting the app |
 | `bindings` | `frontend/src/iuf.ts` when `frontend/package.json` depends on `iuf-runtime`, else `src/iuf.ts` when package.json at the root does, else `iuf.ts` when the configuration has a frontend (`devUrl`, `devCommand`, `buildCommand` or `frontendDist`); none for an app without one, such as one of [native UI](ui/README.md) | where `iuf generate` writes the TypeScript client |
 | `out` | `dist` | where `iuf build` writes the builds, one directory per platform |
-| `webBasePath` | relative URLs | the directory serving the browser app, as `/` or `/app/`, for [path routing](ui/navigation.md#browser-history) with `iuf dev -web` and `iuf build -platform web` |
+| `webBasePath` | relative URLs | the directory serving the browser app, as `/` or `/app/`, for [path routing](ui/navigation.md#browser-history) with `iuf dev --web` and `iuf build --platform web` |
 
 See [the frontend](frontend.md#how-pages-load) for how they fit together.
 New projects set `out` to `build`, apart from Vite's `dist`.
@@ -100,8 +100,9 @@ The catalogs of the app's messages, a JSON file per language; see
 
 ## updates
 
-Signed [auto-updates](updates.md). `publicKey` and one of `github` and
-`url` are required.
+Signed [auto-updates](updates.md), and [Solsynth Express](plugins/express.md)
+distribution. `publicKey` and one of `github`, `url` and `express` are
+required.
 
 | Field | Default | |
 |---|---|---|
@@ -109,9 +110,10 @@ Signed [auto-updates](updates.md). `publicKey` and one of `github` and
 | `github` | | a public repository, `owner/name`, whose releases hold the updates |
 | `tagPrefix` | `v` | what precedes the version in release tags; another prefix, such as `desktop-v`, makes apps find the newest release tagged with it rather than the repository's latest |
 | `url` | | instead of `github`, the HTTPS URL of a directory holding the updates |
-| `s3` | | the bucket that serves `url`, which `iuf build -upload` uploads to: `bucket`, and optionally `prefix`, its directory, `region` (default: `AWS_REGION`, else `us-east-1`), `endpoint`, of a compatible service such as Cloudflare R2, and `pathStyle` (see [publishing to S3](updates.md#publishing-to-s3)) |
+| `s3` | | the bucket that serves `url`, which `iuf build --upload` uploads to: `bucket`, and optionally `prefix`, its directory, `region` (default `AWS_REGION`, else `us-east-1`), `endpoint`, of a compatible service such as Cloudflare R2, and `pathStyle` (see [publishing to S3](updates.md#publishing-to-s3)) |
+| `express` | | the Solsynth Express product the update archives are published to with `iuf publish --platform express`: `baseUrl`, the distribution API base URL, `product`, its ID, and `channel` (default `stable`; `rolling` publishes each release as its artifacts arrive). With it, `github` and `url` may be left out: no update manifests or delta updates are written, and the archives are checked by their SHA-256 in the Express release |
 | `privateKey` | | the path of `iuf-update.key`, for `iuf build`; the `IUF_UPDATER_PRIVATE_KEY` environment variable, holding the key, takes precedence |
-| `publicKeys` | | [post-quantum public keys](updates.md#post-quantum-signatures) by algorithm, such as `ml-dsa-65`, from `iuf keygen -algorithm`: updates are signed with each too, and apps install only updates each signed |
+| `publicKeys` | | [post-quantum public keys](updates.md#post-quantum-signatures) by algorithm, such as `ml-dsa-65`, from `iuf keygen --algorithm`: updates are signed with each too, and apps install only updates each signed |
 | `privateKeys` | | the paths of their secret keys, by algorithm; `IUF_UPDATER_PRIVATE_KEY_<ALGORITHM>`, as `IUF_UPDATER_PRIVATE_KEY_ML_DSA_65`, takes precedence |
 | `changelog` | `CHANGELOG.md` when it exists | a Markdown file whose `## <version>` section becomes the release notes |
 | `deltas` | `3` | how many earlier versions get a [delta update](updates.md#delta-updates); `0` for none |
@@ -244,7 +246,7 @@ reloads the app when the file changes, but not when files it imports do.
 ## iuf.json
 
 The configuration can be JSON instead, in `iuf.json`, which needs no
-JavaScript runtime to read; `iuf init -template native` makes one:
+JavaScript runtime to read; `iuf init --template native` makes one:
 
 ```json
 {

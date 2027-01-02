@@ -1,4 +1,4 @@
-package updater
+package express
 
 import (
 	"context"
@@ -9,18 +9,18 @@ import (
 	"sync"
 
 	"src.solsynth.dev/islandui/iuf"
-	"src.solsynth.dev/islandui/iuf/plugins/updater/internal/frontend"
-	"src.solsynth.dev/islandui/iuf/plugins/updater/internal/markdown"
+	"src.solsynth.dev/islandui/iuf/plugins/express/internal/frontend"
+	"src.solsynth.dev/islandui/iuf/plugins/express/internal/markdown"
 )
 
 // session is a check for updates and what follows it: the update window,
 // the download, the offer to relaunch. The window shows the session's
 // current view, which the session keeps up to date even while the window
 // is not shown, so that it can show at any point. It is the
-// frontend.Session of the window, which the updater's open function
+// frontend.Session of the window, which the plugin's open function
 // creates.
 type session struct {
-	u *updater
+	u *manager
 	// t are the texts of the window, in the language the app showed when
 	// the check began: a window keeps its language while it is open.
 	t *text
@@ -52,7 +52,7 @@ type session struct {
 	offering bool
 }
 
-func newSession(u *updater, t *text, user bool) *session {
+func newSession(u *manager, t *text, user bool) *session {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &session{
 		u: u, t: t, user: user, ctx: ctx, cancel: cancel,
@@ -172,7 +172,7 @@ func (s *session) Icon() []byte { return s.u.icon() }
 
 // icon returns the PNG image of the update window: Options.Icon, else
 // icon.png among the app's resources, or nil.
-func (u *updater) icon() []byte {
+func (u *manager) icon() []byte {
 	if u.opts.Icon != nil {
 		return u.opts.Icon
 	}
@@ -363,6 +363,15 @@ func (t *text) errorView(msg, detail string) view {
 func (t *text) availableView(r *release, automaticDownloads bool) view {
 	name := iuf.App.Name()
 	notes := markdown.Parse(r.notes)
+	buttons := []button{
+		{Action: actionSkip, Label: t.Skip, Aside: true},
+		{Action: actionLater, Label: t.RemindLater, Cancel: true},
+		{Action: actionInstall, Label: t.Install, Default: true},
+	}
+	if r.force {
+		// A forced update cannot be skipped or deferred.
+		buttons = []button{{Action: actionInstall, Label: t.Install, Default: true}}
+	}
 	return view{
 		Release:  len(notes) > 0,
 		Title:    fmt.Sprintf(t.Available, name),
@@ -370,11 +379,7 @@ func (t *text) availableView(r *release, automaticDownloads bool) view {
 		Notes:    notes,
 		Checkbox: true,
 		Checked:  automaticDownloads,
-		Buttons: []button{
-			{Action: actionSkip, Label: t.Skip, Aside: true},
-			{Action: actionLater, Label: t.RemindLater, Cancel: true},
-			{Action: actionInstall, Label: t.Install, Default: true},
-		},
+		Buttons:  buttons,
 	}
 }
 

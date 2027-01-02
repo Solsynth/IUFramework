@@ -22,6 +22,8 @@ func checkUpload(c *Config) error {
 		if _, err := newS3Client(u.S3); err != nil {
 			return err
 		}
+	case u != nil && u.Express != nil && u.GitHub == "":
+		return fmt.Errorf("-upload needs updates.github or updates.s3 in %s; updates.express publishes with iuf publish -platform express", c.configName())
 	case u == nil || u.GitHub == "":
 		return fmt.Errorf("-upload needs updates.github or updates.s3 in %s", c.configName())
 	}

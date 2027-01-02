@@ -164,8 +164,9 @@ components, from buttons to tables.
   and atomic transactions, without cgo.
 - [Watch](plugins/watch.md): changes to files, in the directories the app
   lets pages watch.
-- [Updater](plugins/updater.md): an update window in the manner of
-  Sparkle, which checks for updates and offers to install them.
+- [Express](plugins/express.md): an update window in the manner of
+  Sparkle, for apps distributed by Solsynth Express, which checks for
+  updates and offers to install them.
 - [Terminal](plugins/terminal.md): a terminal for native UI, which runs
   the shell or any program with Ghostty's terminal emulator.
 - [Media](plugins/media.md): metadata and JPEG thumbnails of local video

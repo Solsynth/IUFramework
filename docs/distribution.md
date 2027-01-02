@@ -25,10 +25,10 @@ It:
 
 ## Platforms
 
-`-platform` lists `GOOS/GOARCH` targets, by default the machine's own:
+`--platform` lists `GOOS/GOARCH` targets, by default the machine's own:
 
 ```sh
-iuf build -platform darwin/universal,windows/amd64,windows/arm64,linux/amd64,linux/arm64
+iuf build --platform darwin/universal,windows/amd64,windows/arm64,linux/amd64,linux/arm64
 ```
 
 `darwin/universal` combines arm64 and amd64 in one app. IUF needs no cgo,
@@ -49,9 +49,9 @@ when cross-compiling, set `CC` to a suitable cross compiler.
 | Windows | `My App.exe`, the files of the app, and the installer `my-app-setup-0.1.0-amd64.exe`, with [updates](updates.md) also [`install.ps1`](#install-scripts-for-macos-and-windows) |
 | Linux | `my-app`, `my-app.desktop`, `my-app.png`, `my-app.xml` for the file types the app defines, the files of the app, their archive `my-app-0.1.0-linux-amd64.tar.gz` with [`install.sh`](#the-install-script), and the packages of [`linux.formats`](#linux), by default all three: the Debian package `my-app_0.1.0_amd64.deb`, the RPM package `my-app-0.1.0-1.x86_64.rpm`, and a [`PKGBUILD`](#arch-linux) with the icons it installs, `my-app-256x256.png` and `my-app-512x512.png`; with `appimage` in `linux.formats`, also the [AppImage](#appimage) `my-app-0.1.0-linux-x86_64.AppImage` |
 
-Other flags: `-debug` keeps development features such as the inspector,
-`-skip-dmg`, `-skip-notarize` and `-skip-installer` (the Windows
-installer) skip those steps, `-sign` overrides the
+Other flags: `--debug` keeps development features such as the inspector,
+`--skip-dmg`, `--skip-notarize` and `--skip-installer` (the Windows
+installer) skip those steps, `--sign` overrides the
 signing identity of macOS, and `-o` the output directory. See
 [the CLI](cli.md#iuf-build).
 
@@ -201,7 +201,7 @@ resources/
 └── windows-amd64/bin/server.exe    Windows on x86-64
 ```
 
-They are named like the targets of `-platform`: a system, `darwin`,
+They are named like the targets of `--platform`: a system, `darwin`,
 `linux` or `windows`, for all of its apps, or a system and an
 architecture, as in `darwin-arm64` or `windows-amd64`, for one. An app
 ships the platform directories of its target merged with the other
@@ -472,9 +472,9 @@ The profile must match the signing certificate, bundle identifier and
 entitlements, including the application and team identifiers. IUF embeds
 it as supplied; it does not create profiles or derive entitlements from
 them. Apple validates their authorization when the app runs. A profile
-cannot be used with ad-hoc signing (`-sign -`). `dev` signs with an Apple
-Development identity, or ad hoc without one, unless it is given `-sign` (it
-does not use `macos.signingIdentity`), and with a profile but no `-sign` ad
+cannot be used with ad-hoc signing (`--sign -`). `dev` signs with an Apple
+Development identity, or ad hoc without one, unless it is given `--sign` (it
+does not use `macos.signingIdentity`), and with a profile but no `--sign` ad
 hoc; its app's
 identifier is `<identifier>.dev`, which the app's profile does not
 authorize: leave the profile and the restricted entitlements out of
@@ -492,7 +492,7 @@ export default defineConfig(({ command }) => ({
 }));
 ```
 
-or pass `-sign` and give `dev` a profile for `<identifier>.dev`. It
+or pass `--sign` and give `dev` a profile for `<identifier>.dev`. It
 watches the profile and rebuilds when it changes.
 
 Keep profiles out of version control and provide their paths through the
@@ -688,7 +688,7 @@ its SHA-256 and kept in `%LOCALAPPDATA%\iuf`. On macOS and
 Linux, install NSIS to make Windows installers (`brew install makensis`,
 `apt install nsis`); without it, `iuf build` skips the installer.
 
-`iuf build -skip-installer` makes no installer, and neither looks for
+`iuf build --skip-installer` makes no installer, and neither looks for
 NSIS nor downloads it: the build has the app's files to ship as you
 choose, and with [updates](updates.md) the update archive and manifest,
 which apps installed before keep updating from. It writes no `install.ps1`
@@ -919,7 +919,7 @@ The archive with [`install.sh`](#the-install-script) is always written:
 `install.sh` installs and [updates](updates.md) the app from it, and the
 PKGBUILD packages it. `formats: ["deb"]` writes the Debian package and
 the archive, and `formats: []` the archive alone. `SHA256SUMS` and
-`-upload` take only what the build wrote, and the build warns only about
+`--upload` take only what the build wrote, and the build warns only about
 the `depends` of the packages it writes.
 
 ```ts
@@ -994,7 +994,7 @@ the archive holds the original. Its fields come from the configuration:
 | `depends` | `gtk4>=1:4.6` and, unless `linux.webview` is `false`, `webkitgtk-6.0`, then `linux.depends.arch`, or when `linux.depends` is a list of Debian packages, the Arch Linux packages of those IUF knows, as `libnotify` of `libnotify4`; the build warns about a Debian package it knows no Arch Linux package for, and leaves it out |
 | `optdepends` | the packages the app recommends: those its own packages recommend, with the reason after a colon, and the system keyring |
 
-`-upload` leaves the PKGBUILD out: it packages the archive next to it, and
+`--upload` leaves the PKGBUILD out: it packages the archive next to it, and
 every architecture has its own. Copy it, with the icons, next to the
 archive downloaded from the release to package the release.
 
@@ -1025,7 +1025,7 @@ Without it, as with OpenSSL 1.1.1, it downloads nothing and says so; the
 archive can then be downloaded from the release and given to the script,
 which installs an archive it is given, or finds next to it, unchecked.
 
-`-upload` publishes it with the archives; with `updates.url`, publish it
+`--upload` publishes it with the archives; with `updates.url`, publish it
 next to the manifests. Next to the archive of its version, as in
 `build/linux-amd64/`, it installs that archive instead, and it installs
 the one it is given:
@@ -1096,7 +1096,7 @@ usual, from Settings > Apps.
 
 Builds with updates write `SHA256SUMS`, the SHA-256 of the installers,
 archives and scripts in the format of `sha256sum`, to the output
-directory, which `-upload` publishes with them, merging the lines of
+directory, which `--upload` publishes with them, merging the lines of
 earlier uploads of other platforms: those of the same GitHub release, or
 those of the `SHA256SUMS` that `updates.url` serves for `updates.s3`,
 without the files of earlier versions that the upload replaces. It names
@@ -1170,7 +1170,7 @@ Debian and RPM packages and PKGBUILD.
 
 ## Publishing
 
-With `updates.github` set in the configuration, `iuf build -upload` uploads the
+With `updates.github` set in the configuration, `iuf build --upload` uploads the
 disk images, installers, packages, Linux archives and install script, and
 update files to the GitHub release of the version, tagged `v1.2.0`,
 creating it as a draft. Review the draft and publish it. It needs the

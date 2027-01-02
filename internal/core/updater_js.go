@@ -17,6 +17,15 @@ import (
 // disabled.
 type UpdaterModule struct{}
 
+// Archive is a version of the app published outside the feed that
+// iuf.config.ts configures. Browsers do not update apps.
+type Archive struct {
+	Version string
+	Size    int64
+	SHA256  string
+	Open    func(ctx context.Context) (io.ReadCloser, error)
+}
+
 // Updater installs new versions of the app.
 var Updater = &UpdaterModule{}
 
@@ -35,6 +44,14 @@ type Update struct {
 
 // Enabled reports whether the app can update itself: not in browsers.
 func (u *UpdaterModule) Enabled() bool { return false }
+
+// Installable reports false: browsers do not update apps.
+func (u *UpdaterModule) Installable() bool { return false }
+
+// InstallArchive returns ErrUpdatesDisabled.
+func (u *UpdaterModule) InstallArchive(ctx context.Context, a Archive, progress func(downloaded, total int64)) error {
+	return ErrUpdatesDisabled
+}
 
 // Check returns ErrUpdatesDisabled.
 func (u *UpdaterModule) Check(ctx context.Context) (*Update, error) {

@@ -66,7 +66,7 @@ go generate ./plugins/media
 ```
 
 `go generate` writes `plugins/media/build/<goos>-<goarch>/` and
-`plugins/media/iuf-plugin.json`. Build every platform with `-targets
+`plugins/media/iuf-plugin.json`. Build every platform with `--targets
 all` (or a list as `ios-simulator-arm64`): desktop targets need
 [Zig](https://ziglang.org) (`zig cc` compiles FFmpeg for the target), iOS
 targets need Xcode, and Android targets need the Android NDK
@@ -75,14 +75,14 @@ targets need Xcode, and Android targets need the Android NDK
 headers instead of building one.
 
 ```sh
-go run ./plugins/media/internal/libbuild -targets all
+go run ./plugins/media/internal/libbuild --targets all
 gh release create libiufmedia-ffmpeg9.1 plugins/media/build/* --latest=false
 ```
 
 The manifest also names the builder as the library's `generator`
 (`"go": "./internal/libbuild"` with `sources` of `./native` and
 `./internal/libbuild`): in a checkout of IUF, `iuf dev` and `iuf build` run
-`go run ./internal/libbuild -target <goos>-<goarch> -out <file>` when no
+`go run ./internal/libbuild --target <goos>-<goarch> --out <file>` when no
 local build of the current sources is there, and put the result into the
 module's `.iuf/native`, so an app packages before a release exists.
 Packages of a released IUF download the published file of each platform

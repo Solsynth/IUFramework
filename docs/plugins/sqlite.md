@@ -196,10 +196,10 @@ from the Android SDK Manager.
 In this repository, the module is built from its sources, with Zig 0.16.0:
 
 ```sh
-go run ./cmd/iuf native build -target host plugins/sqlite/internal/sqlitecore
+go run ./cmd/iuf native build --target host plugins/sqlite/internal/sqlitecore
 ```
 
-The plugin's tests skip where it is not built. `iuf native build -upload`
+The plugin's tests skip where it is not built. `iuf native build --upload`
 publishes it for every platform (see
 [Publish a module](../native-modules.md#publish-a-module)).
 

@@ -35,6 +35,6 @@ Run once after editing `internal/rtccore/rtccore.go`:
 
 ```sh
 go run ./cmd/iuf native check ./plugins/webrtc/internal/rtccore
-go run ./cmd/iuf native build -target host ./plugins/webrtc/internal/rtccore
+go run ./cmd/iuf native build --target host ./plugins/webrtc/internal/rtccore
 go test ./plugins/webrtc/...
 ```

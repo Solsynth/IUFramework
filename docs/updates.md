@@ -94,7 +94,7 @@ update to this release too.
 
 Without a key, `iuf build` builds the apps and skips the update files,
 but for the Linux archives, which [`install.sh`](distribution.md#the-install-script)
-installs. `iuf build -upload` needs the key: it stops before building,
+installs. `iuf build --upload` needs the key: it stops before building,
 as a release without manifests is one that installed apps cannot update
 to.
 
@@ -112,7 +112,7 @@ and prereleases can include earlier previews.
 
 Publish the files where `updates` points to:
 
-- **GitHub**: `iuf build -upload` uploads them, with the installers, to a
+- **GitHub**: `iuf build --upload` uploads them, with the installers, to a
   draft release of the version. Publishing the release makes it the latest,
   which apps check: they read the manifests from
   `https://github.com/you/my-app/releases/latest/download/`. With a
@@ -120,12 +120,17 @@ Publish the files where `updates` points to:
   stays the other releases': publish it with
   `gh release edit desktop-v1.2.0 --draft=false --latest=false`, or untick
   "Set as the latest release", and apps find it by its tag.
-- **S3**: `iuf build -upload` uploads them, with the installers, to the
+- **S3**: `iuf build --upload` uploads them, with the installers, to the
   bucket of `updates.s3`; see [below](#publishing-to-s3).
 - **Your server**: upload the archives, deltas, AppImages and manifests to the `url`
   directory, with `install.sh`, `install.ps1` and `SHA256SUMS` (with the
   lines of every platform), and keep the files of earlier versions there. Upload the manifests last, so apps never see a manifest
   whose files are missing.
+- **Solsynth Express**: with `updates.express`, `iuf publish --platform express`
+  uploads the update archives to the product's release, checked by the
+  SHA-256 the server records, for apps whose updates come from the [express
+  plugin](plugins/express.md); see [publishing to Solsynth
+  Express](github-actions.md#publishing-to-solsynth-express).
 
 Each platform, such as `darwin-arm64`, `darwin-universal` or
 `windows-amd64`, has its own manifest, and a build only looks at its own.
@@ -177,7 +182,7 @@ export default defineConfig({
 });
 ```
 
-`iuf build -upload` then uploads the installers, archives, deltas and
+`iuf build --upload` then uploads the installers, archives, deltas and
 install script to it, and the manifests last, which publishes the update
 of each platform. It needs no other tool: the credentials come from
 `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and, for temporary ones,
@@ -231,10 +236,10 @@ the archive instead.
 Ed25519, which signs updates, falls to a large enough quantum computer.
 Every installed copy of your app trusts the key it was built with, and a
 new key reaches them only through updates, so add a post-quantum key well
-before then. Create one with `iuf keygen -algorithm`:
+before then. Create one with `iuf keygen --algorithm`:
 
 ```sh
-iuf keygen -algorithm ml-dsa-65
+iuf keygen --algorithm ml-dsa-65
 ```
 
 It writes `iuf-update-ml-dsa-65.key` and `.pub` beside the Ed25519 pair.
@@ -282,25 +287,31 @@ signature. Apps that use no post-quantum key link none of their code.
 
 ## The update window
 
-The [updater plugin](plugins/updater.md) gives an app the update window
-that Mac users know from Sparkle, on every platform: it checks for updates
+The [express plugin](plugins/express.md) gives an app distributed by
+Solsynth Express the update window that Mac users know from Sparkle, on
+every platform: it checks the product's releases on the distribution server
 in the background, shows the release notes of a new version and offers to
 install it, skip it or remind the user later.
 
 ```go
-import "src.solsynth.dev/islandui/iuf/plugins/updater"
+import "src.solsynth.dev/islandui/iuf/plugins/express"
 
-iuf.Use(updater.Plugin)
+iuf.Use(express.New(express.Options{
+	BaseURL: "https://api.solian.app/express",
+	Product: "00000000-0000-0000-0000-000000000000",
+}))
 ```
 
 Its page describes the "Check for Updates…" menu item, its options, the
 preferences it keeps and its languages. The window is drawn in native UI,
-so it shows the same in apps of web pages and of native UI.
+so it shows the same in apps of web pages and of native UI. The plugin
+installs the artifacts of Express releases, checked against the `sha256`
+the API reports and the archive's size.
 
 ## Your own update UI
 
-`iuf.Updater` is what the plugin is built on. Use it for an interface of
-your own, such as a banner in the app's page:
+`iuf.Updater` updates from the signed feed of `updates` in iuf.config.ts.
+Use it for an interface of your own, such as a banner in the app's page:
 
 ```go
 // UpdateProgress tells pages how far the download got.
@@ -393,15 +404,16 @@ func checkForUpdates(ctx context.Context) {
 
 An app behind a corporate proxy, with CA roots of its own, or with a
 `RoundTripper` that applies its own policy gives the updater its client
-with `updater.SetHTTPClient` of the updater plugin (`plugins/updater`),
-which apps without its window may call too. The feed of iuf.config.ts and the
-files it names are then fetched through it, the update window's and
-`Check` and `Install`'s alike:
+with `express.SetHTTPClient` of the express plugin (`plugins/express`),
+which apps without its window may call too. The Express distribution API
+and the artifacts it names, the feed of iuf.config.ts and the files it
+names are then fetched through it, the update window's and `Check` and
+`Install`'s alike:
 
 ```go
 transport := netproxy.Transport().Clone() // keeps the system's proxy
 transport.TLSClientConfig = &tls.Config{RootCAs: companyRoots}
-updater.SetHTTPClient(&http.Client{Transport: transport})
+express.SetHTTPClient(&http.Client{Transport: transport})
 ```
 
 - It applies to the requests that start after it, from any goroutine,
@@ -521,7 +533,7 @@ If your app shipped on Linux with IUF 0.x, publish its builds where
 system can run them:
 
 1. Give the new releases a feed of their own: a new `tagPrefix`, such as
-   `app-v`, or a new `url`. `iuf build -upload` creates releases with a
+   `app-v`, or a new `url`. `iuf build --upload` creates releases with a
    `tagPrefix` that don't become the repository's latest, which 0.x apps
    read. Point your install command at a release with the new prefix,
    such as `…/releases/download/app-v1.0.0/install.sh`, which installs

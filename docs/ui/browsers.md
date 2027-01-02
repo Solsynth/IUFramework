@@ -15,15 +15,15 @@ func main() {
 }
 ```
 
-`iuf dev -web` develops it in the browser: it compiles the app to
+`iuf dev --web` develops it in the browser: it compiles the app to
 WebAssembly, serves it at `http://localhost:5174`, opens it, and rebuilds it
-as you edit, which reloads the page. `iuf build -platform web` builds it
+as you edit, which reloads the page. `iuf build --platform web` builds it
 into `<out>/web`, a static site to serve from anywhere: `index.html`, Go's
 `wasm_exec.js` and the app's WebAssembly (see [the CLI](../cli.md#iuf-build)).
 
 ```sh
-iuf dev -web
-iuf build -platform web
+iuf dev --web
+iuf build --platform web
 ```
 
 Without the CLI, build it for `js/wasm`, with Go's loader of WebAssembly
@@ -106,7 +106,7 @@ tell what the browser did.
   the page hides (`visibilitychange`) or unloads (`pagehide`) and read as
   the app starts. Each tab has its own and closing the tab clears it; a
   reload the user asks for restores it too (as well as reloads of
-  `iuf dev -web`). Any script of the same origin can read
+  `iuf dev --web`). Any script of the same origin can read
   `sessionStorage`, so do not keep secrets in restored state.
 
 ## What does not

@@ -1,5 +1,5 @@
-// Package frontend is what the updater shares with the windows that show
-// its sessions, which package updater draws in native UI.
+// Package frontend is what the express plugin shares with the windows that
+// show its sessions, which package express draws in native UI.
 package frontend
 
 import (
@@ -7,7 +7,7 @@ import (
 	"sync"
 
 	"src.solsynth.dev/islandui/iuf"
-	"src.solsynth.dev/islandui/iuf/plugins/updater/internal/markdown"
+	"src.solsynth.dev/islandui/iuf/plugins/express/internal/markdown"
 )
 
 // Session is a check for updates and what follows it, as its window sees
@@ -46,8 +46,8 @@ type Session interface {
 // is ready to.
 type Open func(s Session)
 
-// Plugin returns the updater plugin with opts, an updater.Options, whose
-// windows open creates. Package updater sets it.
+// Plugin returns the express plugin with opts, an express.Options, whose
+// windows open creates. Package express sets it.
 var Plugin func(opts any, open Open) iuf.Plugin
 
 // Show shows win as Sparkle shows its update alert: in front, with the

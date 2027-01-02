@@ -47,7 +47,7 @@ which `iuf dev` and `iuf build` build with the app from its sources. The
 same module can be Swift on macOS, and Rust or Zig on other desktops:
 
 ```sh
-iuf native new -lang swift,kotlin torch
+iuf native new --lang swift,kotlin torch
 ```
 
 ```go

@@ -4,9 +4,9 @@ package updates
 
 import (
 	"src.solsynth.dev/islandui/iuf"
-	"src.solsynth.dev/islandui/iuf/plugins/updater"
+	"src.solsynth.dev/islandui/iuf/plugins/express"
 )
 
 func use() {
-	iuf.Use(updater.Plugin)
+	iuf.Use(express.Plugin)
 }

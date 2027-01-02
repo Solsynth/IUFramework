@@ -143,8 +143,8 @@ framework safely. Read it before changing anything under `internal/`.
 │                       per-platform binary packages
 ├── plugins/            official plugins, each a Go package and its npm
 │                       package (@iuf-plugins/<name>) side by side: fetch,
-│                       websocket, sqlite, watch; and Go only: updater, the
-│                       update window, drawn in native UI,
+│                       websocket, sqlite, watch; and Go only: express, the
+│                       update window for Solsynth Express, drawn in native UI,
 │                       terminal, a view of native UI running programs with
 │                       libghostty-vt, glass, game, what games need
 │                       beyond what apps do (game/gamepad), loading,
@@ -2124,8 +2124,10 @@ build` like iuf-runtime and released with the same version.
   calls numbered in order, since calls run on goroutines of their own and
   would otherwise race, and Go writes them in that order. Connections are
   keyed by window and a random id the page chooses.
-- **updater** is the update window, in the manner of Sparkle, built on
-  `iuf.Updater` alone. A *session* is a check and what follows it (the
+- **express** is the update window, in the manner of Sparkle, for apps
+  distributed by Solsynth Express: it checks the distribution API and
+  installs the release's artifact with `iuf.Updater.InstallArchive`, which
+  checks the size and SHA-256 digest the API reports. A *session* is a check and what follows it (the
   release notes, the download, the offer to relaunch): a goroutine that
   sets the session's *view* (title, message, progress, release notes,
   buttons) and waits for responses, whether or not the window shows, so
@@ -2150,7 +2152,7 @@ build` like iuf-runtime and released with the same version.
   A window sees its session through `internal/frontend`: the session
   creates it (`NewWindow`: its size, its menu, the session canceled when
   it closes), and the window shows the views (`Current`), answers
-  (`Respond`) and asks for a size (`Fit`). `updater.json` in `PathUserData` keeps the
+  (`Respond`) and asks for a size (`Fit`). `express.json` in `PathUserData` keeps the
   preferences, the skipped version and the time of the last check, and
   a change that alters them calls the functions of `OnChange` on the main
   thread, from a goroutine of its own so that no caller waits for the main
@@ -2843,7 +2845,7 @@ as in Tauri:
   with them, also when that happens before it was ready.
 - Updates (`updater.go`, `internal/update`, `cmd/iuf/updates.go`), in pure
   Go on every platform. `iuf keygen` creates an Ed25519 key pair, and
-  with `-algorithm` an ML-DSA or SLH-DSA one for `updates.publicKeys`,
+  with `--algorithm` an ML-DSA or SLH-DSA one for `updates.publicKeys`,
   whose signatures `internal/update/pq` makes and checks; only builds with
   such keys link it (the tag `iuf_updates_pq`, `updater_pq.go`); with
   `updates` in the configuration (the public key, and a GitHub repository or a base
@@ -2907,7 +2909,7 @@ as in Tauri:
   `os.Root`s, and fails on any file that does not match, then downloads
   the archive; the delta also names the versions it updates and makes.
   The tree made is the signed one byte for byte, so bundles keep their
-  code signature. `iuf build -upload` publishes to `updates.github` with
+  code signature. `iuf build --upload` publishes to `updates.github` with
   the `gh` CLI: it creates the release `<tagPrefix><version>` as a draft
   with the changelog section as notes, uploads installers, update
   archives and deltas, then the manifests, and leaves
@@ -2940,12 +2942,16 @@ as in Tauri:
   archive and deltas in place of `httpGet`. The configured feed is itself
   a source (`feedSource`), so parsing, sizes, signatures, staging and the
   swap are the same either way; `Enabled` still needs a build with
-  `updates`, for the public key. `httpGet` is `internal/updatehttp`'s
-  `Get`, which `updater_start.go` sets in builds with updates (the tag
-  `iuf_updates`) alone, so that other apps link no net/http: it requires
-  HTTPS, follows the system's proxy (`netproxy`) or the client of
-  `updater.SetHTTPClient` (`plugins/updater`), retries a transient failure
-  and gives up on headers or a body that stop arriving.
+  `updates`, for the public key. Apps that update through a distribution
+  server (`plugins/express`) call `Updater.InstallArchive` instead: it
+  downloads an `Archive` from the server and checks its size and SHA-256
+  digest rather than the update key, needing no `updates` in the build
+  (`Updater.Installable`). `httpGet` is `internal/updatehttp`'s `Get`, which
+  `updater_start.go` sets in builds with updates (the tag `iuf_updates`)
+  alone, so that other apps link no net/http: it requires HTTPS, follows
+  the system's proxy (`netproxy`) or the client of `express.SetHTTPClient`
+  (`plugins/express`), retries a transient failure and gives up on headers
+  or a body that stop arriving.
 - File associations (`fileAssociations` in the configuration) are declared by the
   packages (see the table below), filtered by each association's optional
   `platforms`, and their extensions linked into the
@@ -4791,7 +4797,7 @@ closed window is retained.
   twice under one parent. Production builds of `iuf build`
   leave the inspector out with the build tag `iuf_noinspector`
   (`inspector_off.go`: `inspectorBuilt` false, which removes the engine's
-  calls), added to the tags of `GOFLAGS`, unless `-debug` or
+  calls), added to the tags of `GOFLAGS`, unless `--debug` or
   `IUF_INSPECTOR=1`.
 - **Automation.** `plugins/automation` drives the app from another
   process over a Unix domain socket, gated with the inspector. On desktops
@@ -6553,12 +6559,12 @@ make it work, and phones a fourth:
   Rust and Zig builds as any library's, by `GOOS-GOARCH`, and its Swift as
   a universal release build packed as `.tar.gz` with its frameworks, named after its
   SHA-256, uploaded with `gh` to the module's release `native-<name>` of the
-  checkout's repository unless `-release` or the library names another
+  checkout's repository unless `--release` or the library names another
   (`uploadNatives`, which never replaces a file: a name there already is
   the same bytes), recorded under `darwin-universal` of the module's
   `iuf-plugin.json` with the hash of its Swift package's sources, LF line
   endings, and those of the modules it uses (`moduleSourceHash`); it skips
-  a module whose record matches, unless `-force`. `swiftBuild` takes it
+  a module whose record matches, unless `--force`. `swiftBuild` takes it
   while the hash matches, in release builds and wherever Swift is missing,
   through the cache of native libraries (`fetchNative`), unpacked with no
   path or link that leads out of its directory (`untar`).
@@ -6589,12 +6595,12 @@ make it work, and phones a fourth:
 
 ## CLI (`cmd/iuf`)
 
-- Browsers (`web.go`): `build -platform web` (or `js/wasm`) compiles the
+- Browsers (`web.go`): `build --platform web` (or `js/wasm`) compiles the
   app with `GOOS=js GOARCH=wasm` and the production flags into `<out>/web`,
   with a page of its own (`webPage`: a spinner, `#iuf-loading`, while the
   WebAssembly loads, which the first window to show removes)
   and the `wasm_exec.js` of the Go that compiled it, which must match.
-  `dev -web` serves the page, the loader and the last build that compiled
+  `dev --web` serves the page, the loader and the last build that compiled
   from memory (`webDev`), rebuilds on the watcher's changes as the desktop
   loop does, and tells pages through server-sent events (`/__iuf/events`):
   `reload` after a build, `build-error` with the compiler's output, which
@@ -6604,7 +6610,7 @@ make it work, and phones a fourth:
   a default icon at `resources/icon.png`, fetches modules, installs the
   JavaScript dependencies with Bun and generates the client. package.json
   runs the CLI from iuf-cli (`bun run dev`, `bun run build`), or with
-  `go run src.solsynth.dev/islandui/iuf/cmd/iuf` for `-iuf <checkout>`, whose
+  `go run src.solsynth.dev/islandui/iuf/cmd/iuf` for `--iuf <checkout>`, whose
   go.mod replaces the module with the checkout. iuf.config.ts imports
   `defineConfig` from iuf-cli, or from the checkout's `packages/cli` by a
   relative path between real locations, and sets `devUrl`, `devCommand` and
@@ -6613,7 +6619,7 @@ make it work, and phones a fourth:
   do not meet); `vite.config.ts` pins the dev server to the port of `devUrl`
   and does not watch the development app and builds. Names reach the
   templates escaped for their language (`json`, `printf "%q"`, `html`).
-  `-template native` renders `cmd/iuf/template/native` instead (the
+  `--template native` renders `cmd/iuf/template/native` instead (the
   frontend's is `template/web`): an app of native UI with a test of its
   view and a `iuf.json`, whose module has the CLI as a tool (`go get
   -tool`, or a `tool` line beside the `replace` of a checkout), for
@@ -6643,8 +6649,8 @@ make it work, and phones a fourth:
   (`IUF_GENERATE`; `RequestSingleInstanceLock` then returns true at once).
   Before that, with `i18n` in the configuration, it checks the catalogs
   and writes their functions (see Catalogs of messages), as `dev` and
-  `build` do. `i18n check` validates the catalogs and, with `-generated`,
-  compares the files to the output rendered in memory. `dev -lang` passes the
+  `build` do. `i18n check` validates the catalogs and, with `--generated`,
+  compares the files to the output rendered in memory. `dev --lang` passes the
   language to the app as `IUF_LOCALE` (in browsers, through `go.env`).
 - `dev` (`dev.go`, `watch.go`) writes the client as `generate` does (the
   frontend imports it), runs `devCommand` in the project directory, waits
@@ -6667,7 +6673,7 @@ make it work, and phones a fourth:
     environment (`dev.go`): `App.Relaunch` then exits with code 75, which
     has `iuf dev` start the same build again, with the arguments
     `Relaunch` wrote in the file of `IUF_DEV_RELAUNCH`. Production builds ignore it.
-    `-background` adds `IUF_DEV_BACKGROUND=1`, taken out the same way:
+    `--background` adds `IUF_DEV_BACKGROUND=1`, taken out the same way:
     the app does not come to the front as it launches
     (`AppOptions.Background`, macOS), and its windows show as
     `ShowInactive` would (`backgroundShow`) until a window takes the
@@ -6817,7 +6823,7 @@ make it work, and phones a fourth:
   platform with its URL and SHA-256, as the terminal plugin names
   libghostty-vt: `go list -deps` of the target finds them. A library with
   `build` or a `generator` (a Go program that writes the target's library,
-  called as `go run <go> -target <goos>-<goarch> -out <file>`, hashed over
+  called as `go run <go> --target <goos>-<goarch> --out <file>`, hashed over
   its `sources`) in a package outside the module cache and `vendor` (the
   app's own, or a module replaced by a directory) whose sources are there is
   built for the target (`nativebuild.go`), unless its published file for
@@ -6843,13 +6849,13 @@ make it work, and phones a fourth:
   installed at the top of the resources like a listed resource, both
   architectures of a universal app combined. `iuf native build`
   (`native.go`) builds the libraries of a package for every platform (or
-  `-target`'s, adding to the files already named, skipping those whose
-  file was built from the sources as they are unless `-force`, and
+  `--target`'s, adding to the files already named, skipping those whose
+  file was built from the sources as they are unless `--force`, and
   listing the platforms that failed at the end) into `.iuf/native/release`, named
   `<name>-<goos>-<goarch>-<sha256[:12]><ext>` so that a release never
   replaces a file a published version of the package names, copies them
   into the cache, where apps on the machine find them before they are
-  published, with `-upload` puts them on a GitHub release with `gh`, not
+  published, with `--upload` puts them on a GitHub release with `gh`, not
   as the repository's latest, and then writes their entries into
   `iuf-plugin.json`. Package `ffi` (below) finds them
   at run time. The CLI and the plugins
@@ -6953,7 +6959,7 @@ make it work, and phones a fourth:
   the CLI reads from the packages of the app (`packageDirs`): the app
   depends on what they depend on and recommends what they recommend,
   and every app recommends the system keyring. Every
-  value is quoted for the shell, and `-upload` leaves it out (`uploads`
+  value is quoted for the shell, and `--upload` leaves it out (`uploads`
   takes only known kinds). With `appimage` in `linux.formats`, amd64 and
   arm64 also get an AppImage (`appimage.go`): the static runtime of
   AppImage/type2-runtime, downloaded into the cache and pinned by its

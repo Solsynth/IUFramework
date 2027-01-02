@@ -176,7 +176,7 @@ export interface FileAssociation {
   platforms?: ("darwin" | "windows" | "linux" | "ios" | "android")[];
 }
 
-/** Signed updates: `publicKey` and one of `github` and `url` are required. */
+/** Signed updates: `publicKey` and one of `github`, `url` and `express` are required. */
 export interface UpdatesConfig {
   /** The contents of iuf-update.pub, from `iuf keygen`. */
   publicKey: string;
@@ -193,6 +193,13 @@ export interface UpdatesConfig {
   url?: string;
   /** The bucket that serves `url`, which `iuf build -upload` uploads to. */
   s3?: S3Config;
+  /**
+   * The Solsynth Express distribution product, which `iuf publish -platform
+   * express` uploads the build's update archives to. With it, `github` and
+   * `url` may be left out: the archives are checked by the size and SHA-256
+   * of the Express release, without a feed, manifests or delta updates.
+   */
+  express?: ExpressConfig;
   /** The path of iuf-update.key; `IUF_UPDATER_PRIVATE_KEY`, holding the key, takes precedence. */
   privateKey?: string;
   /** Post-quantum public keys by algorithm, such as `ml-dsa-65` or `slh-dsa-sha2-128s` (`iuf keygen -algorithm`): updates are signed with each too, and apps built with them install only updates each signed. */
@@ -203,6 +210,16 @@ export interface UpdatesConfig {
   changelog?: string;
   /** How many earlier versions get a delta update, a smaller download of what changed (default: `3`; `0` for none). */
   deltas?: number;
+}
+
+/** A Solsynth Express distribution product, which the express plugin updates from. */
+export interface ExpressConfig {
+  /** The base URL of the distribution API, such as `https://api.solian.app/express`: `/products/{product}/update` and `/products/{product}/releases` are appended to it. */
+  baseUrl: string;
+  /** The ID (UUID) of the app's product on the distribution server. */
+  product: string;
+  /** The release channel new releases are created in (default `stable`); `rolling` publishes them as their artifacts arrive. */
+  channel?: string;
 }
 
 /**

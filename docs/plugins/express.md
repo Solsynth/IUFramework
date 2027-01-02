@@ -1,32 +1,82 @@
-# Updater
+# Express
 
-The updater plugin gives an app the update window that Mac users know from
-Sparkle, on every platform: it checks for updates in the background, shows
-the release notes of a new version and offers to install it, skip it or
-remind the user later, then downloads it with a progress bar and relaunches
-the app into it. It is all Go, with no npm package, and works in apps of
-web pages and of [native UI](../ui/README.md) alike. Its window is drawn in
-native UI, so it needs no webview: neither WebKitGTK on Linux nor the
-WebView2 Runtime on Windows.
+The express plugin gives an app distributed by Solsynth Express
+(DistributionCenter) the update window that Mac users know from Sparkle, on
+every platform: it checks the product's releases on the distribution server
+in the background, shows the release notes of a new version and offers to
+install it, skip it or remind the user later, then downloads the release's
+artifact for the platform with a progress bar, verifies its SHA-256 digest
+and relaunches the app into it. It is all Go, with no npm package, and works
+in apps of web pages and of [native UI](../ui/README.md) alike. Its window
+is drawn in native UI, so it needs no webview: neither WebKitGTK on Linux
+nor the WebView2 runtime on Windows.
 
-It is built on `iuf.Updater`, so the app must be built with updates: see
-[auto-updates](../updates.md) to sign and publish them.
+Unlike the update window built on `iuf.Updater`, the plugin does not read the
+signed update feed of iuf.config.ts: it asks a Solsynth Express distribution
+server for releases and verifies the artifact with the `size` and `sha256`
+the server reports over HTTPS. The archive format is the one `iuf build`
+writes.
 
 ## Set up
 
-Use the plugin in Go:
+Use the plugin in Go, with the distribution API's base URL (the URL that
+`/products/{id}/update` is appended to, such as
+`https://api.solian.app/express` or `https://distribution.example.com/api`)
+and the product's ID (UUID):
 
 ```go
 import (
 	"src.solsynth.dev/islandui/iuf"
-	"src.solsynth.dev/islandui/iuf/plugins/updater"
+	"src.solsynth.dev/islandui/iuf/plugins/express"
 )
 
 func main() {
-	iuf.Use(updater.Plugin)
+	iuf.Use(express.New(express.Options{
+		BaseURL: "https://api.solian.app/express",
+		Product: "00000000-0000-0000-0000-000000000000",
+	}))
 	// ...
 }
 ```
+
+Add the product to `updates` in iuf.config.ts, with the public key of `iuf
+keygen` (which signs the archives `iuf build` writes):
+
+```ts
+export default defineConfig({
+  updates: {
+    publicKey: "…the contents of iuf-update.pub…",
+    express: {
+      baseUrl: "https://api.solian.app/express",
+      product: "00000000-0000-0000-0000-000000000000",
+    },
+  },
+});
+```
+
+Then build the app and publish its update archives:
+
+```sh
+IUF_UPDATER_PRIVATE_KEY=… iuf build --platform darwin/universal,windows/amd64,linux/amd64
+DISTRIBUTION_UPLOAD_KEY=… iuf publish --platform express
+```
+
+`iuf publish --platform express` uploads the archives of the build's version
+to the release on the product, with the product upload key in
+`DISTRIBUTION_UPLOAD_KEY` (as `DISTRIBUTION_API_BASE_URL` and
+`DISTRIBUTION_PRODUCT_ID` when they are not in the configuration), and
+attaches them for their platform and architecture. With `--publish`, or on
+the `rolling` channel, it publishes the release too; otherwise review it in
+the Solsynth Express console and publish it there, or run `iuf publish
+--platform express --publish` once every platform is uploaded. With no
+`github` or `url` in `updates`, the update files, manifests and delta
+updates are not written: the archives are checked by the size and SHA-256 of
+the Express release.
+
+Set `Options.Platform` and `Options.Architecture` when the artifacts use a
+different vocabulary from the defaults: `macos`, `windows`, `linux`, and the
+Go architecture (`amd64`, `arm64`; a `darwin/universal` build is published
+as `universal`).
 
 - It checks in the background 10 seconds after launch, then once a day
   while the app runs, so a version that came out since the app last ran
@@ -34,11 +84,17 @@ func main() {
   release notes and offers **Install Update**, **Remind Me Later** and
   **Skip This Version**. Background checks do not offer a skipped version
   again, but offer the next one.
-- Installing downloads the update with a progress bar, then offers to
-  relaunch; otherwise the update runs at the next launch.
+- A release published with `force_update: true` cannot be skipped or
+  deferred: the window offers only **Install Update**, and a background
+  check shows it even when that version was skipped.
+- Installing downloads the release artifact for the running platform and
+  architecture with a progress bar, checks its size and SHA-256 digest,
+  then offers to relaunch; otherwise the update runs at the next launch.
 - With the window's "Automatically download and install updates in the
   future" checked, background checks install updates without asking, and
   they run at the next launch, unless the app sets `OfferRelaunch`.
+- The release notes and title shown are the response's `descriptions` and
+  `titles` for the app's locale, else `release_notes` and `title`.
 
 Builds that cannot update themselves, such as development builds and apps
 installed by a package manager, never check in the background, and the
@@ -46,16 +102,16 @@ window says why when the user checks.
 
 ## Checking from the menu
 
-`updater.CheckForUpdates()` checks as the user asked: the window shows at
+`express.CheckForUpdates()` checks as the user asked: the window shows at
 once, and says when the app is up to date or the check failed. It also
-shows updates the user skipped. `updater.MenuItem()` is a "Check for
+shows updates the user skipped. `express.MenuItem()` is a "Check for
 Updates…" item that calls it, which goes after About on macOS:
 
 ```go
 iuf.App.SetMenu(iuf.NewMenu([]*iuf.MenuItem{
 	{Label: "My App", Submenu: []*iuf.MenuItem{
 		{Role: iuf.RoleAbout},
-		updater.MenuItem(),
+		express.MenuItem(),
 		iuf.Separator(),
 		{Role: iuf.RoleQuit},
 	}},
@@ -70,10 +126,15 @@ window to the front.
 
 ## Options
 
-`updater.New` takes options instead of the defaults of `updater.Plugin`:
+`express.New` takes options:
 
 ```go
-iuf.Use(updater.New(updater.Options{
+iuf.Use(express.New(express.Options{
+	BaseURL:                "https://api.solian.app/express",
+	Product:                "00000000-0000-0000-0000-000000000000",
+	Channel:                "beta",         // default "stable"
+	Platform:               "macos",        // default the running platform
+	Architecture:           "arm64",        // default the running architecture
 	Interval:               12 * time.Hour, // between checks (default a day)
 	DisableAutomaticChecks: true,           // until SetAutomaticChecks(true)
 	OfferRelaunch:          true,           // after installing in the background too
@@ -81,6 +142,15 @@ iuf.Use(updater.New(updater.Options{
 }))
 ```
 
+- `BaseURL` and `Product` are required. `BaseURL` is the distribution API
+  base: requests go to `{BaseURL}/products/{Product}/update` and to the
+  artifacts' `download_url`, and it must be HTTPS (or the loopback
+  interface, for tests).
+- `Channel` is the product's release channel to follow, `stable` by default.
+- `Platform` and `Architecture` select the artifact to install, by the
+  artifact's `platform` and `architecture`; by default the running machine's
+  (`darwin` is `macos`, and `amd64`, `arm64` are the Go architectures;
+  `universal` serves every architecture).
 - `Interval` is the time between background checks, a day by default.
 - `DisableAutomaticChecks` turns background checks off until
   `SetAutomaticChecks(true)`, for apps that ask the user first or only
@@ -101,7 +171,9 @@ iuf.Use(updater.New(updater.Options{
   not on the main thread, so it must be safe to call from any goroutine:
 
 ```go
-updater.New(updater.Options{
+express.New(express.Options{
+	BaseURL: "https://api.solian.app/express",
+	Product: "00000000-0000-0000-0000-000000000000",
 	ErrorDetail: func(err error) string {
 		log.Print("the update check failed: ", err)
 		return "The update server is unreachable. Try again later."
@@ -109,10 +181,9 @@ updater.New(updater.Options{
 })
 ```
 
-
 ## Preferences
 
-The user's choices are kept in `updater.json` in `PathUserData`.
+The user's choices are kept in `express.json` in `PathUserData`.
 `AutomaticChecks` and `AutomaticDownloads` read them and
 `SetAutomaticChecks` and `SetAutomaticDownloads` change them, for a
 preferences page; `LastCheck` returns when the app last checked, and
@@ -127,11 +198,11 @@ page can show them again:
 // UpdatePreferences tells the preferences page what they are now.
 var UpdatePreferences = iuf.NewEvent[Prefs]("update-preferences")
 
-updater.OnChange(func() {
+express.OnChange(func() {
 	UpdatePreferences.Broadcast(Prefs{
-		AutomaticChecks:    updater.AutomaticChecks(),
-		AutomaticDownloads: updater.AutomaticDownloads(),
-		LastCheck:          updater.LastCheck(),
+		AutomaticChecks:    express.AutomaticChecks(),
+		AutomaticDownloads: express.AutomaticDownloads(),
+		LastCheck:          express.LastCheck(),
 	})
 })
 ```
@@ -145,6 +216,9 @@ Sparkle asks on the second launch whether to check automatically: apps
 that want to ask set `DisableAutomaticChecks` and call `SetAutomaticChecks`
 with the answer.
 
+The state file also holds a random installation ID, which the plugin sends
+as `installation_id` with update checks for the server's telemetry.
+
 ## Languages
 
 The window speaks the user's language (`App.Locale`) when the plugin has
@@ -156,9 +230,11 @@ app itself shows, and `Strings` changes texts or adds languages, by language
 tag; the fields an app leaves empty keep the plugin's texts:
 
 ```go
-iuf.Use(updater.New(updater.Options{
+iuf.Use(express.New(express.Options{
+	BaseURL:  "https://api.solian.app/express",
+	Product:  "00000000-0000-0000-0000-000000000000",
 	Language: settings.Language, // "" follows the system
-	Strings: map[string]updater.Strings{
+	Strings: map[string]express.Strings{
 		"en": {Install: "Update Now"},
 		"sv": {Title: "Programuppdatering", Install: "Installera uppdatering" /* … */},
 	},
@@ -174,12 +250,18 @@ does an item that `MenuItem` returns then: an app that rebuilds its menu in
 Some texts are formats, such as `AvailableMessage`, whose arguments are the
 app's name, the new version and the running one: indexed verbs (`%[2]s`)
 let a language order them. `iuf.Use` fails when a format does not fit its
-arguments. `go doc src.solsynth.dev/islandui/iuf/plugins/updater.Strings` lists
+arguments. `go doc src.solsynth.dev/islandui/iuf/plugins/express.Strings` lists
 the texts and the arguments of the formats.
 
 Languages written from right to left, such as Arabic and Hebrew, get a
 mirrored window, and release notes take the direction of the language
 they are written in.
+
+## Your own HTTP client
+
+`express.SetHTTPClient` gives the plugin's requests (and `iuf.Updater`'s,
+which share the downloader) the app's HTTP client, as for a corporate proxy
+or CA roots; see [your own HTTP client](../updates.md#your-own-http-client).
 
 ## Your own update UI
 
@@ -187,6 +269,12 @@ The window is one way to offer updates. For an interface of your own, such
 as a banner in the app's page or a mobile settings view, use `iuf.Updater`
 instead of the plugin: see
 [your own update UI](../updates.md#your-own-update-ui).
-`updater.LocalizedStrings(locale)` returns the plugin's built-in `Strings`
+`express.LocalizedStrings(locale)` returns the plugin's built-in `Strings`
 matching `locale` (falling back to English), without registering the plugin,
 so custom views can reuse the same translations.
+
+## Publishing from GitHub Actions
+
+[Publishing to Solsynth Express](../github-actions.md#publishing-to-solsynth-express)
+has a workflow that builds every platform on a tag, uploads the update
+archives with `iuf publish --platform express`, and publishes the release.

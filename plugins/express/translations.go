@@ -1,4 +1,4 @@
-package updater
+package express
 
 var english = Strings{
 	Title:              "Software Update",

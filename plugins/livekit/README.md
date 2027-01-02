@@ -47,6 +47,6 @@ Run once after editing `internal/lkcore/lkcore.go`:
 
 ```sh
 go run ./cmd/iuf native check ./plugins/livekit/internal/lkcore
-go run ./cmd/iuf native build -target host ./plugins/livekit/internal/lkcore
+go run ./cmd/iuf native build --target host ./plugins/livekit/internal/lkcore
 go test ./plugins/livekit/...
 ```

@@ -13,6 +13,7 @@ import (
 type AboutPanelOptions = core.AboutPanelOptions
 type ActivationPolicy = core.ActivationPolicy
 type Application = core.Application
+type Archive = core.Archive
 type AuthRequest = core.AuthRequest
 type AuthResponse = core.AuthResponse
 type Autoplay = core.Autoplay

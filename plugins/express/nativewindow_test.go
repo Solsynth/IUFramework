@@ -1,4 +1,4 @@
-package updater
+package express
 
 import (
 	"bytes"
@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"src.solsynth.dev/islandui/iuf"
-	"src.solsynth.dev/islandui/iuf/plugins/updater/internal/frontend"
-	"src.solsynth.dev/islandui/iuf/plugins/updater/internal/markdown"
+	"src.solsynth.dev/islandui/iuf/plugins/express/internal/frontend"
+	"src.solsynth.dev/islandui/iuf/plugins/express/internal/markdown"
 	"src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )

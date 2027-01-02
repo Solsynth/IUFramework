@@ -458,7 +458,7 @@ func buildPlatform(c *Config, goos, goarch string, opts buildOptions) ([]string,
 	// install.sh installs on Linux, and with updates on macOS; install.ps1
 	// runs the Windows installer of the latest version, so a build without
 	// one has none.
-	if goos == "linux" || goos == "darwin" && c.Updates != nil {
+	if goos == "linux" || goos == "darwin" && c.Updates != nil && c.Updates.hasFeed() {
 		manifestArch := goarch
 		if goos == "darwin" {
 			manifestArch = "amd64"
@@ -473,10 +473,10 @@ func buildPlatform(c *Config, goos, goarch string, opts buildOptions) ([]string,
 		}
 		artifacts = append(artifacts, script)
 	}
-	if goos == "windows" && c.Updates != nil && opts.skipInstaller {
+	if goos == "windows" && c.Updates != nil && c.Updates.hasFeed() && opts.skipInstaller {
 		warnf("Not writing install.ps1, which runs the installer that -skip-installer leaves out")
 	}
-	if goos == "windows" && c.Updates != nil && slices.ContainsFunc(artifacts, func(a string) bool { return filepath.Base(a) == installerFileName(c, goarch) }) {
+	if goos == "windows" && c.Updates != nil && c.Updates.hasFeed() && slices.ContainsFunc(artifacts, func(a string) bool { return filepath.Base(a) == installerFileName(c, goarch) }) {
 		script, err := writeInstallPS1(c, stage)
 		if err != nil {
 			return nil, err

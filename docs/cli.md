@@ -53,7 +53,7 @@ TypeScript frontend built with Vite, side by side, a default icon in
 and `generate`. It installs the dependencies with Bun and generates the
 TypeScript client. See [a web frontend](getting-started.md#a-web-frontend).
 
-With `-template native` the project is a Go module alone, whose window
+With `--template native` the project is a Go module alone, whose window
 shows [native UI](ui/README.md): `main.go`, a test of its view, `iuf.json` and the
 icon. The module has the CLI as a [tool](https://go.dev/doc/modules/managing-dependencies#tools),
 so `go tool iuf dev` and `go tool iuf build` run the version it pins,
@@ -69,10 +69,10 @@ driving the running app.
 
 | Flag | |
 |---|---|
-| `-template` | `web`, a TypeScript frontend (the default), or `native`, native UI in Go |
-| `-name` | the app's name (default: the directory's name) |
-| `-module` | the Go module path (default: the app's name in lower case with hyphens, as `my-app`, and `-app` after a name Go has taken, as `time-app`) |
-| `-iuf` | a checkout of IUF to use, through a `replace` directive, instead of the released module; the scripts then run the checkout's CLI with `go run`; run `bun install && bun run build` in the checkout first, for the web template |
+| `--template` | `web`, a TypeScript frontend (the default), or `native`, native UI in Go |
+| `--name` | the app's name (default: the directory's name) |
+| `--module` | the Go module path (default: the app's name in lower case with hyphens, as `my-app`, and `-app` after a name Go has taken, as `time-app`) |
+| `--iuf` | a checkout of IUF to use, through a `replace` directive, instead of the released module; the scripts then run the checkout's CLI with `go run`; run `bun install && bun run build` in the checkout first, for the web template |
 
 ## iuf skills
 
@@ -124,7 +124,7 @@ or memo given with more values, as `s.Padding(fn, 8)`). The directory defaults t
 migration guide](ui/migration.md#checking-with-iuf-vet) explains each
 check and what to do instead.
 
-Use `iuf vet -json [dir]` in editors and CI to collect findings from both
+Use `iuf vet --json [dir]` in editors and CI to collect findings from both
 checks in one JSON object on stdout. Its `schemaVersion` is `1`.
 `go` is an array of non-empty reports from `go vet -json`, grouped by Go
 package ID and analyzer name. Analyzer diagnostics, errors and suggested
@@ -139,7 +139,7 @@ and prints the error to stderr without writing a report.
 ## iuf migrate-ui
 
 ```
-iuf migrate-ui [-write] [dir]
+iuf migrate-ui [--write] [dir]
 ```
 
 Rewrites native UI written for the `ui` of before 1.0 toward 1.0's: the
@@ -149,8 +149,8 @@ and a simple `if el.Clicked() { … }` becomes `.OnClick(func() { … })`.
 What is not mechanical gets a `// TODO(iuf 1.0): …` comment above it.
 The directory defaults to the current directory.
 
-Without `-write` it lists the files it would change and the TODOs, at
-their lines after the migration; with `-write` it writes the files and
+Without `--write` it lists the files it would change and the TODOs, at
+their lines after the migration; with `--write` it writes the files and
 lists the TODOs left. A second run changes nothing. See the [UI
 migration guide](ui/migration.md#migrating-with-iuf-migrate-ui) for
 what it rewrites, then run `iuf vet`.
@@ -216,15 +216,15 @@ user allowed the development app, such as Accessibility, Screen Recording
 or the camera, and "Always Allow" for the Keychain items it reads through
 [`secrets.Secrets`](native.md#secrets). Without one, iuf dev signs ad hoc and
 says so: ad hoc signatures change with every build, and macOS takes each
-one for another app. `-sign` uses another identity, which a provisioning
-profile needs, and `-sign -` signs ad hoc.
+one for another app. `--sign` uses another identity, which a provisioning
+profile needs, and `--sign -` signs ad hoc.
 
 The app also serves its frontend to web browsers while iuf dev runs, at
 the address it prints after the dev server's, with the runtime its windows'
 pages have: see [in a browser](frontend.md#in-a-browser). Rebuilds reload
 the tabs. Phones' development apps do not.
 
-With `-web`, iuf dev develops an app of [native UI in browsers](ui/browsers.md)
+With `--web`, iuf dev develops an app of [native UI in browsers](ui/browsers.md)
 instead: it compiles the app to WebAssembly, serves it at
 `http://localhost:5174` (or the next free port), opens it, and rebuilds it as
 its Go code changes, which reloads the page. A build that fails to compile
@@ -233,15 +233,15 @@ compiles. `o` opens the page again.
 
 | Flag | |
 |---|---|
-| `-skip-dev-command` | does not run `devCommand`, e.g. when the dev server already runs |
-| `-sign` | the identity that signs the development app on macOS (default: an Apple Development identity, see below, else `-`, ad hoc) |
-| `-web` | develops the app in browsers |
-| `-port` | with `-web`, the port to serve the app at, or the next free one (default: 5174) |
-| `-open` | with `-web`, opens the app in the browser (default: true) |
-| `-lang` | runs the app in a language, such as `de` or `zh-Hant`, or a pseudo locale, `en-XA` or `ar-XB`, without changing the language it keeps; see [trying a language](i18n.md#trying-a-language) |
-| `-browser` | also serves the app's frontend to web browsers, with its Go methods (default: true) |
-| `-browser-port` | the port browsers open (default: a free one, kept while iuf dev runs) |
-| `-background` | starts the app, and again after each rebuild, without bringing it to the front: its windows show without the focus until you click one, so the editor keeps it as you save (a maximized window on Windows still takes it), and on macOS and Windows behind the app you are in rather than over it |
+| `--skip-dev-command` | does not run `devCommand`, e.g. when the dev server already runs |
+| `--sign` | the identity that signs the development app on macOS (default: an Apple Development identity, see below, else `-`, ad hoc) |
+| `--web` | develops the app in browsers |
+| `--port` | with `--web`, the port to serve the app at, or the next free one (default: 5174) |
+| `--open` | with `--web`, opens the app in the browser (default: true) |
+| `--lang` | runs the app in a language, such as `de` or `zh-Hant`, or a pseudo locale, `en-XA` or `ar-XB`, without changing the language it keeps; see [trying a language](i18n.md#trying-a-language) |
+| `--browser` | also serves the app's frontend to web browsers, with its Go methods (default: true) |
+| `--browser-port` | the port browsers open (default: a free one, kept while iuf dev runs) |
+| `--background` | starts the app, and again after each rebuild, without bringing it to the front: its windows show without the focus until you click one, so the editor keeps it as you save (a maximized window on Windows still takes it), and on macOS and Windows behind the app you are in rather than over it |
 
 ## iuf build
 
@@ -261,17 +261,17 @@ content so that it can be cached for good, and the icon. See
 
 | Flag | |
 |---|---|
-| `-platform` | comma separated `GOOS/GOARCH` targets, e.g. `darwin/universal,windows/amd64,linux/amd64`, or `web` (default: this machine's) |
-| `-debug` | keeps development features, such as the web inspector and the [inspector of native UI](ui/inspector.md), and makes Android's APK debuggable (`adb shell run-as`, a debugger), signed as a release build |
+| `--platform` | comma separated `GOOS/GOARCH` targets, e.g. `darwin/universal,windows/amd64,linux/amd64`, or `web` (default: this machine's) |
+| `--debug` | keeps development features, such as the web inspector and the [inspector of native UI](ui/inspector.md), and makes Android's APK debuggable (`adb shell run-as`, a debugger), signed as a release build |
 | `-o` | the output directory (default: `out` of the configuration) |
-| `-sign` | the macOS signing identity (default: `macos.signingIdentity`) |
-| `-skip-build-command` | does not run `buildCommand` |
-| `-skip-dmg` | does not make macOS disk images |
-| `-skip-notarize` | does not notarize, even with `macos.notarize` set |
-| `-skip-installer` | does not make Windows installers, nor download NSIS for them (nor `install.ps1`, which runs the installer) |
-| `-upload` | uploads the installers and updates to a draft GitHub release of the version (`updates.github`), with `gh`, or to the bucket of `updates.s3` |
-| `-version` | the version of the build, in place of the configuration's `version`, as a release's tag gives it: `-version "$(git describe --tags)"` (its prefix is dropped: `updates.tagPrefix`, or else a leading `v`) |
-| `-max-size` | fails the build when a compiled program (an executable, Android's library or the WebAssembly of browsers, not iOS's archive) is larger than this many MB, a budget of the app's size (default: none) |
+| `--sign` | the macOS signing identity (default: `macos.signingIdentity`) |
+| `--skip-build-command` | does not run `buildCommand` |
+| `--skip-dmg` | does not make macOS disk images |
+| `--skip-notarize` | does not notarize, even with `macos.notarize` set |
+| `--skip-installer` | does not make Windows installers, nor download NSIS for them (nor `install.ps1`, which runs the installer) |
+| `--upload` | uploads the installers and updates to a draft GitHub release of the version (`updates.github`), with `gh`, or to the bucket of `updates.s3` |
+| `--version` | the version of the build, in place of the configuration's `version`, as a release's tag gives it: `--version "$(git describe --tags)"` (its prefix is dropped: `updates.tagPrefix`, or else a leading `v`) |
+| `--max-size` | fails the build when a compiled program (an executable, Android's library or the WebAssembly of browsers, not iOS's archive) is larger than this many MB, a budget of the app's size (default: none) |
 
 ## iuf generate
 
@@ -293,7 +293,7 @@ after the directory (`src/locales.ts`). Errors in the catalogs stop it.
 ## iuf i18n check
 
 ```
-iuf i18n check [-generated] [dir]
+iuf i18n check [--generated] [dir]
 ```
 
 Checks the app's [catalogs](i18n.md#checking-the-catalogs): it lists their
@@ -301,7 +301,7 @@ errors, such as messages that do not parse or arguments a translation adds,
 and their warnings, such as missing translations, and exits with status 1
 when there are errors.
 
-Use `-generated` in CI to also check `catalog_gen.go` and, for an app
+Use `--generated` in CI to also check `catalog_gen.go` and, for an app
 with a frontend, the TypeScript catalog module next to the configured
 bindings. The check compares them with the output rendered in memory
 and exits with status 1 if a file is missing or out of date.
@@ -331,7 +331,7 @@ or zig, for every platform, writes the files to publish into
 their names, URLs and SHA-256 into `iuf-plugin.json`. Swift builds on a
 Mac, universal, as a `.tar.gz` with the frameworks it brings
 (`darwin-universal`), which needs Xcode: the Command Line Tools build
-this Mac's architecture alone, with `-target host`. Platforms that do
+this Mac's architecture alone, with `--target host`. Platforms that do
 not build here (Rust's and Swift's macOS libraries off a Mac) are listed
 at the end and left as they were. Flags go before the directory. `iuf dev` and `iuf build` build the
 modules and libraries of the app's own packages themselves; this
@@ -340,22 +340,22 @@ without the languages' tools.
 
 | Flag | |
 |---|---|
-| `-target` | the platforms, `GOOS-GOARCH` separated by commas, `all` (the default) or `host`, which builds this machine's library for `go run` and `go test` and leaves `iuf-plugin.json` alone |
-| `-lang` | builds modules in this language (`swift`, `rust` or `zig`) where they are implemented in it, rather than in each platform's: with `-target host`, to test each implementation |
-| `-release` | the URL of the directory the files are published in, as `https://github.com/<owner>/<repo>/releases/download/<tag>` (default: the library's `release`, else with `-upload` the library's release `native-<name>` of the repository of the git checkout) |
-| `-out` | the directory of the files to publish |
-| `-upload` | uploads the files to the GitHub release of `-release` with the GitHub CLI, creating it if needed |
-| `-force` | builds the platforms whose published files were built from the sources as they are too, which it otherwise skips |
+| `--target` | the platforms, `GOOS-GOARCH` separated by commas, `all` (the default) or `host`, which builds this machine's library for `go run` and `go test` and leaves `iuf-plugin.json` alone |
+| `--lang` | builds modules in this language (`swift`, `rust` or `zig`) where they are implemented in it, rather than in each platform's: with `--target host`, to test each implementation |
+| `--release` | the URL of the directory the files are published in, as `https://github.com/<owner>/<repo>/releases/download/<tag>` (default: the library's `release`, else with `--upload` the library's release `native-<name>` of the repository of the git checkout) |
+| `--out` | the directory of the files to publish |
+| `--upload` | uploads the files to the GitHub release of `--release` with the GitHub CLI, creating it if needed |
+| `--force` | builds the platforms whose published files were built from the sources as they are too, which it otherwise skips |
 
 ### iuf native new
 
 ```
-iuf native new [-lang <languages>] <module name>
+iuf native new [--lang <languages>] <module name>
 ```
 
 Makes a module in `modules/<module name>`, or at the path given instead of
 a name: the Go package with the interface, its generated Go, an
-`AGENTS.md`, and a directory per language. `-lang` takes the languages,
+`AGENTS.md`, and a directory per language. `--lang` takes the languages,
 separated by commas: `swift` (the default), `kotlin`, `rust`, `zig`, or `none` for
 the Go side alone.
 
@@ -372,24 +372,24 @@ unsupported, so the module builds at once.
 ### iuf native check
 
 ```
-iuf native check [-lang <language>] [module dir]
+iuf native check [--lang <language>] [module dir]
 ```
 
 Generates the module, builds its implementation for this machine, or the
-one in `-lang`, and vets the Go package. It lists every problem as
+one in `--lang`, and vets the Go package. It lists every problem as
 `file:line: message`, with what to change, and exits with status 1 when
 there are problems.
 
 ### iuf native call
 
 ```
-iuf native call [-timeout <duration>] [module dir] <Interface>.<Method> [<arguments>]
+iuf native call [--timeout <duration>] [module dir] <Interface>.<Method> [<arguments>]
 ```
 
 Makes the implementation of an entry point, calls one method with
 `<arguments>`, a JSON object of its parameters by their Go names, and
 prints the result as JSON, a line per value of a stream. It makes the
-method's context, which `-timeout` limits, and prints the calls of
+method's context, which `--timeout` limits, and prints the calls of
 callbacks.
 
 `iuf dev` and `iuf build` generate and build every native module of the
@@ -409,8 +409,8 @@ to the configuration.
 | Flag | |
 |---|---|
 | `-o` | the directory to write the keys to (default: `iuf/update-keys` in the user's configuration directory) |
-| `-force` | replaces existing keys |
-| `-algorithm` | the algorithm of the keys: `ed25519` (default), or a [post-quantum](updates.md#post-quantum-signatures) one such as `ml-dsa-65` or `slh-dsa-sha2-128s`, whose pair is `iuf-update-<algorithm>.key` and `.pub`, for `updates.publicKeys`; repeat it for several |
+| `--force` | replaces existing keys |
+| `--algorithm` | the algorithm of the keys: `ed25519` (default), or a [post-quantum](updates.md#post-quantum-signatures) one such as `ml-dsa-65` or `slh-dsa-sha2-128s`, whose pair is `iuf-update-<algorithm>.key` and `.pub`, for `updates.publicKeys`; repeat it for several |
 
 ## iuf doctor
 
@@ -423,7 +423,7 @@ which projects with a web frontend need (on Linux GTK 4 too, and not
 WebKitGTK in a project whose `linux.webview` is `false`), and the tools of optional
 features: NSIS for Windows installers (which `iuf build` downloads on
 Windows), `signtool` or `osslsigncode` for signing Windows apps, `gh` for
-`-upload`, and Developer ID identities for signing macOS apps.
+`--upload`, and Developer ID identities for signing macOS apps.
 
 Use `--json` in CI or editor integrations. It writes one JSON object to
 standard output. The object has `schemaVersion` (currently `1`),
@@ -457,12 +457,17 @@ Prints the version of the CLI.
 | `IUF_INSPECTOR` | `1` keeps the [inspector of native UI](ui/inspector.md) in production builds of `iuf build`, which leave it out |
 | `IUF_UPDATER_PRIVATE_KEY` | the secret key that signs updates, for `iuf build` |
 | `IUF_UPDATER_PRIVATE_KEY_<ALGORITHM>` | the secret key of a [post-quantum](updates.md#post-quantum-signatures) algorithm of `updates.publicKeys`, as `IUF_UPDATER_PRIVATE_KEY_ML_DSA_65` |
+| `DISTRIBUTION_API_BASE_URL` | the Solsynth Express distribution API base URL for `iuf publish --platform express`, when `--base-url` and `updates.express.baseUrl` are not set |
+| `DISTRIBUTION_PRODUCT_ID` | the Solsynth Express product ID for `iuf publish --platform express`, when `--product` and `updates.express.product` are not set |
+| `DISTRIBUTION_UPLOAD_KEY` | the product's upload key, for `iuf publish --platform express` |
+| `DISTRIBUTION_TOKEN` | a Sphere access token for `iuf publish --platform express`, for publishing a release the upload key did not create |
+| `SPHERE_ACCESS_TOKEN` | a Sphere access token, as `DISTRIBUTION_TOKEN` |
 | `IUF_WINDOWS_CERTIFICATE_PASSWORD` | the password of `windows.certificate`, for `iuf build` |
 | `IUF_CLI_BINARY` | a build of the CLI for the `iuf-cli` package to run |
 | `IUF_ENV` | `production` makes an app behave like a production build, e.g. without the web inspector |
 | `IUF_NATIVE_CACHE` | where the CLI keeps the [builds of native modules and libraries](native-modules.md#build-run-and-test), an absolute directory over the user's cache, or `off` to build them each run |
 | `IUF_NATIVE_<NAME>` | the file of the [native library](native-modules.md#where-libraries-are-found) `<name>` (in upper case, with `_` for other characters than letters and digits) that package `ffi` loads, over the others |
-| `IUF_LOCALE` | the language the app runs in, over the one it keeps, which `iuf dev -lang` sets |
+| `IUF_LOCALE` | the language the app runs in, over the one it keeps, which `iuf dev --lang` sets |
 
 For an app with dependencies that need cgo:
 

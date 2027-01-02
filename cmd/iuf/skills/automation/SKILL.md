@@ -48,7 +48,7 @@ iuf automation open --pid 1234 # use the PID from list
 
 A desktop app started by hand works too. It listens on a private socket
 once ready. Builds without the inspector (`-tags iuf_noinspector`,
-release builds of `iuf build` without `-debug` or `IUF_INSPECTOR=1`)
+release builds of `iuf build` without `--debug` or `IUF_INSPECTOR=1`)
 never listen.
 
 For an isolated test, start the app with `IUF_AUTOMATION=/tmp/app.sock`

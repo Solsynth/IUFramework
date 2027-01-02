@@ -49,7 +49,7 @@ func main() {
 }
 ```
 
-`iuf init -template native my-app` starts a native UI project (see
+`iuf init --template native my-app` starts a native UI project (see
 [the CLI](../cli.md#iuf-init)). The [counter example](../../examples/counter-native)
 includes a view test, and the [gallery](../../examples/gallery) shows the
 controls and layouts.

@@ -8,6 +8,7 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -238,6 +239,90 @@ func TestUpdater(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(main); string(b) != "v1" {
 		t.Errorf("a refused update changed main to %q", b)
+	}
+}
+
+// InstallArchive installs an update published outside the feed of
+// iuf.config.ts, checked against its SHA-256 digest rather than the app's
+// update key.
+func TestInstallArchive(t *testing.T) {
+	t.Setenv("IUF_ENV", "production")
+	ctx := context.Background()
+	src := t.TempDir()
+	app := "app"
+	if runtime.GOOS == "darwin" {
+		app = "Test.app"
+	}
+	main := filepath.Join(src, app, "main")
+	if err := os.MkdirAll(filepath.Dir(main), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(main, []byte("v2"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	entries := []string{app}
+	if runtime.GOOS != "darwin" {
+		src, entries = filepath.Join(src, app), []string{"main"}
+	}
+	var archive bytes.Buffer
+	if err := update.WriteArchive(&archive, src, entries); err != nil {
+		t.Fatal(err)
+	}
+	data := archive.Bytes()
+	sum := sha256.Sum256(data)
+	open := func(context.Context) (io.ReadCloser, error) {
+		return io.NopCloser(bytes.NewReader(data)), nil
+	}
+	a := Archive{Version: "1.2.0", Size: int64(len(data)), SHA256: hex.EncodeToString(sum[:]), Open: open}
+
+	oldExe, oldVersion := startExe, App.Version()
+	t.Cleanup(func() { startExe = oldExe; App.SetVersion(oldVersion) })
+	App.SetVersion("1.1.9")
+	pointAt := func(target, main string) {
+		if runtime.GOOS == "darwin" {
+			startExe = filepath.Join(target, "Contents", "MacOS", "main")
+		} else {
+			startExe = main
+		}
+	}
+
+	target, installedMain := installedApp(t)
+	pointAt(target, installedMain)
+	quit := runningApp(t)
+	var progress [2]int64
+	if err := Updater.InstallArchive(ctx, a, func(n, total int64) { progress = [2]int64{n, total} }); err != nil {
+		t.Fatal(err)
+	}
+	quit()
+	if b, _ := os.ReadFile(installedMain); string(b) != "v2" {
+		t.Errorf("after the install main = %q", b)
+	}
+	if progress != [2]int64{int64(len(data)), int64(len(data))} {
+		t.Errorf("progress = %v, want the archive's %d bytes", progress, len(data))
+	}
+	if leftovers := leftoversBeside(target); runtime.GOOS == "darwin" && len(leftovers) > 0 {
+		t.Errorf("left behind: %q", leftovers)
+	}
+	if v, from, _, err := readPreviousMark(previousDir(target)); err != nil || v != "1.2.0" || runtime.GOOS != "darwin" && from != "1.1.9" {
+		t.Errorf("the mark is %q from %q, %v", v, from, err)
+	}
+
+	// A digest or size that is not the archive's is refused and changes
+	// nothing.
+	target, installedMain = installedApp(t)
+	pointAt(target, installedMain)
+	bad := a
+	bad.SHA256 = hex.EncodeToString(make([]byte, sha256.Size))
+	if err := Updater.InstallArchive(ctx, bad, nil); err == nil || !strings.Contains(err.Error(), "SHA-256") {
+		t.Errorf("bad digest: %v", err)
+	}
+	short := a
+	short.Size = int64(len(data)) - 1
+	if err := Updater.InstallArchive(ctx, short, nil); err == nil || !strings.Contains(err.Error(), "want") {
+		t.Errorf("wrong size: %v", err)
+	}
+	if b, _ := os.ReadFile(installedMain); string(b) != "v1" {
+		t.Errorf("a refused install changed main to %q", b)
 	}
 }
 

@@ -480,7 +480,7 @@ var exitAfterRollback = os.Exit
 // version instead. A first start proves itself when its first window
 // shows, or it quits normally.
 func judgeUpdatedStart() {
-	if packageUpdateFeed == "" || IsDev() {
+	if packageUpdateFeed == "" && packageUpdateSelf == "" || IsDev() {
 		return
 	}
 	target, err := installTarget()

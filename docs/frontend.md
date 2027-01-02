@@ -364,7 +364,7 @@ The server listens on 127.0.0.1 only and answers only requests whose
 of other origins, so that another site open in the same browser cannot
 call Go. It is in development builds only: `iuf dev` builds the app with
 the `iuf_devbrowser` tag, and other builds have none of it.
-`iuf dev -browser=false` turns it off, and `-browser-port` keeps its
+`iuf dev --browser=false` turns it off, and `--browser-port` keeps its
 port from one session to the next.
 
 The dev server opened directly, at `devUrl`, has no runtime: calls reject
@@ -700,7 +700,7 @@ iframes: to tell the page what an iframe found, post it to `window.top`.
 
 Development builds have the web inspector: right-click a page and choose
 Inspect Element (Inspect on Windows), or call `win.Page().OpenDevTools()`.
-Production builds do not, unless built with `iuf build -debug` or a window's
+Production builds do not, unless built with `iuf build --debug` or a window's
 page sets `DevTools: iuf.DevToolsEnabled` in `WindowOptions.Page`. In every
 build, [`Page.OnConsoleMessage`](windows.md#the-pages-console) hears what a
 page logs with its console and the errors it does not catch.

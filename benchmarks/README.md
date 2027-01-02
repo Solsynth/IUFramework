@@ -8,7 +8,7 @@ way of its framework. The website's
 [/benchmarks](https://iuf.egoist.dev/benchmarks) page shows `results.json`.
 
 ```sh
-go run ./benchmarks/run -out benchmarks/results.json   # opens windows for about 15 minutes
+go run ./benchmarks/run --out benchmarks/results.json   # opens windows for about 15 minutes
 ```
 
 Run it on a Mac with a real display and GPU, and commit the file.
@@ -71,7 +71,7 @@ that requires that commit), [zgui](https://github.com/zortax/zgui) and GPUI
 2.0, and what changed. `dashboard.json` holds a run.
 
 ```sh
-go run ./benchmarks/dashboard/run -out benchmarks/dashboard.json   # opens windows for about an hour
+go run ./benchmarks/dashboard/run --out benchmarks/dashboard.json   # opens windows for about an hour
 ```
 
 It needs a Mac with a real display, Go, Rust (`cargo`) and Xcode's clang.

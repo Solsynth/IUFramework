@@ -3,9 +3,11 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -30,14 +32,16 @@ import (
 // updates must be signed with, the post-quantum public keys of
 // updates.publicKeys, which must have signed them too
 // (pq.FormatKeys), the target the build is of, as darwin-universal, which
-// its updates are signed for, and packageAppImage in Linux builds whose
-// releases have an AppImage (linux.formats), which an app running as one
-// updates itself from.
+// its updates are signed for, the AppImage flag in Linux builds whose
+// releases have one (linux.formats), which an app running as one updates
+// itself from, and packageUpdateSelf for apps whose updates are published to
+// a distribution server alone, without a feed (updates.express).
 var (
 	packageUpdateFeed   string
 	packageUpdateKey    string
 	packageUpdateKeys   string
 	packageUpdateTarget string
+	packageUpdateSelf   string
 	packageAppImage     string
 )
 
@@ -131,11 +135,27 @@ type Update struct {
 	current string
 }
 
-// Enabled reports whether the app can update itself: it was built with
-// updates and can write where it is installed. Apps installed by a package
-// manager, such as a .deb in /opt, are updated by it instead.
-func (u *UpdaterModule) Enabled() bool {
-	if packageUpdateFeed == "" || packageUpdateKey == "" || httpGet == nil || IsDev() {
+// Archive is a version of the app published outside the feed that
+// iuf.config.ts configures, such as by a Solsynth Express distribution
+// server: its version, its size in bytes, its SHA-256 digest in hex and Open,
+// which fetches its bytes. InstallArchive checks the digest and size instead
+// of the signature of the app's update key.
+type Archive struct {
+	Version string
+	Size    int64
+	SHA256  string
+	Open    func(ctx context.Context) (io.ReadCloser, error)
+}
+
+// Installable reports whether the app can install an update of itself: it
+// is not a development build and can write where it is installed, such as
+// an app bundle in /Applications the user owns, or an app directory on
+// Linux and Windows. Apps installed by a package manager, such as a .deb
+// in /opt, are updated by it instead. Unlike Enabled, it does not need
+// updates in iuf.config.ts, as an app that updates through a distribution
+// server (plugins/express) may not have them.
+func (u *UpdaterModule) Installable() bool {
+	if IsDev() {
 		return false
 	}
 	target, err := installTarget()
@@ -148,6 +168,13 @@ func (u *UpdaterModule) Enabled() bool {
 	}
 	os.Remove(probe)
 	return true
+}
+
+// Enabled reports whether the app can update itself: it was built with
+// updates and can write where it is installed. Apps installed by a package
+// manager, such as a .deb in /opt, are updated by it instead.
+func (u *UpdaterModule) Enabled() bool {
+	return packageUpdateFeed != "" && packageUpdateKey != "" && httpGet != nil && u.Installable()
 }
 
 // Check asks the update feed, or the source of SetSource, for a version
@@ -307,6 +334,78 @@ func (up *Update) Install(ctx context.Context, progress func(downloaded, total i
 	if err := installUpdate(ctx, get, up.manifest, up.key, up.current, target, progress); err != nil {
 		return fmt.Errorf("iuf: installing the update: %w", err)
 	}
+	refreshInstall(target, up.Version)
+	return nil
+}
+
+// InstallArchive downloads the archive a, checks that it is a.Size bytes
+// with the SHA-256 digest a.SHA256, and replaces the app with it; progress,
+// when not nil, is called with the bytes downloaded so far. The archive must
+// hold the app as `iuf build` writes it (package update.WriteArchive). Like
+// Install, the running app is not affected: the new version runs after
+// App.Relaunch, or at the next launch. Delta updates are not used.
+//
+// InstallArchive trusts the distribution server that names the digest, so
+// it checks no signature. Apps that update through a distribution server
+// such as Solsynth Express use it (plugins/express).
+func (u *UpdaterModule) InstallArchive(ctx context.Context, a Archive, progress func(downloaded, total int64)) error {
+	if IsDev() {
+		return ErrUpdatesDisabled
+	}
+	if a.Version == "" {
+		return errors.New("iuf: installing the update: no version")
+	}
+	if a.Size <= 0 || a.Size > update.MaxArchiveSize {
+		return fmt.Errorf("iuf: installing the update: invalid size %d", a.Size)
+	}
+	want, err := hex.DecodeString(strings.TrimSpace(a.SHA256))
+	if err != nil || len(want) != sha256.Size {
+		return fmt.Errorf("iuf: installing the update: invalid sha256 %q", a.SHA256)
+	}
+	if a.Open == nil {
+		return errors.New("iuf: installing the update: no archive to download")
+	}
+	target, err := installTarget()
+	if err != nil {
+		return fmt.Errorf("iuf: installing the update: %w", err)
+	}
+	work, err := os.MkdirTemp(filepath.Dir(target), workPattern(target))
+	if err != nil {
+		return fmt.Errorf("iuf: installing the update: cannot write next to the app: %w", err)
+	}
+	staged := false
+	defer func() {
+		if !staged {
+			os.RemoveAll(work)
+		}
+	}()
+	body, err := a.Open(ctx)
+	if err != nil {
+		return fmt.Errorf("iuf: installing the update: %w", err)
+	}
+	archive := filepath.Join(work, "update.tar.gz")
+	got, err := store(body, a.Size, archive, progress)
+	body.Close()
+	if err != nil {
+		return fmt.Errorf("iuf: installing the update: %w", err)
+	}
+	if !bytes.Equal(got, want) {
+		return fmt.Errorf("iuf: installing the update: the archive's SHA-256 is %x, not %s", got, strings.TrimSpace(a.SHA256))
+	}
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("iuf: installing the update: %w", err)
+	}
+	staged, err = extractAndSwap(ctx, work, archive, target, a.Version, App.Version())
+	if err != nil {
+		return fmt.Errorf("iuf: installing the update: %w", err)
+	}
+	refreshInstall(target, a.Version)
+	return nil
+}
+
+// refreshInstall registers the version just installed where the system's
+// desktop entry or uninstall entry names it.
+func refreshInstall(target, version string) {
 	switch runtime.GOOS {
 	case "linux":
 		// install.sh registered the desktop entry of the version it installed.
@@ -316,11 +415,10 @@ func (up *Update) Install(ctx context.Context, progress func(downloaded, total i
 	case "windows":
 		// The installer registered the version it installed in Settings > Apps.
 		info, _ := packageInfo()
-		if err := update.RefreshUninstallEntry(target, info.Identifier, up.Version); err != nil {
+		if err := update.RefreshUninstallEntry(target, info.Identifier, version); err != nil {
 			log.Printf("iuf: registering the version of the update in Settings > Apps: %v", err)
 		}
 	}
-	return nil
 }
 
 // installTarget returns what an update replaces: the app bundle on macOS,
@@ -467,26 +565,10 @@ func installUpdate(ctx context.Context, get update.Getter, m update.Manifest, ke
 		}
 	}()
 	unpacked := filepath.Join(work, "app")
-	swap := func(dir, target string) error {
-		prev := previousDir(target)
-		keep := prev
-		if keepsVersion(prev, current) {
-			keep = "" // for the version installed since, which never started
-		} else if err := os.RemoveAll(prev); err != nil {
-			return err
-		}
-		if err := swapFiles(dir, target, keep); err != nil {
-			return err
-		}
-		markPrevious(prev, m.Version, current)
-		return nil
-	}
-	if runtime.GOOS == "darwin" {
-		swap = func(dir, target string) error {
-			err := stageBundle(work, dir, target, m.Version)
-			staged = err == nil
-			return err
-		}
+	swap := func(dir string) error {
+		var err error
+		staged, err = swapDir(work, dir, target, m.Version, current)
+		return err
 	}
 
 	if d := m.Delta(current); d != nil {
@@ -495,7 +577,7 @@ func installUpdate(ctx context.Context, get update.Getter, m update.Manifest, ke
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			return swap(unpacked, target)
+			return swap(unpacked)
 		}
 		if ctx.Err() != nil {
 			return err
@@ -514,19 +596,53 @@ func installUpdate(ctx context.Context, get update.Getter, m update.Manifest, ke
 	if err := download(ctx, get, m.URL, m.Size, file, m.Signature2, m.Signatures, pub, archive, progress); err != nil {
 		return err
 	}
+	staged, err = extractAndSwap(ctx, work, archive, target, m.Version, current)
+	return err
+}
+
+// swapDir replaces target with the app directory dir, keeping the version it
+// replaced for rollback (markPrevious): current is the version that ran, and
+// version the update. On macOS it stages the bundle for a helper to swap in
+// once the app exits, reporting that it did (staged), as the running app
+// cannot be moved away.
+func swapDir(work, dir, target, version, current string) (staged bool, err error) {
+	if runtime.GOOS == "darwin" {
+		if err := stageBundle(work, dir, target, version); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	prev := previousDir(target)
+	keep := prev
+	if keepsVersion(prev, current) {
+		keep = "" // for the version installed since, which never started
+	} else if err := os.RemoveAll(prev); err != nil {
+		return false, err
+	}
+	if err := swapFiles(dir, target, keep); err != nil {
+		return false, err
+	}
+	markPrevious(prev, version, current)
+	return false, nil
+}
+
+// extractAndSwap unpacks the archive at archive into work and swaps it in
+// place of target, as swapDir.
+func extractAndSwap(ctx context.Context, work, archive, target, version, current string) (staged bool, err error) {
+	unpacked := filepath.Join(work, "app")
 	f, err := os.Open(archive)
 	if err != nil {
-		return err
+		return false, err
 	}
 	err = update.ExtractArchive(f, unpacked)
 	f.Close()
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return false, err
 	}
-	return swap(unpacked, target)
+	return swapDir(work, unpacked, target, version, current)
 }
 
 // workPattern returns the pattern of the directory an update of the app
@@ -575,23 +691,11 @@ func download(ctx context.Context, get update.Getter, url string, size int64, fi
 	if err != nil {
 		return err
 	}
-	defer body.Close()
-	f, err := os.Create(path)
+	digest, err := store(body, size, path, progress)
+	body.Close()
 	if err != nil {
 		return err
 	}
-	sum := sha256.New()
-	n, err := io.Copy(io.MultiWriter(f, sum), &progressReader{r: io.LimitReader(body, size+1), total: size, fn: progress})
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		return fmt.Errorf("downloading: %w", err)
-	}
-	if n != size {
-		return fmt.Errorf("downloaded %d bytes, want %d", n, size)
-	}
-	digest := sum.Sum(nil)
 	if err := update.VerifyFile(pub, file, digest, signature); err != nil {
 		return err
 	}
@@ -604,6 +708,27 @@ func download(ctx context.Context, get update.Getter, url string, size int64, fi
 		return errors.New("this build cannot check the post-quantum signatures of its updates: build it with iuf build")
 	}
 	return verifyPostQuantum(packageUpdateKeys, file, digest, sigs)
+}
+
+// store reads body into path, within size bytes expected, calling progress
+// as it reads, and returns the SHA-256 digest of what was read.
+func store(body io.Reader, size int64, path string, progress func(downloaded, total int64)) ([]byte, error) {
+	f, err := os.Create(path)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.New()
+	n, err := io.Copy(io.MultiWriter(f, sum), &progressReader{r: io.LimitReader(body, size+1), total: size, fn: progress})
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return nil, fmt.Errorf("downloading: %w", err)
+	}
+	if n != size {
+		return nil, fmt.Errorf("downloaded %d bytes, want %d", n, size)
+	}
+	return sum.Sum(nil), nil
 }
 
 // verifyPostQuantum checks that the post-quantum public keys keys
@@ -941,7 +1066,7 @@ func openBundle(args []string) bool {
 // names swapFiles gives are removed, and not those of this process, which
 // may be updating.
 func cleanUpdateLeftovers() {
-	if packageUpdateFeed == "" || packageUpdateKey == "" {
+	if packageUpdateSelf == "" && (packageUpdateFeed == "" || packageUpdateKey == "") {
 		return
 	}
 	if runtime.GOOS == "darwin" || startExe == "" {

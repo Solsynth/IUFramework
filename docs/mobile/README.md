@@ -10,13 +10,13 @@ Store and Google Play take.
 
 ```sh
 iuf doctor                    # what is there, and what is missing
-iuf devices                   # what -device takes
-iuf dev -platform ios         # the booted iOS simulator
-iuf dev -platform android     # the device or emulator adb reaches
-iuf build -platform ios       # a signed .ipa
-iuf build -platform android   # an .apk and an .aab
-iuf publish -platform ios     # the .ipa to App Store Connect
-iuf publish -platform android # the .aab to a track of Google Play
+iuf devices                   # what --device takes
+iuf dev --platform ios         # the booted iOS simulator
+iuf dev --platform android     # the device or emulator adb reaches
+iuf build --platform ios       # a signed .ipa
+iuf build --platform android   # an .apk and an .aab
+iuf publish --platform ios     # the .ipa to App Store Connect
+iuf publish --platform android # the .aab to a track of Google Play
 ```
 
 The other pages of this section cover [building and
@@ -50,9 +50,9 @@ none of it.
 
 ## Devices
 
-`iuf devices` lists what `-device` takes, by name and ID: iOS simulators
+`iuf devices` lists what `--device` takes, by name and ID: iOS simulators
 with their runtimes, iOS devices, Android devices and emulators, and the
-virtual devices (AVDs) of emulators that are not running. `-json` prints it
+virtual devices (AVDs) of emulators that are not running. `--json` prints it
 for scripts.
 
 ```
@@ -68,14 +68,14 @@ It asks `xcrun simctl`, `xcrun devicectl` (Xcode 15 and later), `adb` and
 
 ## Developing
 
-`iuf dev -platform ios` builds the app for the simulator, installs it on
-the one booted (or `-device`, a simulator's name or UDID, which it boots)
+`iuf dev --platform ios` builds the app for the simulator, installs it on
+the one booted (or `--device`, a simulator's name or UDID, which it boots)
 and launches it, the app's output in the console. Each change of the Go
 code rebuilds and relaunches it in a few seconds. A frontend's `devUrl`
 works as on the desktop: the simulator reaches the Mac's dev server.
 
-`iuf dev -platform android` does the same with the device or emulator
-`adb` reaches (or `-device`, its serial), which reaches the dev server
+`iuf dev --platform android` does the same with the device or emulator
+`adb` reaches (or `--device`, its serial), which reaches the dev server
 through `adb reverse`, at the same URL. Without `devUrl`, the app embeds
 `frontendDist`, as a device cannot read the computer's disk.
 
@@ -109,7 +109,7 @@ The development app is "<name> Dev" with the identifier
 
 ### On an iPhone or iPad
 
-`iuf dev -platform ios -device <name or UDID>` also takes a device, which
+`iuf dev --platform ios --device <name or UDID>` also takes a device, which
 needs Developer Mode on (Settings › Privacy & Security). The app builds for
 the device and signs with a development provisioning profile: the installed
 one that best fits "<identifier>.dev", usually the wildcard profile Xcode
@@ -129,7 +129,7 @@ build leaves `ios.associatedDomains` out and says so.
 
 ### Android emulators
 
-`-device` also takes the name of an AVD. One that is not running starts,
+`--device` also takes the name of an AVD. One that is not running starts,
 apart from `iuf dev`, which waits for its system to finish booting; it keeps
 running after `iuf dev` ends, as starting it again is slow.
 

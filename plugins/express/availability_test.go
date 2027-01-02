@@ -1,4 +1,4 @@
-package updater
+package express
 
 import (
 	"context"
@@ -18,7 +18,7 @@ func activateAvailabilityHarness(t *testing.T) *harness {
 func TestAvailableVersionChangesNotify(t *testing.T) {
 	h := activateAvailabilityHarness(t)
 	if AvailableVersion() != "" {
-		t.Fatal("a new updater already has an available version")
+		t.Fatal("a new express plugin already has an available version")
 	}
 	originalNow := now
 	now = func() time.Time { return time.Date(2026, 10, 30, 0, 0, 0, 0, time.UTC) }
@@ -37,13 +37,13 @@ func TestAvailableVersionChangesNotify(t *testing.T) {
 			t.Fatal("availability change was not reported")
 		}
 	}
-	h.u.checked(nil, "2.0.0", false)
+	h.u.checked(nil, "2.0.0", false, false)
 	wantChange("2.0.0")
-	h.u.checked(errors.New("offline"), "", false)
+	h.u.checked(errors.New("offline"), "", false, false)
 	wantChange("")
-	h.u.checked(nil, "2.0.0", false)
+	h.u.checked(nil, "2.0.0", false, false)
 	wantChange("2.0.0") // LastCheck is unchanged; availability must still notify.
-	h.u.checked(nil, "", false)
+	h.u.checked(nil, "", false, false)
 	wantChange("")
 }
 

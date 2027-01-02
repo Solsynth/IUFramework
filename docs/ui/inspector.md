@@ -28,7 +28,7 @@ the view the top 45%. It follows the window's theme, light or dark.
 
 Production builds of `iuf build` leave the inspector out, as their
 developer tools are off: the build tag `iuf_noinspector` removes it
-whole. `iuf build -debug` keeps it, as `IUF_INSPECTOR=1 iuf build`
+whole. `iuf build --debug` keeps it, as `IUF_INSPECTOR=1 iuf build`
 does in a production build. Apps built with `go build` keep it unless
 `-tags iuf_noinspector` leaves it out.
 

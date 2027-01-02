@@ -1,55 +1,84 @@
-// Package updater is the update window of IUF apps, in the manner of
-// Sparkle on macOS. It checks for updates in the background, once a day by
-// default, and when a new version is out it shows its release notes and
-// offers to install it, skip it or remind the user later. The first check
-// is soon after launch, so a version that came out since the app last ran
-// shows when it opens again. Installing downloads the update with a
-// progress bar, then offers to relaunch the app into it.
+// Package express is the update window of IUF apps distributed by
+// Solsynth Express (DistributionCenter). It checks the distribution API in
+// the background, once a day by default, and when a new version is out it
+// shows its release notes and offers to install it, skip it or remind the
+// user later. The first check is soon after launch, so a version that came
+// out since the app last ran shows when it opens again. Installing
+// downloads the release's platform artifact with a progress bar, verifies
+// its SHA-256 digest, and offers to relaunch the app into it.
 //
-//	iuf.Use(updater.Plugin)
+//	iuf.Use(express.New(express.Options{
+//		BaseURL: "https://api.solian.app/express",
+//		Product: "00000000-0000-0000-0000-000000000000",
+//	}))
 //
 // Add "Check for Updates…" to the app's menu, after About on macOS:
 //
 //	{Label: "My App", Submenu: []*iuf.MenuItem{
 //		{Role: iuf.RoleAbout},
-//		updater.MenuItem(),
+//		express.MenuItem(),
 //		...
 //	}},
 //
-// It is built on iuf.Updater, so the app must be built with updates (see
-// the updates guide). Builds that cannot update themselves, such as
-// development builds and apps installed by a package manager, never check
-// in the background, and say why when the user checks.
+// The releases are those of Options.Product on Options.Channel for the
+// running platform and architecture, queried from GET
+// {Options.BaseURL}/products/{Product}/update. Builds that cannot update
+// themselves, such as development builds and apps installed by a package
+// manager, never check in the background, and say why when the user
+// checks.
 //
 // The window speaks the user's language when the plugin has it, and
 // Options.Strings changes its texts or adds languages (see Strings).
 //
-// The user's choices are kept in updater.json in the app's user data
+// The user's choices are kept in express.json in the app's user data
 // directory: whether to check automatically (AutomaticChecks), whether to
 // install updates without asking (AutomaticDownloads, the checkbox of the
-// update window), the version they skipped and when the app last checked.
-// OnChange tells the app when they changed, for a preferences page.
-package updater
+// update window), the version they skipped, when the app last checked and
+// the installation's identifier for the server's telemetry. OnChange tells
+// the app when the choices changed, for a preferences page.
+package express
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"src.solsynth.dev/islandui/iuf"
-	"src.solsynth.dev/islandui/iuf/plugins/updater/internal/frontend"
+	"src.solsynth.dev/islandui/iuf/plugins/express/internal/frontend"
 	"src.solsynth.dev/islandui/iuf/power"
 )
 
 // Options configure the plugin.
 type Options struct {
+	// BaseURL is the base URL of the Solsynth Express distribution API,
+	// such as "https://api.solian.app/express" or
+	// "https://distribution.example.com/api": the URL clients append
+	// /products/{Product}/update to. It must be HTTPS, or HTTP on the
+	// loopback interface.
+	BaseURL string
+	// Product is the ID (UUID) of the app's product on the distribution
+	// server: the product whose releases update the app.
+	Product string
+	// Channel is the release channel to follow, such as "stable", "beta"
+	// or a custom channel of the product. Empty means "stable".
+	Channel string
+	// Platform and Architecture select the release artifact to install,
+	// in the vocabulary the artifacts were uploaded with, such as
+	// "macos" and "arm64". Empty means the running platform and
+	// architecture: darwin is "macos", and the architecture is GOARCH.
+	// An artifact of architecture "universal" serves every architecture
+	// of its platform when there is no exact one.
+	Platform, Architecture string
 	// Interval between automatic checks. Zero means a day.
 	Interval time.Duration
 	// DisableAutomaticChecks turns automatic checks off until
@@ -75,7 +104,7 @@ type Options struct {
 	// languages. Their empty fields keep the plugin's texts, else the
 	// English ones:
 	//
-	//	Strings: map[string]updater.Strings{
+	//	Strings: map[string]express.Strings{
 	//		"en": {Install: "Update Now"},
 	//		"sv": {Title: "Programuppdatering", ...},
 	//	}
@@ -89,10 +118,13 @@ type Options struct {
 	ErrorDetail func(error) string
 }
 
-// Plugin is the plugin with the default options.
+// Plugin is the plugin with empty options. Options.BaseURL and Options.Product
+// are required, so an app uses New with them: this only exists for code that
+// names the plugin without options, whose Setup fails saying what is missing.
 var Plugin = New(Options{})
 
-// New returns the plugin with options. Use one of them only.
+// New returns the plugin with options. Use one of them only; Options.BaseURL
+// and Options.Product are required.
 func New(opts Options) iuf.Plugin { return newPlugin(opts, func(s *session) { openNative(s) }) }
 
 func init() {
@@ -104,15 +136,18 @@ func init() {
 
 // newPlugin returns the plugin whose windows open creates.
 func newPlugin(opts Options, open func(*session)) iuf.Plugin {
-	u := newUpdater(opts, open)
+	u := newManager(opts, open)
 	return iuf.Plugin{
-		Name: "updater",
+		Name: "express",
 		Setup: func() error {
 			if err := checkStrings(opts.Strings); err != nil {
 				return err
 			}
+			if err := checkOptions(u.opts); err != nil {
+				return err
+			}
 			if !active.CompareAndSwap(nil, u) {
-				return errors.New("another updater plugin is used")
+				return errors.New("another express plugin is used")
 			}
 			iuf.App.WhenReady(func() { go u.start() })
 			return nil
@@ -217,19 +252,19 @@ func OnInstalled(fn func()) (off func()) {
 }
 
 // active is the plugin that was used.
-var active atomic.Pointer[updater]
+var active atomic.Pointer[manager]
 
-func used() *updater {
+func used() *manager {
 	u := active.Load()
 	if u == nil {
-		panic("updater: the plugin is not used: call iuf.Use(updater.Plugin) before App.Run")
+		panic("express: the plugin is not used: call iuf.Use(express.New(express.Options{...})) before App.Run")
 	}
 	return u
 }
 
 // Replaced by tests.
 var (
-	enabled        = iuf.Updater.Enabled
+	enabled        = iuf.Updater.Installable
 	check          = checkRelease
 	relaunch       = iuf.App.Relaunch
 	appVersion     = iuf.App.Version
@@ -246,24 +281,30 @@ var (
 type release struct {
 	version string
 	notes   string
+	// force marks an update the distribution server requires to be applied
+	// rather than deferred (force_update).
+	force   bool
 	install func(ctx context.Context, progress func(downloaded, total int64)) error
 }
 
+// checkRelease asks the distribution server for an update of the running
+// app.
 func checkRelease(ctx context.Context) (*release, error) {
-	up, err := iuf.Updater.Check(ctx)
-	if err != nil || up == nil {
-		return nil, err
-	}
-	return &release{version: up.Version, notes: up.Notes, install: up.Install}, nil
+	u := used()
+	return u.distribution().check(ctx, appVersion(), u.installationID(), locale())
 }
 
-// state is what updater.json keeps.
+// state is what express.json keeps.
 type state struct {
 	// AutomaticChecks is nil until the app or the user chose.
 	AutomaticChecks    *bool     `json:"automaticChecks,omitempty"`
 	AutomaticDownloads bool      `json:"automaticDownloads,omitzero"`
 	SkippedVersion     string    `json:"skippedVersion,omitzero"`
 	LastCheck          time.Time `json:"lastCheck,omitzero"`
+	// InstallationID is the random UUID the distribution server records
+	// with update checks, for its telemetry. It is not a preference, so
+	// changing it does not notify OnChange.
+	InstallationID string `json:"installationId,omitzero"`
 }
 
 // same reports whether s keeps what o keeps.
@@ -277,9 +318,9 @@ func (s state) same(o state) bool {
 		s.LastCheck.Equal(o.LastCheck)
 }
 
-const stateFile = "updater.json"
+const stateFile = "express.json"
 
-type updater struct {
+type manager struct {
 	opts Options
 	// open creates the window of a session and shows it.
 	open func(*session)
@@ -316,17 +357,64 @@ type updater struct {
 	available string
 }
 
-func newUpdater(opts Options, open func(*session)) *updater {
+func newManager(opts Options, open func(*session)) *manager {
 	if opts.Interval <= 0 {
 		opts.Interval = 24 * time.Hour
 	}
-	return &updater{opts: opts, open: open}
+	opts.BaseURL = strings.TrimRight(strings.TrimSpace(opts.BaseURL), "/")
+	opts.Product = strings.TrimSpace(opts.Product)
+	if opts.Channel == "" {
+		opts.Channel = "stable"
+	}
+	if opts.Platform == "" {
+		opts.Platform = platformName()
+	}
+	if opts.Architecture == "" {
+		opts.Architecture = architectureName()
+	}
+	return &manager{opts: opts, open: open}
+}
+
+// distribution returns where to check for updates.
+func (u *manager) distribution() distribution {
+	return distribution{
+		baseURL:      u.opts.BaseURL,
+		product:      u.opts.Product,
+		channel:      u.opts.Channel,
+		platform:     u.opts.Platform,
+		architecture: u.opts.Architecture,
+	}
+}
+
+// installationID returns the UUID that identifies this installation to the
+// distribution server, keeping a random one in the state file.
+func (u *manager) installationID() string {
+	u.load()
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.state.InstallationID == "" {
+		u.state.InstallationID = newUUID()
+		u.save()
+	}
+	return u.state.InstallationID
+}
+
+// newUUID returns a random version 4 UUID, or "" when the system cannot make
+// one.
+func newUUID() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return ""
+	}
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
 // detail returns the detail line the error window shows for err: the
 // app's own text for it, if it has one (Options.ErrorDetail), else the
 // error's own text.
-func (u *updater) detail(err error) string {
+func (u *manager) detail(err error) string {
 	if f := u.opts.ErrorDetail; f != nil {
 		return f(err)
 	}
@@ -336,7 +424,7 @@ func (u *updater) detail(err error) string {
 // text returns the texts of the window in the language the app shows now
 // (Options.Language, else App.Locale): after App.SetLocale, or a change of
 // the user's languages, the next window and menu item take the new one.
-func (u *updater) text() *text {
+func (u *manager) text() *text {
 	lang := u.opts.Language
 	if lang == "" {
 		lang = locale()
@@ -350,7 +438,7 @@ func (u *updater) text() *text {
 }
 
 // start schedules the automatic checks, once the app is ready.
-func (u *updater) start() {
+func (u *manager) start() {
 	if !enabled() {
 		return
 	}
@@ -364,7 +452,7 @@ func (u *updater) start() {
 }
 
 // load reads the state file, once.
-func (u *updater) load() {
+func (u *manager) load() {
 	u.loadOnce.Do(func() {
 		dir, err := stateDir()
 		if err != nil {
@@ -388,7 +476,7 @@ func (u *updater) load() {
 
 // update changes the state, saves it, and calls the functions of OnChange
 // when it changed.
-func (u *updater) update(fn func(*state)) {
+func (u *manager) update(fn func(*state)) {
 	u.load()
 	u.mu.Lock()
 	before := u.state
@@ -417,7 +505,7 @@ func call(fns []*func()) {
 }
 
 // save writes the state file. u.mu is held.
-func (u *updater) save() {
+func (u *manager) save() {
 	if u.file == "" {
 		return
 	}
@@ -432,7 +520,7 @@ func (u *updater) save() {
 
 // add adds fn to the functions fns, which u.mu guards, and returns a
 // function that removes it.
-func (u *updater) add(fns *[]*func(), fn func()) (off func()) {
+func (u *manager) add(fns *[]*func(), fn func()) (off func()) {
 	p := &fn
 	u.mu.Lock()
 	*fns = append(*fns, p)
@@ -444,14 +532,14 @@ func (u *updater) add(fns *[]*func(), fn func()) (off func()) {
 	}
 }
 
-func (u *updater) automaticChecks() bool {
+func (u *manager) automaticChecks() bool {
 	if u.state.AutomaticChecks != nil {
 		return *u.state.AutomaticChecks
 	}
 	return !u.opts.DisableAutomaticChecks
 }
 
-func (u *updater) setAutomaticDownloads(on bool) {
+func (u *manager) setAutomaticDownloads(on bool) {
 	reschedule := false
 	u.update(func(s *state) {
 		s.AutomaticDownloads = on
@@ -466,7 +554,7 @@ func (u *updater) setAutomaticDownloads(on bool) {
 }
 
 // schedule arms the timer of the next automatic check.
-func (u *updater) schedule() {
+func (u *manager) schedule() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.timer != nil {
@@ -517,8 +605,9 @@ func nextCheck(last, failed, installFailed time.Time, interval time.Duration, no
 	return due
 }
 
-// checked records the outcome of a check.
-func (u *updater) checked(err error, version string, user bool) {
+// checked records the outcome of a check. force is set for an update the
+// server requires to be applied.
+func (u *manager) checked(err error, version string, force, user bool) {
 	u.mu.Lock()
 	if err != nil {
 		u.failed = now()
@@ -533,7 +622,7 @@ func (u *updater) checked(err error, version string, user bool) {
 	u.update(func(s *state) {
 		s.LastCheck = t
 		u.available = version
-		if !user && s.SkippedVersion == version {
+		if !user && !force && s.SkippedVersion == version {
 			u.available = ""
 		}
 	})
@@ -541,7 +630,7 @@ func (u *updater) checked(err error, version string, user bool) {
 
 // begin starts a check, or makes the one under way show its window when
 // the user asked for it.
-func (u *updater) begin(user bool) {
+func (u *manager) begin(user bool) {
 	u.load()
 	// Its window speaks the app's language when the check begins. Out of
 	// u.mu: the first App.Locale asks the main thread.
@@ -570,7 +659,7 @@ func (u *updater) begin(user bool) {
 }
 
 // end closes the window of a session and schedules the next check.
-func (u *updater) end(s *session) {
+func (u *manager) end(s *session) {
 	u.mu.Lock()
 	if u.session == s {
 		u.session = nil
@@ -581,7 +670,7 @@ func (u *updater) end(s *session) {
 }
 
 // run checks for updates and drives the update window.
-func (u *updater) run(s *session) {
+func (u *manager) run(s *session) {
 	defer u.end(s)
 	t := s.t
 	if !enabled() {
@@ -608,10 +697,11 @@ func (u *updater) run(s *session) {
 		return // canceled
 	}
 	version := ""
+	force := false
 	if err == nil && r != nil {
-		version = r.version
+		version, force = r.version, r.force
 	}
-	u.checked(err, version, s.User())
+	u.checked(err, version, force, s.User())
 	switch {
 	case err != nil:
 		if s.User() {
@@ -628,7 +718,7 @@ func (u *updater) run(s *session) {
 	}
 
 	u.mu.Lock()
-	skipped := u.state.SkippedVersion == r.version
+	skipped := u.state.SkippedVersion == r.version && !r.force
 	automatic := u.state.AutomaticDownloads
 	u.mu.Unlock()
 	if !s.User() {
@@ -665,7 +755,7 @@ func (u *updater) run(s *session) {
 // offer shows the window offering r and waits for the user's response.
 // CheckForUpdates meanwhile checks again, and a newer version found takes
 // the place of r. It returns the release offered last.
-func (u *updater) offer(s *session, r *release, automatic bool) (*release, response) {
+func (u *manager) offer(s *session, r *release, automatic bool) (*release, response) {
 	t := s.t
 	// Offering before the window shows the offer: CheckForUpdates as soon
 	// as it does checks again, rather than only bringing it to the front.
@@ -695,7 +785,7 @@ func (u *updater) offer(s *session, r *release, automatic bool) (*release, respo
 // recheck checks for updates again while the window offers r, and returns
 // the newer release it finds, else r: when the check fails, finds nothing
 // newer or is canceled, r stays.
-func (u *updater) recheck(s *session, r *release) *release {
+func (u *manager) recheck(s *session, r *release) *release {
 	found, err := check(s.ctx)
 	if err != nil || found == nil || s.ctx.Err() != nil {
 		return r
@@ -703,14 +793,14 @@ func (u *updater) recheck(s *session, r *release) *release {
 	if iuf.CompareUpdateVersions(found.version, r.version) > 0 {
 		r = found
 	}
-	u.checked(nil, r.version, true)
+	u.checked(nil, r.version, r.force, true)
 	return r
 }
 
 // install downloads and installs r, showing its progress when the window
 // shows, then offers to relaunch: when the window shows, or for an update
 // installed in the background, when OfferRelaunch asks.
-func (u *updater) install(s *session, r *release) {
+func (u *manager) install(s *session, r *release) {
 	t := s.t
 	s.set(t.downloadingView(0, 0))
 	err := r.install(s.ctx, func(downloaded, total int64) {
@@ -746,7 +836,7 @@ func (u *updater) install(s *session, r *release) {
 	}
 }
 
-func (u *updater) offerRelaunch(s *session, r *release) {
+func (u *manager) offerRelaunch(s *session, r *release) {
 	s.set(s.t.readyView(r))
 	s.show()
 	if s.wait().action == actionRelaunch {

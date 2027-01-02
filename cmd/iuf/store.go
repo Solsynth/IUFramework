@@ -29,13 +29,14 @@ import (
 	"time"
 )
 
-// iuf publish uploads what iuf build made for phones to their stores: the
-// .ipa to App Store Connect with Xcode's altool, the .aab to a track of
-// Google Play through its REST API. (iuf build -upload is apart: it uploads
-// the desktop's installers and updates to where updates point to.)
+// iuf publish uploads what iuf build made: to the phones' stores, the .ipa
+// to App Store Connect with Xcode's altool, the .aab to a track of Google
+// Play through its REST API; and to Solsynth Express, the desktop update
+// archives. (iuf build -upload is apart: it uploads the desktop's installers
+// and updates to the feed of updates.github or updates.s3.)
 
 func runPublish(args []string) error {
-	flags := newFlags("publish", "[flags] [dir]", `Uploads a build of iuf build -platform ios or android to its store.
+	flags := newFlags("publish", "[flags] [dir]", `Uploads a build of iuf build to its store or distribution server.
 
 iOS uploads the .ipa to App Store Connect with an API key of the team
 (App Store Connect › Users and Access › Integrations): its ID in
@@ -45,17 +46,34 @@ IUF_ASC_KEY. It then shows in TestFlight, once processed.
 Android uploads the .aab to a track of Google Play with a service account
 that has access to the app in Play Console: the path of its JSON key, or the
 JSON itself, in IUF_PLAY_SERVICE_ACCOUNT. Google Play takes the first upload
-of an app in its console only.`)
-	platform := flags.String("platform", "", "the store: ios (App Store Connect) or android (Google Play)")
+of an app in its console only.
+
+Express uploads the update archives iuf build wrote to a product's release
+on a Solsynth Express distribution server, for apps whose updates the express
+plugin installs. The API base URL, product ID and product upload key are in
+DISTRIBUTION_API_BASE_URL, DISTRIBUTION_PRODUCT_ID and
+DISTRIBUTION_UPLOAD_KEY (or -base-url, -product and updates.express). The
+release stays a draft until -publish, or the channel is "rolling".`)
+	platform := flags.String("platform", "", "the store or server: ios (App Store Connect), android (Google Play) or express (Solsynth Express)")
 	file := flags.String("file", "", "the file to upload (default: what iuf build wrote for this version)")
 	track := flags.String("track", "internal", "with android, the track: internal, alpha, beta, production or a closed testing track's name")
 	status := flags.String("status", "completed", "with android, the release's status: completed, or draft for an app Google Play has not reviewed yet")
+	baseURL := flags.String("base-url", "", "with express, the distribution API base URL (default DISTRIBUTION_API_BASE_URL or updates.express.baseUrl)")
+	product := flags.String("product", "", "with express, the product ID (default DISTRIBUTION_PRODUCT_ID or updates.express.product)")
+	channel := flags.String("channel", "", `with express, the release channel (default updates.express.channel or "stable")`)
+	publishRelease := flags.Bool("publish", false, "with express, publish the release after uploading its artifacts and by itself, with none to upload")
+	publishVersion := flags.String("version", "", "the version to publish, in place of the configuration's, as a release's tag gives it (the prefix of updates.tagPrefix or a leading v is dropped)")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	c, err := loadConfig(dirArg(flags.Args()))
 	if err != nil {
 		return err
+	}
+	if *publishVersion != "" {
+		if err := c.setVersion(*publishVersion); err != nil {
+			return err
+		}
 	}
 	switch *platform {
 	case "ios":
@@ -65,11 +83,13 @@ of an app in its console only.`)
 			return fmt.Errorf("unknown status %q: completed or draft", *status)
 		}
 		return publishGooglePlay(c, *file, *track, *status)
+	case "express":
+		return publishExpress(c, *file, *baseURL, *product, *channel, *publishRelease)
 	case "":
 		flags.Usage()
-		return errors.New("publish needs -platform ios or android")
+		return errors.New("publish needs -platform ios, android or express")
 	}
-	return fmt.Errorf("unknown platform %q: publish takes ios or android", *platform)
+	return fmt.Errorf("unknown platform %q: publish takes ios, android or express", *platform)
 }
 
 // storeArtifact returns the file to upload: file if given, else what iuf

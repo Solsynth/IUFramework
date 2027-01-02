@@ -54,9 +54,9 @@ With Zig **0.16.0** on the path, from the repository's root:
 
 ```sh
 # Build this machine's library, which go test and go run use:
-go run ./cmd/iuf native build -target host plugins/sqlite/internal/sqlitecore
+go run ./cmd/iuf native build --target host plugins/sqlite/internal/sqlitecore
 # Build and publish every platform's:
-go run ./cmd/iuf native build -upload plugins/sqlite/internal/sqlitecore
+go run ./cmd/iuf native build --upload plugins/sqlite/internal/sqlitecore
 ```
 
 Linux targets glibc 2.28 or later; macOS targets 12 or later.

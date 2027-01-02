@@ -313,8 +313,8 @@ router.BasePath = "/app/"
 
 Set `webBasePath` in [the project configuration](../configuration.md)
 to the same directory. At the site root, use `"/"` and omit `BasePath`.
-`iuf dev -web` serves the app at every route there.
-When deploying `iuf build -platform web`, serve the files from that
+`iuf dev --web` serves the app at every route there.
+When deploying `iuf build --platform web`, serve the files from that
 directory and rewrite requests for app routes to its `index.html`.
 
 ## Layouts

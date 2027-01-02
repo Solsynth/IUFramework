@@ -1,11 +1,11 @@
-package updater
+package express
 
 import (
 	"math"
 	"slices"
 
-	"src.solsynth.dev/islandui/iuf/plugins/updater/internal/frontend"
-	"src.solsynth.dev/islandui/iuf/plugins/updater/internal/markdown"
+	"src.solsynth.dev/islandui/iuf/plugins/express/internal/frontend"
+	"src.solsynth.dev/islandui/iuf/plugins/express/internal/markdown"
 	"src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -103,7 +103,7 @@ func sameNotes(a, b []markdown.Block) bool {
 }
 
 // The room around the window's content and between its parts, in DIPs, as
-// in the page of package updater.
+// in the page of package express.
 const (
 	padTop, padSide, padBottom = 18, 20, 20
 	iconSize, iconGap          = 64, 18
@@ -278,7 +278,7 @@ func (w *window) fit() {
 }
 
 // theme returns the look of the update window, that of the page of
-// package updater, over base.
+// package express, over base.
 func theme(base *ui.Theme) *ui.Theme {
 	t := *base
 	light, dark := frontend.Background()

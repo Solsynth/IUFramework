@@ -1,4 +1,4 @@
-package updater
+package express
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"src.solsynth.dev/islandui/iuf/plugins/updater/internal/frontend"
+	"src.solsynth.dev/islandui/iuf/plugins/express/internal/frontend"
 )
 
 // Strings are the texts of the update window in one language. The plugin

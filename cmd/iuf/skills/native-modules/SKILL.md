@@ -16,8 +16,8 @@ loop.
 
 ```sh
 iuf native new <name>                  # modules/<name>: the Go interface, swift/ in Swift
-iuf native new -lang rust,zig <name>   # or in Rust and Zig, for every desktop
-iuf native new -lang swift,kotlin <name>  # or for phones: Swift on iOS, Kotlin on Android
+iuf native new --lang rust,zig <name>   # or in Rust and Zig, for every desktop
+iuf native new --lang swift,kotlin <name>  # or for phones: Swift on iOS, Kotlin on Android
 iuf native add rust [dir]              # implement an existing module in another language
 ```
 
@@ -26,7 +26,7 @@ and views), Kotlin for Android's, and Rust or Zig for a crate or a C
 library on every desktop. A module may have several: iOS uses Swift when
 `Package.swift` names `.iOS`, Android Kotlin, macOS Swift when it names
 `.macOS` (or no platform), other platforms Rust, then Zig. Phones build
-modules with the app (`iuf dev -platform ios|android`), and `go test`
+modules with the app (`iuf dev --platform ios|android`), and `go test`
 does not run there.
 
 ## The loop
@@ -38,7 +38,7 @@ does not run there.
    `UIView` in Swift, an `android.view.View` in Kotlin), and
    `native.NewError("code")` declares errors the implementation returns
    as `<Module>Error`.
-2. Run `iuf native check [-lang <language>] [dir]`. It regenerates
+2. Run `iuf native check [--lang <language>] [dir]`. It regenerates
    `<name>_native.go` and each language's generated file
    (`swift/Sources/<Module>/<Module>.iuf.swift`, `rust/src/iuf.rs`,
    `zig/src/iuf.zig`: never edit those), builds the implementation and
@@ -68,7 +68,7 @@ does not run there.
    of callbacks.
 5. Test from Go: `go test` in the module runs the implementation once
    `iuf dev` or `iuf native check` built it;
-   `iuf native build -target host -lang <language> [dir]` builds another
+   `iuf native build --target host --lang <language> [dir]` builds another
    of its languages to test that one. Test code that takes the interface
    with a fake of it.
 

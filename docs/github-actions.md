@@ -60,7 +60,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           IUF_UPDATER_PRIVATE_KEY: ${{ secrets.IUF_UPDATER_PRIVATE_KEY }}
-        run: bun run build -- -platform "${{ matrix.platform }}" -upload
+        run: bun run build -- --platform "${{ matrix.platform }}" --upload
 ```
 
 A project of [native UI](ui/README.md) has no frontend, so no Bun: leave out the
@@ -68,7 +68,7 @@ A project of [native UI](ui/README.md) has no frontend, so no Bun: leave out the
 pins as a tool:
 
 ```yaml
-        run: go tool iuf build -platform "${{ matrix.platform }}" -upload
+        run: go tool iuf build --platform "${{ matrix.platform }}" --upload
 ```
 
 Add the secret key that signs updates, the contents of `iuf-update.key`
@@ -100,7 +100,7 @@ Review the draft and publish it: apps then update to it.
   the `tagPrefix` of `updates` (`v` by default), whichever tag started the
   workflow. A step can check that they agree, as [below](#checking-the-version).
 - The draft exists before the builds start, so they upload to it: without
-  it, each `iuf build -upload` would create a draft of its own. Running
+  it, each `iuf build --upload` would create a draft of its own. Running
   the workflow again keeps the draft, and replaces its files.
 - With `fail-fast: false`, the other platforms finish when one fails. "Re-run
   failed jobs" builds that one again, and it uploads to the same draft.
@@ -219,7 +219,7 @@ certificate to a file, and give its path and password to the build:
           GH_TOKEN: ${{ github.token }}
           IUF_UPDATER_PRIVATE_KEY: ${{ secrets.IUF_UPDATER_PRIVATE_KEY }}
           IUF_WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-        run: bun run build -- -platform "${{ matrix.platform }}" -upload
+        run: bun run build -- --platform "${{ matrix.platform }}" --upload
 ```
 
 ```ts
@@ -318,7 +318,7 @@ update to it ([prereleases](updates.md#prereleases)).
 
 ## Publishing to S3
 
-With `updates.s3`, `iuf build -upload` uploads to the bucket instead (see
+With `updates.s3`, `iuf build --upload` uploads to the bucket instead (see
 [publishing to S3](updates.md#publishing-to-s3)). Give the jobs the
 bucket's credentials in place of `GH_TOKEN`:
 
@@ -334,14 +334,179 @@ There is no draft release: leave out the draft release job, and the
 its job uploaded its manifest, and the workflow needs no `contents: write`
 permission.
 
+## Publishing to Solsynth Express
+
+With `updates.express` in the configuration (see [the express
+plugin](plugins/express.md)), the update archives are published to Solsynth
+Express rather than a GitHub release or S3 bucket: no draft release, no
+update manifests and no delta updates. The app's configuration names the
+product, and the express plugin updates the app from the same server:
+
+```ts
+export default defineConfig({
+  version: pkg.version,
+  updates: {
+    publicKey: "…the contents of iuf-update.pub…",
+    express: {
+      baseUrl: "https://api.solian.app/express",
+      product: "00000000-0000-0000-0000-000000000000",
+    },
+  },
+});
+```
+
+Create a product-scoped upload key once in the Express console, and store
+it with the update signing key as repository secrets:
+
+```sh
+gh secret set IUF_UPDATER_PRIVATE_KEY < path/to/iuf-update.key
+gh secret set DISTRIBUTION_UPLOAD_KEY
+```
+
+A tag builds each platform and uploads its update archive to the release of
+the configuration's version, then a last job publishes the release, once
+every platform is there:
+
+```yaml
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version package.json)"
+
+  build:
+    needs: check
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest, platform: "darwin/universal" }
+          - { name: Windows, os: ubuntu-latest, platform: "windows/amd64" }
+          - { name: Linux, os: ubuntu-latest, platform: "linux/amd64,linux/arm64" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Build and upload the update archives
+        env:
+          IUF_UPDATER_PRIVATE_KEY: ${{ secrets.IUF_UPDATER_PRIVATE_KEY }}
+          DISTRIBUTION_UPLOAD_KEY: ${{ secrets.DISTRIBUTION_UPLOAD_KEY }}
+        run: |
+          bun run build -- --platform "${{ matrix.platform }}"
+          bunx iuf-cli publish --platform express
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Publish the release
+        env:
+          DISTRIBUTION_UPLOAD_KEY: ${{ secrets.DISTRIBUTION_UPLOAD_KEY }}
+        run: bunx iuf-cli publish --platform express --publish
+```
+
+A project of [native UI](ui/README.md) has no frontend, so leave out
+`setup-bun`, `bun install` and `bunx`, and run `go tool iuf build ...`,
+`go tool iuf publish --platform express`, and in the publish job `go tool iuf
+publish --platform express --publish` instead (`setup-go` stays), with the
+version check reading `jq -r .version iuf.json`. For the Windows row on
+Ubuntu, install NSIS before "Build and upload" as in [the
+workflow above](#the-workflow). Signing and notarizing the macOS row goes
+before "Build and upload" too, as [above](#signing-and-notarizing-macos-apps).
+
+- `DISTRIBUTION_API_BASE_URL` and `DISTRIBUTION_PRODUCT_ID` repository
+  variables override `updates.express.baseUrl` and `updates.express.product`
+  when set; `--base-url` and `--product` override both.
+- The release stays a draft for review in the Express console until
+  `--publish`, or `--channel rolling`, which publishes each release as its
+  artifacts arrive (useful for every commit, not a tag).
+- Publishing with `DISTRIBUTION_UPLOAD_KEY` works for the draft the same key
+  created; set `DISTRIBUTION_TOKEN` or `SPHERE_ACCESS_TOKEN` to a publisher's
+  Sphere access token to publish a draft made by another key or the console.
+- A build without `updates.express` keeps the signed feed, manifests and
+  delta updates of `github`, `url` or `s3`.
+
+### Rolling builds
+
+A channel such as `rolling` publishes every release as its artifacts arrive,
+so a workflow on every push needs no tag and no publish job. `--version`
+overrides the configuration's version, here the commit:
+
+```yaml
+name: Rolling
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest, platform: "linux/amd64,linux/arm64" }
+          - { name: Windows, os: ubuntu-latest, platform: "windows/amd64" }
+          - { name: macOS, os: macos-latest, platform: "darwin/universal" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Build and publish the rolling release
+        env:
+          IUF_UPDATER_PRIVATE_KEY: ${{ secrets.IUF_UPDATER_PRIVATE_KEY }}
+          DISTRIBUTION_UPLOAD_KEY: ${{ secrets.DISTRIBUTION_UPLOAD_KEY }}
+        run: |
+          version="$(git rev-parse --short=12 HEAD)"
+          bun run build -- --version "$version" --platform "${{ matrix.platform }}"
+          bunx iuf-cli publish --platform express --channel rolling --version "$version"
+```
+
+As above, a project of native UI uses `go tool iuf build` and `go tool iuf
+publish` instead.
+
 ## Without a release
 
-Without `updates`, `-upload` has nowhere to upload to. Build without it and
+Without `updates`, `--upload` has nowhere to upload to. Build without it and
 keep the installers as artifacts of the run, which works on every push too,
 to check that the apps build:
 
 ```yaml
-      - run: bun run build -- -platform "${{ matrix.platform }}"
+      - run: bun run build -- --platform "${{ matrix.platform }}"
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}

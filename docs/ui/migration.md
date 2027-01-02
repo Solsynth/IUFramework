@@ -193,16 +193,17 @@ In the packages beyond `ui` (see [Packages beyond
   `Options.OnKey` sees them first, then the terminal's keybinds and the
   program, and only keys they leave reach `ui.Shortcut` (Command keys on
   macOS still go to the app's shortcuts).
-- **`plugins/updater`'s `Plugin` and `New` show the native UI window** of
+- **`plugins/express`'s `Plugin` and `New` show the native UI window** of
   the former `updater/native`, which is gone, as is the window drawn by a
   web page: an app of web views using the updater now links native UI.
+  Package `plugins/updater` was renamed to `plugins/express`.
 
 ## Migrating with `iuf migrate-ui`
 
 `iuf migrate-ui [dir]` rewrites the Go files under the directory (the
 current one by default) from the old API toward 1.0. By default it only
 lists the files it would change and the TODOs it would leave; run it
-again with `-write` to apply them, then review the diff. It skips what
+again with `--write` to apply them, then review the diff. It skips what
 `go build ./...` leaves out (directories starting with `.` or `_`,
 `testdata`, and other modules, as worktrees kept under the app), and
 `vendor`, `node_modules` and `build`; a second run changes nothing.
@@ -263,7 +264,8 @@ It rewrites what is mechanical:
   changes](#same-call-new-behavior)); one with an `Enter` or an `Exit`
   gets a TODO, as they are the attributes `s.Enter` and `s.Exit`.
 - `plugins/updater/native`'s `Plugin` and `New` become
-  `plugins/updater`'s, which show its window.
+  `plugins/express`'s, which show its window; an import of
+  `plugins/updater` becomes `plugins/express`.
 - In other packages: `doc.SetAlign(ui.Center)` becomes
   `doc.SetAlign(richtext.AlignCenter)`, `richtext.DefaultTheme(t)`
   `richtext.DefaultTheme()`, `glass.NewGroup(c)`
@@ -1247,9 +1249,9 @@ func(f render.Frame) {
   `style.Color`; call `.Size` before `.Style`, and pass
   `sfsymbols.Image`'s result to `ui.Image` in a function
   (`ui.Image(func() ui.ImageSource { return src })`).
-- **updater**: `plugins/updater/native` is gone. `updater.Plugin` and
-  `updater.New(opts)` show its native UI window, and the window drawn by
-  a web page is gone.
+- **express**: `plugins/updater/native` is gone, and `plugins/updater` was
+  renamed to `plugins/express`. `express.Plugin` and `express.New(opts)`
+  show its native UI window, and the window drawn by a web page is gone.
 
 ## Rich text
 

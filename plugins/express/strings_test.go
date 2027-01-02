@@ -1,4 +1,4 @@
-package updater
+package express
 
 import (
 	"fmt"
@@ -119,7 +119,7 @@ func TestInvalidStrings(t *testing.T) {
 
 func TestLocalizedStrings(t *testing.T) {
 	if active.Load() != nil {
-		t.Fatal("expected no active updater plugin")
+		t.Fatal("expected no active express plugin")
 	}
 
 	if got := LocalizedStrings("de-AT"); got != translations["de"] {

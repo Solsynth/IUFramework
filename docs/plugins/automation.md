@@ -56,7 +56,7 @@ The plugin starts listening once the app is ready
 checks before `App.Run`, leave no socket behind; windows opened before
 that are still reached. Builds without the inspector of native UI leave
 it out, as they do the inspector: `go build -tags iuf_noinspector` and
-the release builds of `iuf build`, unless `-debug` or
+the release builds of `iuf build`, unless `--debug` or
 `IUF_INSPECTOR=1` keeps the inspector. Such a build that
 imports it ignores `IUF_AUTOMATION`, and says so on its standard error.
 

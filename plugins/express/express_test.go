@@ -1,4 +1,4 @@
-package updater
+package express
 
 import (
 	"context"
@@ -13,16 +13,16 @@ import (
 	"time"
 
 	"src.solsynth.dev/islandui/iuf/internal/wait"
-	"src.solsynth.dev/islandui/iuf/plugins/updater/internal/frontend"
-	"src.solsynth.dev/islandui/iuf/plugins/updater/internal/markdown"
+	"src.solsynth.dev/islandui/iuf/plugins/express/internal/frontend"
+	"src.solsynth.dev/islandui/iuf/plugins/express/internal/markdown"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 
-// harness runs the updater without windows: its open function records the sessions
-// that would show one.
+// harness runs the plugin without windows: its open function records the
+// sessions that would show one.
 type harness struct {
 	t          *testing.T
-	u          *updater
+	u          *manager
 	dir        string
 	presented  chan *session
 	relaunches atomic.Int32
@@ -58,7 +58,7 @@ func newHarness(t *testing.T, opts Options) *harness {
 	locale = func() string { return "en-US" }
 	stateDir = func() (string, error) { return h.dir, nil }
 	runOnMain = func(fn func()) { fn() }
-	h.u = newUpdater(opts, func(s *session) { h.presented <- s })
+	h.u = newManager(opts, func(s *session) { h.presented <- s })
 	return h
 }
 
@@ -792,12 +792,12 @@ func TestPreferences(t *testing.T) {
 		t.Fatal("not set")
 	}
 	// Another run reads them back.
-	u := newUpdater(Options{DisableAutomaticChecks: true}, nil)
+	u := newManager(Options{DisableAutomaticChecks: true}, nil)
 	u.load()
 	if !u.automaticChecks() || !u.state.AutomaticDownloads {
 		t.Errorf("state %+v", u.state)
 	}
-	if u := newUpdater(Options{}, nil); u.opts.Interval != 24*time.Hour {
+	if u := newManager(Options{}, nil); u.opts.Interval != 24*time.Hour {
 		t.Errorf("interval %v", u.opts.Interval)
 	}
 }
@@ -1049,5 +1049,56 @@ func TestPromptCannotBeAnsweredTwiceBeforeViewChanges(t *testing.T) {
 	s.Respond(next.Prompt, actionRelaunch, false)
 	if got := s.wait(); got.action != actionRelaunch {
 		t.Fatalf("next prompt response = %+v, want actionRelaunch", got)
+	}
+}
+
+// A forced update (force_update) offers only Install, and a background check
+// offers it even when the version was skipped.
+func TestForceUpdate(t *testing.T) {
+	h := newHarness(t, Options{})
+	h.u.update(func(s *state) { s.SkippedVersion = "2.0.0" })
+	h.result = func(context.Context) (*release, error) {
+		r := newRelease("2.0.0", nil)
+		r.force = true
+		return r, nil
+	}
+	done := h.begin(false)
+	s := h.shown()
+	v := waitView(t, s, "A new version of")
+	if len(v.Buttons) != 1 || v.Buttons[0].Action != actionInstall || !v.Buttons[0].Default {
+		t.Errorf("forced update buttons = %+v, want only Install", v.Buttons)
+	}
+	s.Respond(v.Prompt, actionInstall, false)
+	v = waitView(t, s, "Ready to Relaunch")
+	s.Respond(v.Prompt, actionLater, false)
+	waitDone(t, done)
+	if st := h.saved(); st.SkippedVersion != "2.0.0" {
+		t.Errorf("skipped = %q, want it kept until replaced", st.SkippedVersion)
+	}
+}
+
+// The installation ID stays the same across checks and is saved in the state
+// file without notifying OnChange.
+func TestInstallationID(t *testing.T) {
+	h := newHarness(t, Options{})
+	active.Store(h.u)
+	t.Cleanup(func() { active.Store(nil) })
+	changes := make(chan struct{}, 4)
+	off := OnChange(func() { changes <- struct{}{} })
+	defer off()
+	id := h.u.installationID()
+	if len(id) != 36 || strings.Count(id, "-") != 4 {
+		t.Fatalf("installation ID = %q, want a UUID", id)
+	}
+	if again := h.u.installationID(); again != id {
+		t.Errorf("installation ID changed: %q then %q", id, again)
+	}
+	if got := h.saved().InstallationID; got != id {
+		t.Errorf("saved installation ID = %q, want %q", got, id)
+	}
+	select {
+	case <-changes:
+		t.Error("saving the installation ID notified OnChange")
+	default:
 	}
 }

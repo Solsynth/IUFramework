@@ -59,6 +59,12 @@ type Updates struct {
 	// S3 is the bucket that serves URL, which `iuf build -upload` uploads
 	// to.
 	S3 *S3 `json:"s3"`
+	// Express is the Solsynth Express distribution product the update
+	// archives are published to, with `iuf publish -platform express`. With
+	// it, github and url may be left out: the archives are checked by the
+	// size and SHA-256 their release lists, without a signed feed, delta
+	// updates or manifests.
+	Express *Express `json:"express"`
 	// PrivateKey is the path of iuf-update.key. IUF_UPDATER_PRIVATE_KEY,
 	// holding the key itself, takes precedence.
 	PrivateKey string `json:"privateKey"`
@@ -88,6 +94,59 @@ func (u *Updates) deltas() int {
 	return *u.Deltas
 }
 
+// hasFeed reports whether updates are served by a feed: GitHub releases or
+// updates.url. Without one they are only published to Solsynth Express
+// (updates.express), which names each archive's digest itself.
+func (u *Updates) hasFeed() bool {
+	return u != nil && (u.GitHub != "" || u.URL != "")
+}
+
+// Express is the Solsynth Express distribution product an app publishes
+// its update archives to. The express plugin in the app checks
+// {BaseURL}/products/{Product}/update for releases.
+type Express struct {
+	// BaseURL is the base URL of the distribution API, such as
+	// "https://api.solian.app/express" or
+	// "https://distribution.example.com/api": the URL that
+	// /products/{Product}/update and /products/{Product}/releases are
+	// appended to.
+	BaseURL string `json:"baseUrl"`
+	// Product is the ID (UUID) of the app's product on the distribution
+	// server.
+	Product string `json:"product"`
+	// Channel is the release channel new releases are created in (default
+	// "stable"); "rolling" publishes each release as its artifacts arrive.
+	Channel string `json:"channel"`
+}
+
+// channel returns the release channel of new releases, "stable" unless
+// set.
+func (e *Express) channel() string {
+	if e == nil || strings.TrimSpace(e.Channel) == "" {
+		return "stable"
+	}
+	return strings.TrimSpace(e.Channel)
+}
+
+// validate checks the Express product settings.
+func (e *Express) validate() error {
+	if strings.TrimSpace(e.BaseURL) == "" {
+		return errors.New("updates.express needs baseUrl, the URL of the distribution API")
+	}
+	base := strings.TrimRight(strings.TrimSpace(e.BaseURL), "/")
+	u, err := url.Parse(base)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || u.RawQuery != "" || u.Fragment != "" {
+		return fmt.Errorf("updates.express.baseUrl %q is not an absolute http(s) URL without query or fragment", e.BaseURL)
+	}
+	if strings.TrimSpace(e.Product) == "" {
+		return errors.New("updates.express needs product, the ID of the app's product on the distribution server")
+	}
+	if strings.ContainsAny(e.Channel, " \t\r\n/") {
+		return fmt.Errorf("updates.express.channel %q is not a channel name", e.Channel)
+	}
+	return nil
+}
+
 // tagged reports whether the manifests are those of the newest release
 // tagged TagPrefix on GitHub rather than of the latest release.
 func (u *Updates) tagged() bool {
@@ -97,6 +156,11 @@ func (u *Updates) tagged() bool {
 func (u *Updates) validate() error {
 	if u.PublicKey == "" {
 		return errors.New("updates needs the publicKey of iuf keygen")
+	}
+	if u.Express != nil {
+		if err := u.Express.validate(); err != nil {
+			return err
+		}
 	}
 	if _, err := update.ParsePublicKey(u.PublicKey); err != nil {
 		return fmt.Errorf("updates.publicKey: %w", err)
@@ -112,8 +176,10 @@ func (u *Updates) validate() error {
 		}
 	}
 	switch {
-	case (u.GitHub == "") == (u.URL == ""):
-		return errors.New("updates needs either github (owner/name) or url")
+	case u.GitHub == "" && u.URL == "" && u.Express == nil:
+		return errors.New("updates needs either github (owner/name), url or express")
+	case u.GitHub != "" && u.URL != "":
+		return errors.New("updates needs either github (owner/name) or url, not both")
 	case u.GitHub != "" && strings.Count(u.GitHub, "/") != 1:
 		return fmt.Errorf("updates.github %q is not owner/name", u.GitHub)
 	case u.URL != "":
@@ -172,9 +238,12 @@ func updateFlags(c *Config, target string) string {
 	if c.Updates == nil {
 		return ""
 	}
-	flags := " -X " + ldflagsQuote("src.solsynth.dev/islandui/iuf/internal/core.packageUpdateFeed="+c.updateFeed(target)) +
-		" -X src.solsynth.dev/islandui/iuf/internal/core.packageUpdateKey=" + c.Updates.PublicKey +
+	flags := " -X src.solsynth.dev/islandui/iuf/internal/core.packageUpdateSelf=1" +
 		" -X src.solsynth.dev/islandui/iuf/internal/core.packageUpdateTarget=" + target
+	if c.Updates.hasFeed() {
+		flags = " -X " + ldflagsQuote("src.solsynth.dev/islandui/iuf/internal/core.packageUpdateFeed="+c.updateFeed(target)) +
+			" -X src.solsynth.dev/islandui/iuf/internal/core.packageUpdateKey=" + c.Updates.PublicKey + flags
+	}
 	if len(c.Updates.PublicKeys) > 0 {
 		flags += " -X " + ldflagsQuote("src.solsynth.dev/islandui/iuf/internal/core.packageUpdateKeys="+pq.FormatKeys(c.Updates.PublicKeys))
 	}
@@ -317,14 +386,6 @@ func writeArchive(c *Config, stage, target string, entries []string, appImage st
 	if key != nil && strings.HasPrefix(target, "darwin-") && c.leavesAppUnsigned() {
 		warnUnsignedUpdate(c, target, entries)
 	}
-	var notes string
-	var history []update.ReleaseNote
-	if key != nil {
-		var err error
-		if notes, history, err = c.releaseNotes(); err != nil {
-			return nil, err
-		}
-	}
 	name := c.slug() + "-" + c.Version + "-" + target + ".tar.gz"
 	archive := filepath.Join(stage, name)
 	executables := archiveExecutables(c, target, entries)
@@ -336,6 +397,15 @@ func writeArchive(c *Config, stage, target string, entries []string, appImage st
 	}
 	if key == nil {
 		return []string{archive}, nil
+	}
+	if !c.Updates.hasFeed() {
+		// Express names the archive's size and SHA-256 in its release; no
+		// manifest, feed or delta updates are published there.
+		return []string{archive}, nil
+	}
+	notes, history, err := c.releaseNotes()
+	if err != nil {
+		return nil, err
 	}
 	m := update.Manifest{
 		Version:    c.Version,

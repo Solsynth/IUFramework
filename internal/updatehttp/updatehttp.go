@@ -1,6 +1,7 @@
 // Package updatehttp fetches the updates of the app over HTTPS, for
-// package iuf's updater: in builds with updates (the build tag
-// iuf_updates), so that other apps link no net/http.
+// package iuf's updater (in builds with updates, the build tag iuf_updates,
+// so that other apps link no net/http) and for the express plugin's
+// distribution server requests (plugins/express).
 package updatehttp
 
 import (
@@ -24,9 +25,9 @@ import (
 // updater's redirect policy installed; nil selects the default client.
 var customUpdateClient atomic.Pointer[http.Client]
 
-// SetClient makes the updater fetch through client, or through its own
-// client when it is nil: updater.SetHTTPClient (plugins/updater), which
-// tells how.
+// SetClient makes the updater and the express plugin fetch through client,
+// or through its own client when it is nil: express.SetHTTPClient
+// (plugins/express), which tells how.
 func SetClient(client *http.Client) {
 	if client == nil {
 		customUpdateClient.Store(nil)

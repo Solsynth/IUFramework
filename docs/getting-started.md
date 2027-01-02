@@ -75,7 +75,7 @@ the development app to `.iuf/`; `.gitignore` leaves them out. See
 
 ### Native UI
 
-`iuf init -template native my-app` creates an app whose window shows
+`iuf init --template native my-app` creates an app whose window shows
 [native UI](ui/README.md): a Go module alone, with no frontend and no Bun.
 
 ```
@@ -208,8 +208,8 @@ it when there is one, and packages it for the machine's platform in
 IUF needs no cgo, so any machine builds for every platform:
 
 ```sh
-bun run build -- -platform darwin/universal,windows/amd64,linux/amd64
-go tool iuf build -platform darwin/universal,windows/amd64,linux/amd64
+bun run build -- --platform darwin/universal,windows/amd64,linux/amd64
+go tool iuf build --platform darwin/universal,windows/amd64,linux/amd64
 ```
 
 The apps run where they are, but to ship them to users, sign them: see

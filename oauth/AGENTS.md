@@ -26,5 +26,5 @@ Check the module without opening the app:
 
 ```sh
 iuf native check            # generate, build and vet: every problem as file:line
-iuf native build -target host   # build the module for go run and go test
+iuf native build --target host   # build the module for go run and go test
 ```

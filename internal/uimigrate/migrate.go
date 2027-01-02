@@ -209,27 +209,35 @@ func ModuleFiles(sources map[string][]byte, root, module string) (map[string]Res
 	return results, nil
 }
 
-// updaterPath is package updater's path, whose Plugin and New show the
-// window of native UI that package updater/native did before 1.0.
-const updaterPath = "src.solsynth.dev/islandui/iuf/plugins/updater"
+// expressPath is package express's path, whose Plugin and New show the
+// window of native UI that package updater/native did before 1.0, and that
+// package updater was renamed to.
+const (
+	expressPath    = "src.solsynth.dev/islandui/iuf/plugins/express"
+	oldUpdaterPath = "src.solsynth.dev/islandui/iuf/plugins/updater"
+)
 
 // nativeUpdater moves what f takes of package updater/native, which is
-// gone, to package updater, whose Plugin and New are its twins: it reports
-// whether it changed f.
+// gone, and of package updater before it was renamed to express, to package
+// express, whose Plugin and New are its twins: it reports whether it
+// changed f.
 func nativeUpdater(f *ast.File) bool {
-	native := importName(f, updaterPath+"/native")
-	if native == "" || native == "_" || native == "." {
+	native := importName(f, oldUpdaterPath+"/native")
+	oldUpdater := importName(f, oldUpdaterPath)
+	if (native == "" || native == "_" || native == ".") && (oldUpdater == "" || oldUpdater == "_" || oldUpdater == ".") {
 		return false
 	}
-	updater := importName(f, updaterPath)
-	keep := updater == "" // the import of native becomes updater's
-	if keep {
-		updater = "updater"
+	existing := importName(f, expressPath)
+	hasDest := existing != "" && existing != "_" && existing != "."
+	dest := existing
+	if !hasDest {
+		dest = "express"
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
 		if sel, ok := n.(*ast.SelectorExpr); ok {
-			if id, ok := sel.X.(*ast.Ident); ok && id.Name == native && id.Obj == nil {
-				id.Name = updater
+			if id, ok := sel.X.(*ast.Ident); ok && id.Obj == nil &&
+				(native != "" && id.Name == native || oldUpdater != "" && id.Name == oldUpdater) {
+				id.Name = dest
 			}
 		}
 		return true
@@ -242,11 +250,13 @@ func nativeUpdater(f *ast.File) bool {
 		kept := gd.Specs[:0]
 		for _, spec := range gd.Specs {
 			im := spec.(*ast.ImportSpec)
-			if p, _ := strconv.Unquote(im.Path.Value); p == updaterPath+"/native" {
-				if !keep {
+			p, _ := strconv.Unquote(im.Path.Value)
+			if p == oldUpdaterPath+"/native" || p == oldUpdaterPath {
+				if hasDest {
 					continue
 				}
-				im.Path.Value, im.Name = strconv.Quote(updaterPath), nil
+				im.Path.Value, im.Name = strconv.Quote(expressPath), nil
+				hasDest = true
 			}
 			kept = append(kept, spec)
 		}

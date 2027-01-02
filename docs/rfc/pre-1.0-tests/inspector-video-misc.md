@@ -108,7 +108,7 @@ migrate-ui"); devstate went (#2827).
 
 ## Outside ui: tools, the gallery, Linux, GL and the plugins
 
-- TestMigrateUIPreviewWriteAndIgnoredDirectories (cmd/iuf/migrate_ui_test.go): ported → TestMigrateUI (cmd/iuf/migrate_ui_test.go), which had the preview, -write and the ignored directories; the file's mode kept by -write and invalid Go in an ignored directory are checked there now
+- TestMigrateUIPreviewWriteAndIgnoredDirectories (cmd/iuf/migrate_ui_test.go): ported → TestMigrateUI (cmd/iuf/migrate_ui_test.go), which had the preview, --write and the ignored directories; the file's mode kept by --write and invalid Go in an ignored directory are checked there now
 - TestVetUICgo (cmd/iuf/vet_ui_test.go): renamed → TestVetCgo (cmd/iuf/vet_test.go)
 - TestVetUIJSON (cmd/iuf/vet_ui_test.go): renamed → TestVetJSON (cmd/iuf/vet_test.go)
 - TestVetUIPGO (cmd/iuf/vet_ui_test.go): renamed → TestVetPGO (cmd/iuf/vet_test.go)

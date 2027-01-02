@@ -1,16 +1,16 @@
-package updater
+package express
 
 import (
 	"strconv"
 	"unicode"
 
-	"src.solsynth.dev/islandui/iuf/plugins/updater/internal/markdown"
+	"src.solsynth.dev/islandui/iuf/plugins/express/internal/markdown"
 	"src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 
 // notes makes release notes, in the manner of the page of package
-// updater. Their text is selectable across blocks, and links open in the
+// express. Their text is selectable across blocks, and links open in the
 // browser.
 func notes(c *ui.Context, blocks []markdown.Block) {
 	n := &notesStyle{rtl: notesRightToLeft(blocks), small: rem(c, 12)}

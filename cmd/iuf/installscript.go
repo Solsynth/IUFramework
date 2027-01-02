@@ -92,18 +92,18 @@ func installScript(c *Config, manifests ...linuxManifest) string {
 		data["WebKit"] = "yes"
 	}
 	switch u := c.Updates; {
-	case u != nil && u.tagged():
+	case u != nil && u.hasFeed() && u.tagged():
 		// The newest release tagged with the prefix, which the GitHub API
 		// finds among the others.
 		data["Releases"] = "https://github.com/" + u.GitHub + "/releases/download/"
 		data["API"] = update.GitHubAPI + "/repos/" + u.GitHub + "/releases?per_page=100"
 		data["TagPrefix"] = u.TagPrefix
 		data["Curl"] = "curl -fsSL " + c.updateFile(installScriptName, false) + " | sh"
-	case u != nil:
+	case u != nil && u.hasFeed():
 		data["Releases"] = c.updateFile("", true)
 		data["Curl"] = "curl -fsSL " + c.updateFile(installScriptName, true) + " | sh"
 	}
-	if c.Updates != nil {
+	if c.Updates != nil && c.Updates.hasFeed() {
 		// Without updates, the script installs only an archive given to
 		// it, on Linux, and has none of the code that downloads, checks
 		// signatures or installs on macOS.

@@ -3,10 +3,10 @@
 ## Building
 
 ```sh
-iuf build -platform ios             # dist/ios-arm64/<slug>-<version>.ipa, signed
-iuf build -platform ios/simulator   # dist/ios-simulator/<name>.app
-iuf build -platform android         # one dist/android/<slug>-<version>-<abi>.apk per ABI, and .aab
-iuf build -platform android/arm64   # one ABI: dist/android/<slug>-<version>.apk, and .aab
+iuf build --platform ios             # dist/ios-arm64/<slug>-<version>.ipa, signed
+iuf build --platform ios/simulator   # dist/ios-simulator/<name>.app
+iuf build --platform android         # one dist/android/<slug>-<version>-<abi>.apk per ABI, and .aab
+iuf build --platform android/arm64   # one ABI: dist/android/<slug>-<version>.apk, and .aab
 ```
 
 An Android build for several ABIs splits the APK by ABI: each APK carries
@@ -147,11 +147,11 @@ code from `Bundle.main.bundleIdentifier`.
 
 ## Publishing
 
-`iuf publish` uploads what `iuf build` wrote for this version, or `-file`.
+`iuf publish` uploads what `iuf build` wrote for this version, or `--file`.
 
 ```sh
-iuf build -platform ios && iuf publish -platform ios
-iuf build -platform android && iuf publish -platform android -track beta
+iuf build --platform ios && iuf publish --platform ios
+iuf build --platform android && iuf publish --platform android --track beta
 ```
 
 **iOS** uploads the `.ipa` to App Store Connect with `xcrun altool`, where it
@@ -169,10 +169,10 @@ line:
 an edit, its bundle, a release on the track, then the commit, or the edit
 deleted if anything fails. `IUF_PLAY_SERVICE_ACCOUNT` holds the path of a
 service account's JSON key, or the JSON itself, for secrets of CI; the account
-needs access to the app in Play Console. `-track` is `internal` by default, or
+needs access to the app in Play Console. `--track` is `internal` by default, or
 `alpha`, `beta`, `production` or a closed testing track's name. Google Play
 takes the first upload of an app in its console only, and an app it has not
-reviewed yet takes releases only with `-status draft`.
+reviewed yet takes releases only with `--status draft`.
 
 The app's `identifier` is the package it uploads to, or `android.identifier`
 when it is set: Android's package, for an app whose package was settled before
@@ -210,7 +210,7 @@ Android 16, as iOS does without an exception in `infoPlist`.
 only, for a server of the app's own on the loopback, as a sidecar's; every
 other host stays https only. For what the app's Go code serves, a
 [`protocol.Handle`](../frontend.md#custom-protocols) is the better route: same origin, no
-port. `iuf dev -platform android` builds always allow the loopback and the
+port. `iuf dev --platform android` builds always allow the loopback and the
 dev server's host, and release builds don't unless the app asks.
 
 **Android's icon**: `android.adaptiveIcon` is the launcher icon of Android 8.0
@@ -275,10 +275,10 @@ player should resume. Call `NowPlaying.Clear`, `off` and `release` when the
 player is done.
 
 The `examples/background-audio` app demonstrates the complete flow. Run
-`iuf dev -platform android examples/background-audio` on a connected phone,
+`iuf dev --platform android examples/background-audio` on a connected phone,
 tap **Play tone**, then switch apps or lock the screen. The notification and
 lock-screen controls should follow the player. The same example runs on an iOS
-device with `iuf dev -platform ios examples/background-audio`.
+device with `iuf dev --platform ios examples/background-audio`.
 
 ## Executables
 
@@ -314,7 +314,7 @@ them, so that no build for another ABI lacks it:
 }
 ```
 
-`iuf build -platform android` then builds those alone, and `iuf dev`
+`iuf build --platform android` then builds those alone, and `iuf dev`
 refuses a device or emulator of another ABI. In every build, a native
 module's libraries of an ABI that Go wasn't built for stay out of the APK:
 a device of that ABI would install them without the app.

@@ -65,7 +65,7 @@ view := tsx.Run(bundle)
 
 The release binary embeds `app.bundle.js` and links only package
 `dialect/tsx`: neither `dialect/tsx/compiler`, `dialect/tsx/bundler` nor
-esbuild is in its dependency graph. `iuf tsx -check -o app.bundle.js .`
+esbuild is in its dependency graph. `iuf tsx --check -o app.bundle.js .`
 compiles and fails when the checked-in bundle is stale; `cmd/iuf`'s tests
 run it on `examples/tsx-counter`, which uses this layout. Without `-o`, the
 bundle goes to standard output.

@@ -37,7 +37,7 @@ Commands:
 	                     Kotlin, Rust or Zig, experimental (iuf native help)
 	keygen               create the key pair that signs updates
 	devices              list the simulators, emulators and devices iuf dev -device takes
-	publish              upload a build to the App Store or Google Play
+	publish              upload a build to the App Store, Google Play or Solsynth Express
 	doctor               check that the development environment is ready
 	version              print the IUF version
 

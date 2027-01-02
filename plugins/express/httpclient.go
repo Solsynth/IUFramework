@@ -1,4 +1,4 @@
-package updater
+package express
 
 import (
 	"net/http"
@@ -6,16 +6,15 @@ import (
 	"src.solsynth.dev/islandui/iuf/internal/updatehttp"
 )
 
-// SetHTTPClient makes the updater (iuf.Updater, which the update window
-// is built on) fetch the feed of iuf.config.ts and the files it names
-// through client instead of its own, as for a corporate proxy, the app's
-// own CA roots, or a RoundTripper of the app's policy; nil restores the
-// default client. It may be called from any goroutine, and applies to the
-// requests that start after it, including the download of an Update that
-// Check already returned. It does not apply to an iuf.UpdateSource
-// (iuf.Updater.SetSource), which makes its own requests.
+// SetHTTPClient makes the plugin fetch the distribution API and the
+// artifacts it names through client instead of its own, as for a corporate
+// proxy, the app's own CA roots, or a RoundTripper of the app's policy; nil
+// restores the default client. It may be called from any goroutine, and
+// applies to the requests that start after it, including the download of an
+// update the window already found. The same client serves iuf.Updater,
+// which downloads through the same code (internal/updatehttp).
 //
-// The updater keeps its rules over the client: it still requires HTTPS
+// The plugin keeps its rules over the client: it still requires HTTPS
 // (but from the loopback interface) and refuses a redirect to anything
 // else, before and after the client's own CheckRedirect, which it calls
 // too. It keeps its own deadlines, for the headers of a response and for a
@@ -29,8 +28,4 @@ import (
 // netproxy.Transport().Clone() keeps it. Requests carry the User-Agent
 // iuf-updater: a transport that rewrites it with bytes outside ASCII gets
 // 400 from GitHub's store of release assets.
-//
-// It is here rather than in package iuf, which links no net/http for apps
-// that do not fetch over HTTP: an app without the update window can call
-// it too, with iuf.Updater's Check and Install.
 func SetHTTPClient(client *http.Client) { updatehttp.SetClient(client) }
