@@ -96,6 +96,7 @@ const (
 	usageRenderTarget = 4
 	storageShared     = 0
 	storageManaged    = 1
+	storagePrivate    = 2
 
 	loadActionDontCare     = 0
 	loadActionLoad         = 1
@@ -1093,6 +1094,19 @@ func (r *Renderer) newTexture(w, h int, format, usage uint, pix []byte, stride i
 	return tex
 }
 
+// newPrivateTexture returns an owned GPU-only w×h texture (MTLStorageModePrivate).
+// Unlike storageManaged on macOS, private textures avoid allocating a duplicate
+// CPU backing store for render targets that are never read back by the CPU.
+func (r *Renderer) newPrivateTexture(w, h int, format, usage uint) id {
+	desc := send(class("MTLTextureDescriptor"), "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", uintptr(format), uintptr(w), uintptr(h), 0)
+	if desc == 0 {
+		return 0
+	}
+	send(desc, "setUsage:", uintptr(usage))
+	send(desc, "setStorageMode:", storagePrivate)
+	return send(r.device, "newTextureWithDescriptor:", desc)
+}
+
 // syncAtlas uploads what changed in an atlas since the texture had it.
 func (r *Renderer) syncAtlas(t *texture, a *scene.Atlas, format uint) error {
 	if a == nil {
@@ -1342,7 +1356,7 @@ func (r *Renderer) drawCanvas(cb id, c *scene.Image) error {
 	}
 	if t.tex == 0 || t.w != c.W || t.h != c.H {
 		release(&t.tex)
-		if t.tex = r.newTexture(c.W, c.H, pixelFormatBGRA8Unorm, usageRenderTarget|usageShaderRead, nil, 0); t.tex == 0 {
+		if t.tex = r.newPrivateTexture(c.W, c.H, pixelFormatBGRA8Unorm, usageRenderTarget|usageShaderRead); t.tex == 0 {
 			return errors.New("metal: cannot create a canvas's texture")
 		}
 		t.w, t.h = c.W, c.H
@@ -1670,7 +1684,7 @@ func (r *Renderer) begin(cb, target id, load uintptr, s *scene.Scene, b *gpu.Bui
 func (r *Renderer) clearTexel(cb id, s *scene.Scene) error {
 	f := r.cur
 	if f.clear == 0 {
-		if f.clear = r.newTexture(1, 1, f.format, usageRenderTarget|usageShaderRead, nil, 0); f.clear == 0 {
+		if f.clear = r.newPrivateTexture(1, 1, f.format, usageRenderTarget|usageShaderRead); f.clear == 0 {
 			return errors.New("metal: cannot create the clear texture")
 		}
 	}
@@ -1754,15 +1768,16 @@ func (r *Renderer) blurImage(cb id, img *scene.Image, bk scene.Backdrop) uintptr
 	}
 	for i := range r.blurTmp {
 		t := &r.blurTmp[i]
-		if t.w < w || t.h < h {
+		if t.tex == 0 || t.w < w || t.h < h {
 			release(&t.tex)
 			nw, nh := max(w, t.w), max(h, t.h)
-			if t.tex = r.newTexture(nw, nh, pixelFormatBGRA8Unorm, usageRenderTarget|usageShaderRead, nil, 0); t.tex == 0 {
+			if t.tex = r.newPrivateTexture(nw, nh, pixelFormatBGRA8Unorm, usageRenderTarget|usageShaderRead); t.tex == 0 {
 				*t = texture{}
 				return 0
 			}
 			t.w, t.h = nw, nh
 		}
+		t.lastFrame = r.frame
 	}
 	if r.used == len(r.blurred) {
 		r.blurred = append(r.blurred, texture{})
@@ -1771,12 +1786,13 @@ func (r *Renderer) blurImage(cb id, img *scene.Image, bk scene.Backdrop) uintptr
 	r.used++
 	if out.tex == 0 || out.w != w || out.h != h {
 		release(&out.tex)
-		if out.tex = r.newTexture(w, h, pixelFormatBGRA8Unorm, usageRenderTarget|usageShaderRead, nil, 0); out.tex == 0 {
+		if out.tex = r.newPrivateTexture(w, h, pixelFormatBGRA8Unorm, usageRenderTarget|usageShaderRead); out.tex == 0 {
 			*out = texture{}
 			return 0
 		}
 		out.w, out.h = w, h
 	}
+	out.lastFrame = r.frame
 	p := gpu.ImageDownPass(bk)
 	if bk.Radius == 0 {
 		if err := r.pass(cb, f.downPipe, src, out.tex, w, h, &p); err != nil {
@@ -1853,7 +1869,7 @@ func (r *Renderer) fitBackdrop(b *gpu.Builder) error {
 	for i := range f.backdrop {
 		t := &f.backdrop[i]
 		release(&t.tex)
-		if t.tex = r.newTexture(w, h, f.format, usageRenderTarget|usageShaderRead, nil, 0); t.tex == 0 {
+		if t.tex = r.newPrivateTexture(w, h, f.format, usageRenderTarget|usageShaderRead); t.tex == 0 {
 			t.w, t.h = 0, 0
 			return errors.New("metal: cannot create a backdrop texture")
 		}
@@ -2515,6 +2531,23 @@ func (r *Renderer) sweep() {
 			delete(r.canvases, key)
 			r.recycleCanvas(t)
 		}
+	}
+	for i := range r.blurTmp {
+		t := &r.blurTmp[i]
+		if t.tex != 0 && r.frame-t.lastFrame > 240 {
+			release(&t.tex)
+			*t = texture{}
+		}
+	}
+	for i := range r.blurred {
+		t := &r.blurred[i]
+		if t.tex != 0 && r.frame-t.lastFrame > 240 {
+			release(&t.tex)
+			*t = texture{}
+		}
+	}
+	for len(r.blurred) > r.used && r.blurred[len(r.blurred)-1].tex == 0 {
+		r.blurred = r.blurred[:len(r.blurred)-1]
 	}
 }
 
