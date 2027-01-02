@@ -355,13 +355,20 @@ export default defineConfig({
 });
 ```
 
-Create a product-scoped upload key once in the Express console, and store
-it with the update signing key as repository secrets:
+If the app has no update signing key yet, make one with `iuf keygen`, put
+its public key in `updates.publicKey`, and keep `iuf-update.key` out of the
+repository. Create a product-scoped upload key once in the Express console.
+Store the signing key and upload key as repository secrets:
 
 ```sh
 gh secret set IUF_UPDATER_PRIVATE_KEY < path/to/iuf-update.key
 gh secret set DISTRIBUTION_UPLOAD_KEY
 ```
+
+`DISTRIBUTION_UPLOAD_KEY` uploads artifacts and publishes a release created
+by that same key. To publish a release created by the console or another
+key, also set `DISTRIBUTION_TOKEN` (a publisher's Sphere access token) and
+pass it to the publish job; or publish the draft in the console.
 
 A tag builds each platform and uploads its update archive to the release of
 the configuration's version, then a last job publishes the release, once
@@ -427,6 +434,7 @@ jobs:
       - name: Publish the release
         env:
           DISTRIBUTION_UPLOAD_KEY: ${{ secrets.DISTRIBUTION_UPLOAD_KEY }}
+          DISTRIBUTION_TOKEN: ${{ secrets.DISTRIBUTION_TOKEN }}
         run: bunx iuf-cli publish --platform express --publish
 ```
 

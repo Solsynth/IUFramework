@@ -19,10 +19,23 @@ writes.
 
 ## Set up
 
-Use the plugin in Go, with the distribution API's base URL (the URL that
+1. Make the key pair that signs update archives:
+
+```sh
+iuf keygen
+```
+
+It writes `iuf-update.key` (secret) and `iuf-update.pub` (public) to
+`iuf/update-keys` in the user's configuration directory, or to `-o <dir>`.
+Put the contents of `iuf-update.pub` in `updates.publicKey` and keep
+`iuf-update.key` out of the repository: in a password manager and in the
+`IUF_UPDATER_PRIVATE_KEY` secret of CI. `iuf build` reads the secret from
+`IUF_UPDATER_PRIVATE_KEY`, or from the path in `updates.privateKey`.
+
+2. Use the plugin in Go, with the distribution API's base URL (the URL that
 `/products/{id}/update` is appended to, such as
-`https://api.solian.app/express` or `https://distribution.example.com/api`)
-and the product's ID (UUID):
+`https://api.solian.app/express`, `https://api.solian.app/dist` or
+`https://distribution.example.com/api`) and the product's ID (UUID):
 
 ```go
 import (
@@ -39,8 +52,8 @@ func main() {
 }
 ```
 
-Add the product to `updates` in iuf.config.ts, with the public key of `iuf
-keygen` (which signs the archives `iuf build` writes):
+3. Add the product and the public key to `updates` in `iuf.json` or
+`iuf.config.ts`:
 
 ```ts
 export default defineConfig({
@@ -49,12 +62,17 @@ export default defineConfig({
     express: {
       baseUrl: "https://api.solian.app/express",
       product: "00000000-0000-0000-0000-000000000000",
+      // channel: "stable", // "rolling" publishes each release as artifacts arrive
     },
   },
 });
 ```
 
-Then build the app and publish its update archives:
+4. Create a product-scoped upload key once in the Solsynth Express console
+for the product (or with `POST /products/{product}/upload-api-keys`), and
+save its plaintext immediately as `DISTRIBUTION_UPLOAD_KEY`: it is shown only
+when created. Then build the app
+and publish its update archives:
 
 ```sh
 IUF_UPDATER_PRIVATE_KEY=… iuf build --platform darwin/universal,windows/amd64,linux/amd64
@@ -62,14 +80,18 @@ DISTRIBUTION_UPLOAD_KEY=… iuf publish --platform express
 ```
 
 `iuf publish --platform express` uploads the archives of the build's version
-to the release on the product, with the product upload key in
-`DISTRIBUTION_UPLOAD_KEY` (as `DISTRIBUTION_API_BASE_URL` and
-`DISTRIBUTION_PRODUCT_ID` when they are not in the configuration), and
-attaches them for their platform and architecture. With `--publish`, or on
-the `rolling` channel, it publishes the release too; otherwise review it in
-the Solsynth Express console and publish it there, or run `iuf publish
---platform express --publish` once every platform is uploaded. With no
-`github` or `url` in `updates`, the update files, manifests and delta
+to the release on the product, with `DISTRIBUTION_UPLOAD_KEY`, and attaches
+them for their platform and architecture. `DISTRIBUTION_API_BASE_URL` and
+`DISTRIBUTION_PRODUCT_ID` override `updates.express.baseUrl` and
+`updates.express.product`; `--base-url`, `--product`, `--channel`, `--version`
+and `--file` override the flags and configuration. With `--publish`, or on
+the `rolling` channel, it publishes the release too; with no archives to
+upload, `--publish` publishes the release of the configured version by
+itself. Otherwise review the release in the Solsynth Express console and
+publish it there, or publish it with `iuf publish --platform express
+--publish` (or a publisher's Sphere token in `DISTRIBUTION_TOKEN` or
+`SPHERE_ACCESS_TOKEN`) when the release was not created by the upload key.
+With no `github` or `url` in `updates`, the update files, manifests and delta
 updates are not written: the archives are checked by the size and SHA-256 of
 the Express release.
 
