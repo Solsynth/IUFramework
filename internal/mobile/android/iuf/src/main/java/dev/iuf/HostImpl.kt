@@ -1226,27 +1226,12 @@ object HostImpl : HostCalls {
         screen.addView(anchor, lp)
         val menu = android.widget.PopupMenu(a, anchor)
         val r = WireReader(c.items)
-        var group = 0
-        var order = 0
-        while (!r.done()) {
-            val id = r.int()
-            val label = r.string()
-            val enabled = r.bool()
-            val checked = r.bool()
-            if (id == 0L) {
-                group++
-                continue
-            }
-            val item = menu.menu.add(group, id.toInt(), order++, label)
-            item.isEnabled = enabled
-            if (checked) {
-                item.isCheckable = true
-                item.isChecked = true
-            }
-        }
+        populatePopupMenu(r, menu.menu)
         var picked = 0L
         menu.setOnMenuItemClickListener {
-            picked = it.itemId.toLong()
+            if (!it.hasSubMenu()) {
+                picked = it.itemId.toLong()
+            }
             true
         }
         menu.setOnDismissListener {
@@ -1254,6 +1239,42 @@ object HostImpl : HostCalls {
             Go.send(Event.menuPicked(c.req, picked))
         }
         anchor.post { menu.show() }
+    }
+
+    private fun populatePopupMenu(r: WireReader, menu: android.view.Menu) {
+        val count = r.int().toInt()
+        var group = 0
+        var order = 0
+        for (i in 0 until count) {
+            when (r.int().toInt()) {
+                0 -> group++
+                1 -> {
+                    val id = r.int()
+                    val label = r.string()
+                    r.string() // subtitle
+                    val enabled = r.bool()
+                    val checked = r.bool()
+                    r.bytes() // icon
+                    r.bool() // iconTemplate
+                    val item = menu.add(group, id.toInt(), order++, label)
+                    item.isEnabled = enabled
+                    if (checked) {
+                        item.isCheckable = true
+                        item.isChecked = true
+                    }
+                }
+                2 -> {
+                    val label = r.string()
+                    r.string() // subtitle
+                    val enabled = r.bool()
+                    r.bytes() // icon
+                    r.bool() // iconTemplate
+                    val sub = menu.addSubMenu(group, 0, order++, label)
+                    sub.item.isEnabled = enabled
+                    populatePopupMenu(r, sub)
+                }
+            }
+        }
     }
 
     override fun setBarItems(c: SetBarItemsCall) {

@@ -399,7 +399,7 @@ func (b *Backend) PopupMenu(m *platform.Menu, pw platform.Window, pos *platform.
 		return
 	}
 	var enc wire.Writer
-	encodeMenu(&enc, m, "")
+	encodeMenu(&enc, m)
 	var x, y float64
 	if pos != nil {
 		x, y = float64(pos.X), float64(pos.Y)
@@ -420,30 +420,52 @@ func (b *Backend) PopupMenu(m *platform.Menu, pw platform.Window, pos *platform.
 	}
 }
 
-// encodeMenu writes the items a phone's menu shows, in order, as the hosts
-// read them: ID (0 for a separator), label, enabled, checked, destructive
-// role. Phones' menus have one level: a submenu's items follow, under their
-// labels.
-func encodeMenu(w *wire.Writer, m *platform.Menu, prefix string) {
+// encodeMenu writes a menu tree for the mobile hosts: the count of visible
+// items, then for each item its kind (0 separator, 1 action, 2 submenu) and
+// fields:
+//   - separator: no further fields
+//   - action: ID, label, subtitle, enabled, checked, icon PNG, icon template
+//   - submenu: label, subtitle, enabled, icon PNG, icon template, then its
+//     children encoded the same way.
+func encodeMenu(w *wire.Writer, m *platform.Menu) {
+	n := 0
+	for _, it := range m.Items {
+		if it.Visible {
+			n++
+		}
+	}
+	w.Int(n)
 	for _, it := range m.Items {
 		if !it.Visible {
 			continue
 		}
-		if it.Submenu != nil {
-			encodeMenu(w, it.Submenu, prefix+it.Label+" › ")
-			continue
-		}
 		if it.Type == platform.MenuItemSeparator {
 			w.Int(0)
-			w.String("")
-			w.Bool(false)
-			w.Bool(false)
 			continue
 		}
+		var png []byte
+		var tmpl bool
+		if it.Icon != nil {
+			png, tmpl = it.Icon.PNG, it.Icon.Template
+		}
+		if it.Submenu != nil {
+			w.Int(2)
+			w.String(it.Label)
+			w.String(it.Subtitle)
+			w.Bool(it.Enabled)
+			w.Bytes(png)
+			w.Bool(tmpl)
+			encodeMenu(w, it.Submenu)
+			continue
+		}
+		w.Int(1)
 		w.Int(it.ID)
-		w.String(prefix + it.Label)
+		w.String(it.Label)
+		w.String(it.Subtitle)
 		w.Bool(it.Enabled)
 		w.Bool(it.Checked)
+		w.Bytes(png)
+		w.Bool(tmpl)
 	}
 }
 

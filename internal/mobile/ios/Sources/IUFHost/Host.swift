@@ -838,28 +838,169 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
         UIPasteboard.general.image = UIImage(data: Data(c.png))
     }
 
-    /// A menu shown by the app, as a context menu: an action sheet, from the
-    /// point on an iPad.
+    /// A menu shown by the app, as a native context menu (UIMenu) at the
+    /// requested point, falling back to an action sheet before iOS 17.4.
     func popupMenu(_ c: PopupMenuCall) {
+        if #available(iOS 17.4, *),
+           let hostView = (windows[c.id]?.window != nil ? windows[c.id] : nil) ?? presenter.view,
+           hostView.window != nil {
+            let anchor = MenuAnchorButton(type: .custom)
+            var elements: [UIMenuElement] = []
+            c.items.withUnsafeBytes { buf in
+                var r = WireReader(buf)
+                elements = decodeUIMenu(&r) { [weak anchor] id in
+                    anchor?.choose(id)
+                }
+            }
+            if elements.isEmpty {
+                Go.send(Event.menuPicked(req: c.req, item: 0))
+                return
+            }
+            let at = c.x == 0 && c.y == 0
+                ? CGPoint(x: hostView.bounds.midX, y: hostView.bounds.midY)
+                : CGPoint(x: c.x, y: c.y)
+            anchor.frame = CGRect(x: at.x, y: at.y, width: 1, height: 1)
+            anchor.backgroundColor = .clear
+            anchor.menu = UIMenu(title: "", children: elements)
+            anchor.showsMenuAsPrimaryAction = true
+            anchor.onResult = { id in
+                Go.send(Event.menuPicked(req: c.req, item: id))
+            }
+            hostView.addSubview(anchor)
+            anchor.performPrimaryAction()
+            DispatchQueue.main.async { [weak self, weak anchor] in
+                guard let anchor, !anchor.displayed && !anchor.sent else { return }
+                anchor.cancelSilently()
+                self?.presentActionSheet(c)
+            }
+            return
+        }
+        presentActionSheet(c)
+    }
+
+    private func presentActionSheet(_ c: PopupMenuCall) {
         let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
         c.items.withUnsafeBytes { buf in
             var r = WireReader(buf)
-            while r.at < buf.count {
-                let id = r.int(), label = r.string(), enabled = r.bool(), checked = r.bool()
-                if id == 0 { continue }
-                let a = UIAlertAction(title: label, style: .default) { _ in
-                    Go.send(Event.menuPicked(req: c.req, item: id))
-                }
-                a.isEnabled = enabled
-                if checked { a.setValue(true, forKey: "checked") }
-                sheet.addAction(a)
-            }
+            decodeActionSheet(&r, into: sheet, prefix: "", req: c.req)
         }
         sheet.addAction(UIAlertAction(title: NSLocalizedString("Cancel", comment: ""), style: .cancel) { _ in
             Go.send(Event.menuPicked(req: c.req, item: 0))
         })
         popover(sheet, x: c.x, y: c.y)
         present(sheet)
+    }
+
+    private func decodeActionSheet(_ r: inout WireReader, into sheet: UIAlertController, prefix: String, req: Int) {
+        let count = r.int()
+        for _ in 0..<count {
+            let kind = r.int()
+            switch kind {
+            case 0:
+                continue
+            case 1:
+                let id = r.int(), label = r.string(), _ = r.string()
+                let enabled = r.bool(), checked = r.bool()
+                _ = r.bytes(); _ = r.bool()
+                let a = UIAlertAction(title: prefix + label, style: .default) { _ in
+                    Go.send(Event.menuPicked(req: req, item: id))
+                }
+                a.isEnabled = enabled
+                if checked { a.setValue(true, forKey: "checked") }
+                sheet.addAction(a)
+            case 2:
+                let label = r.string(), _ = r.string(), _ = r.bool()
+                _ = r.bytes(); _ = r.bool()
+                decodeActionSheet(&r, into: sheet, prefix: prefix + label + " › ", req: req)
+            default:
+                return
+            }
+        }
+    }
+
+    private func decodeUIMenu(_ r: inout WireReader, onChoose: @escaping (Int) -> Void) -> [UIMenuElement] {
+        let count = r.int()
+        var sections: [[UIMenuElement]] = [[]]
+        for _ in 0..<count {
+            let kind = r.int()
+            switch kind {
+            case 0:
+                if !(sections.last?.isEmpty ?? true) {
+                    sections.append([])
+                }
+            case 1:
+                let id = r.int()
+                let label = r.string()
+                let subtitle = r.string()
+                let enabled = r.bool()
+                let checked = r.bool()
+                let icon = r.bytes()
+                let template = r.bool()
+                var attrs: UIMenuElement.Attributes = []
+                if !enabled { attrs.insert(.disabled) }
+                let action = UIAction(
+                    title: label,
+                    subtitle: subtitle.isEmpty ? nil : subtitle,
+                    image: menuIcon(icon, template: template),
+                    attributes: attrs,
+                    state: checked ? .on : .off
+                ) { _ in
+                    onChoose(id)
+                }
+                sections[sections.count - 1].append(action)
+            case 2:
+                let label = r.string()
+                let subtitle = r.string()
+                let enabled = r.bool()
+                let icon = r.bytes()
+                let template = r.bool()
+                let children = decodeUIMenu(&r, onChoose: onChoose)
+                let img = menuIcon(icon, template: template)
+                if !enabled {
+                    let action = UIAction(
+                        title: label,
+                        subtitle: subtitle.isEmpty ? nil : subtitle,
+                        image: img,
+                        attributes: .disabled
+                    ) { _ in }
+                    sections[sections.count - 1].append(action)
+                } else {
+                    let sub = UIMenu(
+                        title: label,
+                        subtitle: subtitle.isEmpty ? nil : subtitle,
+                        image: img,
+                        children: children
+                    )
+                    sections[sections.count - 1].append(sub)
+                }
+            default:
+                break
+            }
+        }
+        let nonEmpty = sections.filter { !$0.isEmpty }
+        if nonEmpty.count <= 1 {
+            return nonEmpty.first ?? []
+        }
+        return nonEmpty.map { UIMenu(title: "", options: .displayInline, children: $0) }
+    }
+
+    private func menuIcon(_ png: [UInt8], template: Bool) -> UIImage? {
+        guard !png.isEmpty, let raw = UIImage(data: Data(png)) else { return nil }
+        let box: CGFloat = 18
+        let w = raw.size.width, h = raw.size.height
+        let size: CGSize
+        if w > 0 && h > 0 {
+            let scale = min(box / w, box / h)
+            size = CGSize(width: max(1, (w * scale).rounded()), height: max(1, (h * scale).rounded()))
+        } else {
+            size = CGSize(width: box, height: box)
+        }
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = UIScreen.main.scale
+        let rendered = UIGraphicsImageRenderer(size: size, format: fmt).image { _ in
+            raw.draw(in: CGRect(origin: .zero, size: size))
+        }
+        return rendered.withRenderingMode(template ? .alwaysTemplate : .alwaysOriginal)
     }
 
     func setBarItems(_ c: SetBarItemsCall) {
@@ -944,4 +1085,58 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
     func measureTextRun(_ c: MeasureTextRunCall) -> MeasureTextRunReply { MeasureTextRunReply() }
     func drawText(_ c: DrawTextCall) -> DrawTextReply { DrawTextReply() }
     func registerFont(_ c: RegisterFontCall) -> RegisterFontReply { RegisterFontReply() }
+}
+
+/// Invisible 1×1 UIButton anchored at the requested menu point so UIKit
+/// presents a native UIMenu via performPrimaryAction() and reports dismissal.
+private final class MenuAnchorButton: UIButton {
+    var onResult: ((Int) -> Void)?
+    private(set) var displayed = false
+    private(set) var sent = false
+    private var picked = 0
+
+    func choose(_ id: Int) {
+        picked = id
+        send()
+    }
+
+    func cancelSilently() {
+        sent = true
+        onResult = nil
+        removeFromSuperview()
+    }
+
+    private func send() {
+        if sent { return }
+        sent = true
+        let cb = onResult
+        onResult = nil
+        cb?(picked)
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+        displayed = true
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        let finish = { [weak self] in
+            self?.send()
+            self?.removeFromSuperview()
+        }
+        if let animator {
+            animator.addCompletion(finish)
+        } else {
+            DispatchQueue.main.async(execute: finish)
+        }
+    }
 }
