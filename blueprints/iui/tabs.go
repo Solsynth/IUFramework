@@ -61,12 +61,16 @@ func SegmentedTabs(selected *ui.Signal[string], tabs []Tab, opts ...TabBoxOption
 	})
 	parts := ui.TabsBase(idx)
 	strip := parts.List
-	strip.BaseStyle(s.Of(
+	stripStyle := []s.Attr{
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4),
 		s.Width(s.Fill), s.Height(40), s.Padding(4),
 		s.Radius(RadiusCapsule), s.Background(CardBg), s.NoShrink(true),
-		s.Overflow(s.ScrollX), buttonMotion,
-	))
+		buttonMotion,
+	}
+	if len(tabs) > 4 {
+		stripStyle = append(stripStyle, s.Overflow(s.ScrollX))
+	}
+	strip.BaseStyle(s.Of(stripStyle...))
 	if o.Label != "" {
 		strip.Label(o.Label)
 	}
@@ -82,7 +86,8 @@ func SegmentedTabs(selected *ui.Signal[string], tabs []Tab, opts ...TabBoxOption
 			tab := parts.Tab().Style(s.Of(
 				s.Grow(1), s.Basis(0), s.MinWidth(88),
 				s.Height(s.Fill), s.Radius(RadiusCapsule),
-				s.Align(s.Center), s.Justify(s.Center), s.ZIndex(1),
+				s.Align(s.Center), s.Justify(s.Center),
+				s.ZIndex(1), s.Checked(s.ZIndex(0)),
 				s.Font(FontSans), s.FontSize(13.5), s.FontWeight(s.Semibold),
 				s.LineHeight(1.2), s.NoWrap(true),
 				s.Background(s.Transparent), s.TextColor(Dim),

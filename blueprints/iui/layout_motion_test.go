@@ -239,6 +239,49 @@ func TestTabSelectionPillFliesBetweenTabs(t *testing.T) {
 	}
 }
 
+func TestSegmentedTabsEqualWidthAndClick(t *testing.T) {
+	sel := ui.NewSignal("a")
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Of(s.Width(s.Fill), s.Padding(12))).Children(func() {
+			iui.SegmentedTabs(sel, []iui.Tab{
+				{Key: "a", Label: "Transactions"},
+				{Key: "b", Label: "My Funds"},
+				{Key: "c", Label: "Orders"},
+			}, iui.TabBoxOptions{Label: "Wallet"})
+		})
+	}, 480, 80)
+	defer tt.Close()
+
+	ra, ok := tt.Find("Transactions")
+	if !ok {
+		t.Fatal("Transactions tab not found")
+	}
+	rb, ok := tt.Find("My Funds")
+	if !ok {
+		t.Fatal("My Funds tab not found")
+	}
+	rc, ok := tt.Find("Orders")
+	if !ok {
+		t.Fatal("Orders tab not found")
+	}
+	// Three segments should share the full bar width (~146px each inside 456px), not bunch at 88px.
+	if ra.W < 130 || math.Abs(float64(ra.W-rb.W)) > 2 || math.Abs(float64(rb.W-rc.W)) > 2 {
+		t.Errorf("segments not equal full-width: a=%+v b=%+v c=%+v", ra, rb, rc)
+	}
+	if err := tt.Click("Orders"); err != nil {
+		t.Fatalf("click Orders: %v", err)
+	}
+	if sel.Peek() != "c" {
+		t.Fatalf("selected = %q, want c", sel.Peek())
+	}
+	if err := tt.Click("Transactions"); err != nil {
+		t.Fatalf("click Transactions: %v", err)
+	}
+	if sel.Peek() != "a" {
+		t.Fatalf("selected = %q, want a", sel.Peek())
+	}
+}
+
 // labelInk counts pixels in a sidebar row's caption area that differ from
 // the row's background.
 func sidebarLabelInk(t *testing.T, tt *ui.Tester, row ui.Rect) int {
