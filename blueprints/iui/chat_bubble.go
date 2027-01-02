@@ -21,11 +21,13 @@ var ChatBubblePopSpring = ui.BouncySpring(380 * time.Millisecond)
 var ChatBubbleMorphSpring = ui.BouncySpring(420 * time.Millisecond)
 
 // ChatBubbleMotion smoothly morphs a bubble's connected corners when a
-// follow-up message from the same sender arrives below it.
+// follow-up message from the same sender arrives below it, and fades its
+// opacity across sending/sent state transitions.
 var ChatBubbleMotion = ui.Animate(&ui.Transition{
 	Animation: ui.Animation{Duration: DurationBase, Ease: EaseOut},
 	Radius:    true,
 	Colors:    true,
+	Opacity:   true,
 })
 
 // ChatBubbleEnterMotion returns a bouncy spring enter transition for a newly
