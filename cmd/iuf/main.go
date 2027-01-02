@@ -32,6 +32,7 @@ Commands:
 	tsx                  compile a TSX app to one JavaScript bundle ahead of time
 	i18n check [dir]     check the app's catalogs of messages
 	dev                  run a development build with live reload
+	clean                remove build caches (native modules and media)
 	build                build production apps (a .app and a .dmg on macOS)
 	native <command>     make, check, call and build native modules in Swift,
 	                     Kotlin, Rust or Zig, experimental (iuf native help)
@@ -89,6 +90,8 @@ func main() {
 		err = runTSX(args)
 	case "dev":
 		err = runDev(args)
+	case "clean":
+		err = runClean(args)
 	case "i18n":
 		err = runI18n(args)
 	case "build":
