@@ -180,15 +180,15 @@ func SheetScaffold(open *ui.Signal[bool], o SheetScaffoldOptions, body func()) {
 		}
 		panel.Style(panelStyle).Label(label)
 		panel.Children(func() {
-			ui.Box().Style(s.Of(
-				s.Width(s.Fill), s.Padding(12, 0, 4, 0),
-				s.Align(s.Center), s.NoShrink(true),
-			)).Children(func() {
-				ui.Box().Style(s.Of(
-					s.Width(32), s.Height(4), s.Radius(RadiusCapsule),
-					s.Background(BaseContent.Alpha(0.40)),
-				))
-			})
+			// ui.Box().Style(s.Of(
+			// 	s.Width(s.Fill), s.Padding(12, 0, 4, 0),
+			// 	s.Align(s.Center), s.NoShrink(true),
+			// )).Children(func() {
+			// 	ui.Box().Style(s.Of(
+			// 		s.Width(32), s.Height(4), s.Radius(RadiusCapsule),
+			// 		s.Background(BaseContent.Alpha(0.40)),
+			// 	))
+			// })
 			ui.Row().Style(s.Of(
 				s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center), s.Gap(8),
 				s.Padding(0, 20, 10, 8), s.NoShrink(true),
