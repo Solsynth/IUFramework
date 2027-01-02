@@ -44,16 +44,18 @@ func ChatBubbleEnterMotion(delay time.Duration) s.Attr {
 
 // ChatBubbleMorphMotion returns a bouncy shared-element flight transition
 // that morphs a newly sent chat bubble from a matching composer anchor into
-// its resting position in the timeline.
+// its resting position in the timeline. ScaleContent keeps the bubble's text
+// laid out at its final width so lines never re-wrap or flash mid-flight.
 func ChatBubbleMorphMotion(matchTag any) s.Attr {
 	return ui.Animate(&ui.Transition{
-		Animation: ChatBubbleMorphSpring,
-		Match:     matchTag,
-		Fly:       true,
-		Colors:    true,
-		Opacity:   true,
-		Radius:    true,
-		Pose:      true,
+		Animation:    ChatBubbleMorphSpring,
+		Match:        matchTag,
+		Fly:          true,
+		ScaleContent: true,
+		Colors:       true,
+		Opacity:      true,
+		Radius:       true,
+		Pose:         true,
 	})
 }
 
