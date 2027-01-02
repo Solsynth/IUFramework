@@ -14,6 +14,7 @@ func listWheelView() (*Tester, *ListElement[int, int]) {
 		l = List(ints(100), self, func(i int, _ ListRow) {
 			Box().Style(style.Width(style.Fill), style.Height(40))
 		}).Style(style.Width(200), style.Height(100))
+		l.Scrollbars(ScrollbarHidden)
 	}, 200, 100)
 	tt.Frame()
 	return tt, l

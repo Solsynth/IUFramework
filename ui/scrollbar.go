@@ -9,9 +9,8 @@ import "src.solsynth.dev/islandui/iuf/style"
 // ScrollbarStyle).
 //
 // The view paints the bar with Painter.Scrollbar while it shows it, as a
-// scroll container shows its own while the pointer is over it or drags a
-// thumb, and maps a drag of the thumb to an offset with Thumb and
-// OffsetAt.
+// scroll container does its own, and maps a drag of the thumb to an offset
+// with Thumb and OffsetAt.
 //
 //	bar := ui.Scrollbar{Box: r, View: viewH, Content: contentH, Offset: scrollY}
 //	if hovered || dragging {
@@ -331,24 +330,48 @@ func scrollThumb(pos, track, view, content, offset, minLength, maxLengthRatio, i
 	return pos + inset + at, thumb
 }
 
-// The scroll bars of scroll containers: shown while the pointer is over
-// the container or drags a thumb (or always, KeepScrollbars), as AppKit's
-// overlay scrollers, their thumbs dragged and their tracks paging.
+// ScrollbarMode is when a scroll container shows its scroll bars.
+type ScrollbarMode uint8
+
+const (
+	// ScrollbarAuto, the default, shows the bars while the container
+	// scrolls, while the pointer is over their area (not the whole
+	// scrollable area), or while a thumb is dragged, fading them in and
+	// out. The desktop's always-visible preference shows them at rest.
+	ScrollbarAuto ScrollbarMode = iota
+	// ScrollbarHidden never shows the bars, nor lets them take the
+	// pointer. The container scrolls as it does otherwise.
+	ScrollbarHidden
+	// ScrollbarVisible keeps the bars showing while the content
+	// overflows, with the pointer anywhere.
+	ScrollbarVisible
+)
+
+// The scroll bars of scroll containers: shown as their ScrollbarMode says,
+// as AppKit's overlay scrollers, their thumbs dragged and their tracks
+// paging.
 
 // barConf is how a scroll container's bars show (nodeExt.bars): nil for
-// as the theme says, on hover, on both axes.
+// as the theme says, ScrollbarAuto, on both axes.
 type barConf struct {
 	style *ScrollbarStyle
 	inset style.Edges
 	hide  uint8
-	keep  bool
+	mode  ScrollbarMode
 }
 
 const (
-	barHideAll = 1 << iota
-	barHideX
+	barHideX = 1 << iota
 	barHideY
 )
+
+// barModeOf returns xe's scroll bars' mode, ScrollbarAuto when unset.
+func barModeOf(xe *nodeExt) ScrollbarMode {
+	if xe != nil && xe.scroll.bars != nil {
+		return xe.scroll.bars.mode
+	}
+	return ScrollbarAuto
+}
 
 // barsOf returns the bars' configuration of id, made the first time.
 func (e *engine) barsOf(id nodeID) *barConf {
@@ -397,20 +420,27 @@ func (el Element) ScrollbarInsets(in style.Edges) Element {
 	return el
 }
 
-// Scrollbars shows or hides the scroll bars of this scroll container, and
-// their targets for the pointer: they show while the pointer is over it by
-// default. Hidden, the wheel, ScrollTo, the keyboard's focus and assistive
-// technology still scroll it.
-func (el Element) Scrollbars(visible bool) Element {
+// Scrollbars sets when this scroll container shows its scroll bars, and
+// makes them targets for the pointer: ScrollbarAuto (the default) while it
+// scrolls or the pointer is over the bar area, fading them in and out;
+// ScrollbarHidden never; ScrollbarVisible while the content overflows,
+// with the pointer anywhere. Hidden, the wheel, ScrollTo, the keyboard's
+// focus and assistive technology still scroll it.
+func (el Element) Scrollbars(mode ScrollbarMode) Element {
 	if id := el.node(); id != 0 {
 		e := el.c.e
 		was := e.barUnder(id)
 		b := e.barsOf(id)
-		b.hide &^= barHideAll
-		if !visible {
-			b.hide |= barHideAll
+		old := b.mode
+		b.mode = mode
+		switch mode {
+		case ScrollbarHidden:
 			e.endBarDrag(id)
 			e.clearBarFlash(id)
+		case ScrollbarVisible:
+			if old != ScrollbarVisible {
+				e.clearBarFlash(id)
+			}
 		}
 		e.barsChanged(id, was)
 	}
@@ -430,20 +460,22 @@ func (e *engine) barsChanged(id nodeID, was bool) {
 	e.mark(id, dirtyPaint)
 	if was && e.pointerIn && e.barDrag.id != id {
 		e.rehover()
+	}
+	if e.pointerIn {
 		e.overBars(e.pointer)
 	}
 }
 
 // ScrollbarAxes shows or hides the horizontal and vertical scroll bars of
 // this scroll container on their own, both by default. Hiding the bar
-// being dragged ends the drag. Scrollbars(false) hides both whatever it
-// says.
+// being dragged ends the drag. Scrollbars(ScrollbarHidden) hides both
+// whatever it says.
 func (el Element) ScrollbarAxes(horizontal, vertical bool) Element {
 	if id := el.node(); id != 0 {
 		e := el.c.e
 		was := e.barUnder(id)
 		b := e.barsOf(id)
-		b.hide &= barHideAll
+		b.hide &^= barHideX | barHideY
 		if !horizontal {
 			b.hide |= barHideX
 		}
@@ -457,23 +489,6 @@ func (el Element) ScrollbarAxes(horizontal, vertical bool) Element {
 			e.endBarDrag(id)
 		}
 		e.barsChanged(id, was)
-	}
-	return el
-}
-
-// KeepScrollbars keeps this scroll container's scroll bars showing while
-// its content overflows it, with the pointer over it or not, rather than
-// only while it is hovered or a bar is dragged: a view whose place in its
-// content matters, as a long diff filling a window, shows how far along it
-// is. The bars look and take presses as they do on hover; Scrollbars and
-// ScrollbarAxes still hide them.
-func (el Element) KeepScrollbars(keep bool) Element {
-	if id := el.node(); id != 0 {
-		el.c.e.barsOf(id).keep = keep
-		if keep {
-			el.c.e.clearBarFlash(id)
-		}
-		el.c.e.mark(id, dirtyPaint)
 	}
 	return el
 }
@@ -545,9 +560,9 @@ func (e *engine) barGeometryAt(id nodeID, box Rect, shift Point) scrollGeometry 
 			own = *conf.style
 		}
 		hide, in = conf.hide, conf.inset
-	}
-	if hide&barHideAll != 0 {
-		return g
+		if conf.mode == ScrollbarHidden {
+			return g
+		}
 	}
 	posed := e.barPosed(id)
 	var vis Rect
@@ -621,54 +636,59 @@ func (e *engine) barGeometryAt(id nodeID, box Rect, shift Point) scrollGeometry 
 	return g
 }
 
-// hovers reports whether the pointer is over id: id is the node under it
-// or holds it.
-func (e *engine) hovers(id nodeID) bool {
-	for a := e.under; a != 0; a = e.n(a).parent {
-		if a == id {
-			return true
-		}
+// barHeld reports whether the scroll container id holds its bars showing:
+// its mode is visible, the desktop prefers them shown, or the pointer is
+// over their area or drags a thumb. It leaves out scroll flashes.
+func (e *engine) barHeld(id nodeID, xe *nodeExt) bool {
+	switch barModeOf(xe) {
+	case ScrollbarHidden:
+		return false
+	case ScrollbarVisible:
+		return true
 	}
-	return false
+	if e.prefs.AlwaysShowScrollbars {
+		return true
+	}
+	return e.barOver == id || e.barDrag.id == id
 }
 
-// barsShown reports whether the scroll container id shows its bars to
-// the pointer: kept, preferred always visible by the desktop, hovered, or
-// with its thumb or the thumb of one inside it dragged.
+// barsShown reports whether the scroll container id shows its bars, or is
+// fading them in or out: visible or preferred shown by the desktop, held by
+// the pointer or a drag, or flashing after a scroll.
 func (e *engine) barsShown(id nodeID, xe *nodeExt) bool {
 	if e.touch != nil && e.lastTouch {
 		// A finger shows its indicators as it moves the content.
 		return false
 	}
-	if b := xe.scroll.bars; b != nil {
-		if b.hide&barHideAll != 0 {
-			return false
-		}
-		if b.keep {
-			return true
-		}
+	if barModeOf(xe) == ScrollbarHidden {
+		return false
 	}
-	if e.prefs.AlwaysShowScrollbars {
+	if e.barHeld(id, xe) {
 		return true
 	}
-	return e.hovers(id) || e.barDrag.id != 0 && e.inside(e.barDrag.id, id)
+	return e.barFlashVisible(id)
 }
 
 // scrollbars paints the bars of the scroll container id, which paints at
 // box: on a touch screen, its thin indicators as alpha says while it
-// moves; elsewhere, its bars while they show or fade after scrolling.
+// moves; elsewhere, its bars while they show, fading in and out.
 func (p *Painter) scrollbars(id nodeID, box Rect, xe *nodeExt, alpha float32) {
 	e := p.e
-	shown := e.barsShown(id, xe)
-	flash := float32(0)
-	if !shown && (e.touch == nil || !e.lastTouch) {
-		flash = e.barFlashAlpha(id)
-	}
-	if e.touch == nil && !shown && flash <= 0 {
+	if barModeOf(xe) == ScrollbarHidden {
 		return
 	}
-	// Where fingers are, a mouse or a trackpad over it shows the bars too.
-	touch := e.touch != nil && !shown && flash <= 0
+	finger := e.touch != nil && e.lastTouch
+	opacity := float32(0)
+	if !finger {
+		if e.barHeld(id, xe) {
+			opacity = 1
+		} else {
+			opacity = e.barFlashAlpha(id)
+			if opacity <= 0 {
+				return
+			}
+		}
+	}
 	var shift Point
 	if p.layerOf != 0 || p.copying {
 		abs := e.absRect(id)
@@ -686,18 +706,18 @@ func (p *Painter) scrollbars(id nodeID, box Rect, xe *nodeExt, alpha float32) {
 	}
 	st := g.style
 	switch {
-	case touch:
+	case finger:
 		// A finger shows the thumbs, on no track, for a moment as it moves
 		// the content, and they fade.
 		st.Track = style.Color{}
 		st.TrackWidth = st.ThumbWidth + 4
 		st.Thumb = st.Thumb.Alpha(alpha)
 		st.Hover, st.Active = st.Thumb, st.Thumb
-	case !shown && flash < 1:
-		st.Track = st.Track.Alpha(flash)
-		st.Thumb = st.Thumb.Alpha(flash)
-		st.Hover = st.Hover.Alpha(flash)
-		st.Active = st.Active.Alpha(flash)
+	case opacity < 1:
+		st.Track = st.Track.Alpha(opacity)
+		st.Thumb = st.Thumb.Alpha(opacity)
+		st.Hover = st.Hover.Alpha(opacity)
+		st.Active = st.Active.Alpha(opacity)
 	}
 	if st.Track.A > 0 {
 		if g.vertical {
@@ -707,22 +727,21 @@ func (p *Painter) scrollbars(id nodeID, box Rect, xe *nodeExt, alpha float32) {
 			p.Fill(g.hTrack, st.Track, 0)
 		}
 	}
-	// Hover colors the bar the pointer is over, and both while kept, as
-	// they show as on hover.
-	keep := xe.scroll.bars != nil && xe.scroll.bars.keep
+	// Hover colors the bar the pointer is over, and dragging colors its
+	// thumb as active.
 	d := e.barDrag
 	dragV, dragH := d.id == id && !d.horizontal, d.id == id && d.horizontal
 	vc, hc := st.Thumb, st.Thumb
 	switch {
 	case dragV:
 		vc = st.Active
-	case keep || e.barOver == id && e.barOverAxis == 1:
+	case e.barOver == id && e.barOverAxis == 1:
 		vc = st.Hover
 	}
 	switch {
 	case dragH:
 		hc = st.Active
-	case keep || e.barOver == id && e.barOverAxis == 2:
+	case e.barOver == id && e.barOverAxis == 2:
 		hc = st.Hover
 	}
 	grow := st.ThumbWidth+2 <= st.TrackWidth
@@ -749,7 +768,8 @@ func (e *engine) barAt(id nodeID, p Point) (nodeID, uint8, scrollGeometry) {
 			continue
 		}
 		ob, own := xe.widget.(ownBars)
-		if own && e.touch != nil && e.lastTouch || !own && (!e.overflowing(a) || !e.barsShown(a, xe)) {
+		if barModeOf(xe) == ScrollbarHidden || own && e.touch != nil && e.lastTouch ||
+			!own && !e.overflowing(a) || !e.pointerIn && !e.barHeld(a, xe) {
 			continue
 		}
 		box, at := e.absRect(a), e.unpose(a, p)
@@ -782,20 +802,23 @@ func (e *engine) overBars(p Point) {
 	if id == e.barOver && axis == e.barOverAxis {
 		return
 	}
-	if old := e.barOver; old != 0 && int(old) < len(e.nodes) && e.n(old).flags&flagRemoved == 0 {
-		e.mark(old, dirtyPaint)
-	}
+	old := e.barOver
 	e.barOver, e.barOverAxis = id, axis
+	if old != 0 && old != id && int(old) < len(e.nodes) && e.n(old).flags&flagRemoved == 0 {
+		e.mark(old, dirtyPaint)
+		e.releaseBars(old)
+	}
 	if id != 0 {
 		e.mark(id, dirtyPaint)
+		e.holdBars(id)
 	}
 	e.updateCursor()
 }
 
 // barPress starts dragging the thumb of the scroll container under p when
 // the press is on its bar, or pages toward the press on the bar's track,
-// and reports whether it did. Bars that do not show take no press, as
-// AppKit's overlay scrollers: it goes to the content under them.
+// and reports whether it did. Hidden bars take no press, as AppKit's
+// overlay scrollers: it goes to the content under them.
 func (e *engine) barPress(p Point) bool {
 	_, under := e.hitUnder(p)
 	id, axis, g := e.barAt(under, p)
@@ -820,6 +843,7 @@ func (e *engine) barPress(p Point) bool {
 		e.barDrag = barDrag{id: id, horizontal: !vertical, start: along, from: off,
 			travel: max(track-2*g.style.inset()-tLen, 0), reach: content - view}
 		e.stopScroll(id)
+		e.holdBars(id)
 	default:
 		// A page toward the press.
 		page := view * 0.9
@@ -836,6 +860,32 @@ func (e *engine) barPress(p Point) bool {
 	}
 	e.mark(id, dirtyPaint)
 	return true
+}
+
+// ownBarAlpha returns how visible id's own bars are: 1 for visible or the
+// desktop's always-visible preference, the fade's opacity while auto, 0
+// hidden.
+func (e *engine) ownBarAlpha(id nodeID) float32 {
+	xe := e.ext[id]
+	if xe == nil {
+		return 0
+	}
+	switch barModeOf(xe) {
+	case ScrollbarHidden:
+		return 0
+	case ScrollbarVisible:
+		return 1
+	}
+	if e.prefs.AlwaysShowScrollbars {
+		return 1
+	}
+	if a := e.barFlashAlpha(id); a > 0 {
+		return a
+	}
+	if e.barOver == id || e.barDrag.id == id {
+		return 1
+	}
+	return 0
 }
 
 // ownBars is a widget that scrolls what it shows itself and paints its
@@ -948,6 +998,9 @@ func (e *engine) endBarDrag(id nodeID) {
 	if e.barDrag.id == id && id != 0 {
 		e.barDrag = barDrag{}
 		e.mark(id, dirtyPaint)
+		if e.barOver != id {
+			e.releaseBars(id)
+		}
 		if e.snap != nil {
 			// Let go, it rests at the nearest place.
 			e.snap.scrolled(id)
@@ -956,7 +1009,7 @@ func (e *engine) endBarDrag(id nodeID) {
 }
 
 // overflowing reports whether id is a scroll container with somewhere to
-// scroll, whose bars show while the pointer is over it.
+// scroll.
 func (e *engine) overflowing(id nodeID) bool {
 	xe := e.ext[id]
 	if xe == nil || e.touch != nil && e.lastTouch {
@@ -968,12 +1021,4 @@ func (e *engine) overflowing(id nodeID) bool {
 	n := e.n(id)
 	sx, sy := e.style(id).scrolls()
 	return sx && xe.scroll.contentW > n.w+0.5 || sy && xe.scroll.contentH > n.h+0.5
-}
-
-// barsHover paints id anew as the pointer enters or leaves it, if it is a
-// scroll container showing its bars then.
-func (e *engine) barsHover(id nodeID) {
-	if e.overflowing(id) {
-		e.mark(id, dirtyPaint)
-	}
 }

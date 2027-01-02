@@ -376,6 +376,7 @@ func TestListPinnedHeaderStaysStill(t *testing.T) {
 		var l *ListElement[int, int]
 		tt := NewTester(func() {
 			l = List(ints(2100), self, laSectionRow).Header(laSection).Style(laFlat).RowStyle(laFlat)
+			l.Scrollbars(ScrollbarHidden)
 		}, 300, 400)
 		tt.SetScale(scale)
 		tt.Frame()

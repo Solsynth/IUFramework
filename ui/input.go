@@ -787,28 +787,8 @@ func (e *engine) hitUnder(p Point) (hit, under nodeID) {
 	return h, h
 }
 
-// setUnder moves what the pointer is over, for the scroll bars, to id:
-// the scroll containers it entered or left paint anew. Those holding both
-// the old node and the new one keep the pointer, and their bars as they
-// are: moving between the controls of an overflowing container draws no
-// frame for it.
+// setUnder moves what the pointer is over, for the scroll bars, to id.
 func (e *engine) setUnder(id nodeID) {
-	if id == e.under {
-		return
-	}
-	old := e.under
-	for _, c := range [2][2]nodeID{{old, id}, {id, old}} {
-		for a := c[0]; a != 0; a = e.n(a).parent {
-			if e.n(a).flags&flagRemoved != 0 {
-				break
-			}
-			if c[1] != 0 && e.n(c[1]).flags&flagRemoved == 0 && e.within(c[1], a) {
-				// a and every ancestor of it hold both.
-				break
-			}
-			e.barsHover(a)
-		}
-	}
 	e.under = id
 }
 
@@ -886,6 +866,9 @@ func (e *engine) rehover() {
 	e.hitDirty = false
 	if e.pointerIn && e.pressed == 0 {
 		e.hoverAt(e.pointer)
+		if e.barDrag.id == 0 {
+			e.overBars(e.pointer)
+		}
 	}
 	if e.hoverLost {
 		// The hovered node went, the pointer elsewhere or pressing: what
@@ -945,7 +928,7 @@ func (e *engine) moveHover(id nodeID) {
 	if e.hoverNext == nil {
 		e.hoverNext = old[:0]
 	}
-	if id == 0 && e.barOver != 0 {
+	if id == 0 && e.barOver != 0 && e.barDrag.id == 0 {
 		e.overBars(e.pointer)
 	}
 	e.updateCursor()

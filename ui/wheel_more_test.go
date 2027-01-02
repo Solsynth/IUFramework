@@ -21,7 +21,7 @@ func wheelNotch(tt *Tester, p Point, dy float32) bool {
 // 1000 tall, tracked by s.
 func wheelView(s *ScrollState) *Tester {
 	return NewTester(func() {
-		ScrollView().TrackScroll(s).Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ScrollView().TrackScroll(s).Scrollbars(ScrollbarHidden).Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 			Box().Style(style.Height(1000), style.NoShrink(true))
 		})
 	}, 200, 200)
@@ -340,18 +340,28 @@ func TestPointerScrollSwipe(t *testing.T) {
 	})
 }
 
-// A pointer resting over a scroll container's content, which takes no
-// hover, shows its bars and asks for no frame once they show.
+// A pointer resting over a scroll container's content shows no bars,
+// asks for no frames, and over the bars' area fades them in and then
+// rests without asking for more.
 func TestPointerRestingOverScrollAsksNoFrames(t *testing.T) {
 	var sv Element
 	tt := NewTester(tallScroller(&sv, 1000), 200, 200)
 	tt.MoveTo(Point{100, 100})
 	tt.Advance(time.Second)
-	if !tt.e.barsShown(sv.id, tt.e.ext[sv.id]) {
-		t.Fatal("the pointer over it shows no bars")
+	if tt.e.barsShown(sv.id, tt.e.ext[sv.id]) {
+		t.Fatal("the pointer over the content shows bars")
 	}
 	if tt.FrameRequested() {
-		t.Error("the pointer resting over it asks for frames")
+		t.Error("the pointer resting over the content asks for frames")
+	}
+	g := tt.e.barGeometry(sv.id, tt.e.absRect(sv.id))
+	tt.MoveTo(g.vTrack.Center())
+	tt.Advance(barFlashFadeIn)
+	if !tt.e.barsShown(sv.id, tt.e.ext[sv.id]) {
+		t.Fatal("the pointer over the bar area shows no bars")
+	}
+	if tt.FrameRequested() {
+		t.Error("the pointer resting over the bar area asks for frames once they show")
 	}
 }
 

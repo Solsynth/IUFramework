@@ -15,6 +15,7 @@ func TestHorizontalScrollbarPinsToVisibleBottom(t *testing.T) {
 	tt := NewTester(func() {
 		outer = Box().Label("viewport").Style(style.Width(200), style.Height(120), style.Overflow(style.Scroll)).Children(func() {
 			inner = Box().Label("wide").Style(style.Width(200), style.Height(400), style.NoShrink(true), style.Overflow(style.ScrollX)).
+				Scrollbars(ScrollbarVisible).
 				ScrollbarStyle(ScrollbarStyle{TrackWidth: 12, ThumbWidth: 6, Track: barRed, Thumb: barRed}).Children(func() {
 				Box().Style(style.Width(600), style.Height(400), style.NoShrink(true))
 			})
@@ -85,7 +86,7 @@ func TestHorizontalScrollbarPinnedRepaintsOnOuterScrollAndResize(t *testing.T) {
 		})).Children(func() {
 			Column().Style(style.Width(200), style.Height(400), style.NoShrink(true)).Children(func() {
 				inner = Box().Label("wide").Style(style.Width(200), style.Height(400), style.NoShrink(true), style.Overflow(style.ScrollX)).
-					KeepScrollbars(true).
+					Scrollbars(ScrollbarVisible).
 					ScrollbarStyle(ScrollbarStyle{TrackWidth: 12, ThumbWidth: 6, Track: barRed, Thumb: barRed}).Children(func() {
 					Box().Style(style.Width(600), style.Height(400), style.NoShrink(true), style.Background(style.RGB(255, 255, 255)))
 				})
@@ -135,7 +136,7 @@ func TestHorizontalScrollbarEdgesStayInsideContainerBox(t *testing.T) {
 		outer = Box().Label("viewport").Style(style.Width(200), style.Height(120), style.Overflow(style.Scroll), style.Background(style.RGB(20, 40, 200))).Children(func() {
 			Box().Style(style.Width(200), style.Height(116), style.NoShrink(true))
 			inner = Box().Label("wide").Style(style.Width(200), style.Height(400), style.NoShrink(true), style.Overflow(style.ScrollX)).
-				KeepScrollbars(true).
+				Scrollbars(ScrollbarVisible).
 				ScrollbarStyle(ScrollbarStyle{TrackWidth: 12, ThumbWidth: 6, Track: barRed, Thumb: barRed}).Children(func() {
 				Box().Style(style.Width(600), style.Height(400), style.NoShrink(true), style.Background(style.RGB(255, 255, 255)))
 			})
@@ -175,7 +176,7 @@ func TestScrollbarClipWithCachedLayerAndPose(t *testing.T) {
 		tt := NewTester(func() {
 			Box().Style(style.Position(style.Absolute), style.Left(140), style.Top(120), style.Width(120), style.Height(120), style.Overflow(style.Clip)).Children(func() {
 				Box().Style(style.Width(100), style.Height(100), style.Overflow(style.ScrollBoth)).
-					KeepScrollbars(true).Cache().
+					Scrollbars(ScrollbarVisible).Cache().
 					ScrollbarStyle(ScrollbarStyle{TrackWidth: 12, ThumbWidth: 6, Track: barRed, Thumb: barRed}).Children(func() {
 					Box().Style(style.Width(400), style.Height(400), style.NoShrink(true), style.Background(style.RGB(255, 255, 255)))
 				})
@@ -194,7 +195,7 @@ func TestScrollbarClipWithCachedLayerAndPose(t *testing.T) {
 		tt := NewTester(func() {
 			sc = Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(200), style.Width(100), style.Height(100),
 				style.Overflow(style.ScrollBoth), style.Translate(0, -180)).
-				KeepScrollbars(true).
+				Scrollbars(ScrollbarVisible).
 				ScrollbarStyle(ScrollbarStyle{TrackWidth: 12, ThumbWidth: 6, Track: barRed, Thumb: barRed}).Children(func() {
 				Box().Style(style.Width(400), style.Height(400), style.NoShrink(true), style.Background(style.RGB(255, 255, 255)))
 			})

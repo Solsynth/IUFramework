@@ -117,7 +117,7 @@ func Carousel(o CarouselOptions, count int, card func(i int) ui.Element) ui.Elem
 			s.Direction(s.Horizontal), s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0),
 			s.Overflow(s.ScrollX), s.Gap(gap), s.Align(s.Stretch), s.Padding(0),
 		)).ScrollSnap(s.SnapMandatory).TrackScroll(st)
-		row.Scrollbars(false)
+		row.Scrollbars(ui.ScrollbarHidden)
 		row.Children(func() {
 			for i := range count {
 				idx := i

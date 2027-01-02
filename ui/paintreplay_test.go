@@ -92,7 +92,7 @@ func TestLayeredScrollContainerScrolls(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			tt := NewTester(func() {
 				Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(gWhite), style.Padding(10)).Children(func() {
-					sv := ScrollView().Style(style.Height(80), style.Width(150)).Children(func() {
+					sv := ScrollView().Scrollbars(ScrollbarHidden).Style(style.Height(80), style.Width(150)).Children(func() {
 						for i := range 12 {
 							c := gRed
 							if i%2 == 1 {

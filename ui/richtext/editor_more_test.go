@@ -336,8 +336,8 @@ func TestRichTextVerticalPastRoom(t *testing.T) {
 	}
 }
 
-// The scroll bar's thumb shows while the pointer is over the editor, as
-// a scroll container's does, and not otherwise.
+// The scroll bar's thumb shows while the pointer is over the bar's area,
+// as a scroll container's does in auto mode, and not otherwise.
 func TestScrollbarOnHover(t *testing.T) {
 	doc := NewDocument(NewText(strings.Repeat("line\n", 200)))
 	tt, _ := editorTester(t, doc, 500, 400)
@@ -358,8 +358,13 @@ func TestScrollbarOnHover(t *testing.T) {
 	}
 	tt.MoveTo(pt(250, 200))
 	tt.Advance(time.Second)
+	if thumb() {
+		t.Fatal("the thumb shows with the pointer over the content")
+	}
+	tt.MoveTo(pt(494, 200))
+	tt.Advance(time.Second)
 	if !thumb() {
-		t.Fatal("the thumb doesn't show with the pointer over the editor")
+		t.Fatal("the thumb doesn't show with the pointer over the bar's area")
 	}
 	tt.MoveTo(pt(-10, -10))
 	tt.Advance(3 * time.Second)

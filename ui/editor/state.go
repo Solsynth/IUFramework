@@ -125,7 +125,7 @@ type State struct {
 	// KeepScrollbars keeps the thumbs of the scroll bars, and the marks
 	// of the carets on the vertical one, showing while the text has
 	// anywhere to scroll, rather than only while the pointer is over the
-	// editor or drags a thumb, as ui's KeepScrollbars does for a scroll
+	// editor or drags a thumb, as ui's ScrollbarVisible does for a scroll
 	// container; they look the same either way. On a touch screen, where
 	// no pointer shows them, it has them there for a finger to drag.
 	// NoScrollbars takes the scroll bars away, with the marks of changes,

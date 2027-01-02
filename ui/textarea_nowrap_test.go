@@ -50,6 +50,9 @@ func TestTextAreaNoWrapKeepsLines(t *testing.T) {
 	}
 	// A scroll bar along the bottom, as wide as the view shows of the
 	// lines.
+	ed.e.barsOf(ed.id).mode = ScrollbarVisible
+	ed.e.mark(ed.id, dirtyPaint)
+	tt.Frame()
 	r := box(t, tt, "area")
 	found := false
 	for _, op := range tt.scene().Ops {

@@ -107,7 +107,7 @@ func TestCaretRect(t *testing.T) {
 	if _, ok := doc.CaretRect(); ok {
 		t.Fatal("no editor shows the document, and a caret")
 	}
-	tt := ui.NewTester(func() { fillEditor(doc, EditorOptions{}) }, 300, 200)
+	tt := ui.NewTester(func() { fillEditor(doc, EditorOptions{NoScrollbar: true}) }, 300, 200)
 	if _, ok := doc.CaretRect(); !ok {
 		t.Fatal("the first frame shows the caret, and the view reads none")
 	}

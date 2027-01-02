@@ -113,7 +113,13 @@ func TestTextAreaScrollbarsHidden(t *testing.T) {
 		th.Scrollbar = thumb
 		Current().SetTheme(&th)
 		area := TextArea(value).Label("area").Style(style.Width(300), style.Height(200), style.NoWrap(true))
-		Effect(func() { area.Scrollbars(visible.Get()) })
+		Effect(func() {
+			if visible.Get() {
+				area.Scrollbars(ScrollbarVisible)
+			} else {
+				area.Scrollbars(ScrollbarHidden)
+			}
+		})
 		Effect(func() { area.ScrollbarAxes(horizontal.Get(), vertical.Get()) })
 	}, 400, 300)
 	defer tt.Close()

@@ -110,8 +110,8 @@ func TestScrollbarStyleMaxLengthRatio(t *testing.T) {
 
 // AlwaysShowScrollbars keeps overflowing containers' bars visible at rest
 // with the pointer away (using Thumb at rest and Hover when over the bar),
-// allows dragging them immediately, and still respects Scrollbars(false)
-// and ScrollbarAxes.
+// allows dragging them immediately, and still respects
+// Scrollbars(ScrollbarHidden) and ScrollbarAxes.
 func TestScrollbarsFollowAlwaysShowPreference(t *testing.T) {
 	thumb, hover := style.RGB(200, 10, 20), style.RGB(30, 200, 40)
 	tt, sc := scrollerTester(ScrollbarStyle{TrackWidth: 20, ThumbWidth: 8, MinLength: 40, Thumb: thumb, Hover: hover}, nil)
@@ -155,12 +155,12 @@ func TestScrollbarsFollowAlwaysShowPreference(t *testing.T) {
 		t.Error("turning AlwaysShowScrollbars off left bars showing at rest")
 	}
 
-	// Explicit Scrollbars(false) still hides bars even when AlwaysShowScrollbars is true.
-	tt, sc = scrollerTester(ScrollbarStyle{Thumb: thumb}, func(sc Element) { sc.Scrollbars(false) })
+	// Explicit Scrollbars(ScrollbarHidden) still hides bars even when AlwaysShowScrollbars is true.
+	tt, sc = scrollerTester(ScrollbarStyle{Thumb: thumb}, func(sc Element) { sc.Scrollbars(ScrollbarHidden) })
 	tt.SetPreferences(Preferences{AlwaysShowScrollbars: true})
 	tt.MoveTo(Point{130, 130})
 	if tt.e.barsShown(sc.node(), tt.e.ext[sc.node()]) {
-		t.Error("Scrollbars(false) did not override AlwaysShowScrollbars")
+		t.Error("Scrollbars(ScrollbarHidden) did not override AlwaysShowScrollbars")
 	}
 
 	// ScrollbarAxes still hides disabled axis under AlwaysShowScrollbars.
@@ -172,9 +172,9 @@ func TestScrollbarsFollowAlwaysShowPreference(t *testing.T) {
 	}
 }
 
-// Under overlay scroll bars, scrolling flashes the bars at full opacity
-// during the hold (with no extra frames requested), smoothly fades them out
-// afterward, and hides them instantly under ReduceMotion.
+// In auto mode, scrolling fades the bars in, holds them at full opacity
+// (with no extra frames requested), smoothly fades them out afterward, and
+// hides them instantly under ReduceMotion.
 func TestScrollbarsOverlayFlashAndFade(t *testing.T) {
 	thumb := style.RGB(200, 10, 20)
 	white := color.RGBA{255, 255, 255, 255}
@@ -187,13 +187,21 @@ func TestScrollbarsOverlayFlashAndFade(t *testing.T) {
 			t.Fatalf("before scroll: pixel %v, timers %d", at(90, 20), tt.Timers())
 		}
 
-		// Scroll with pointer outside: bar appears immediately and holds with no frames asked.
+		// Scroll with pointer outside: the bar fades in, then holds with
+		// no frames asked.
 		sc.ScrollTo(0, 60)
 		tt.Frame()
 		g := tt.e.barGeometry(sc.node(), tt.e.absRect(sc.node()))
 		tx, ty := g.v.X+g.v.W/2, g.v.Y+g.v.H/2
+		if got := at(tx, ty); got == asRGBA(thumb) || got == white {
+			t.Fatalf("fading in: thumb pixel = %v, want blended between %v and %v", got, thumb, white)
+		}
+		if !tt.FrameRequested() {
+			t.Error("fading in did not ask for the next frame")
+		}
+		tt.Advance(barFlashFadeIn)
 		if got := at(tx, ty); got != asRGBA(thumb) {
-			t.Fatalf("after scroll: thumb pixel = %v, want %v", got, thumb)
+			t.Fatalf("after fading in: thumb pixel = %v, want %v", got, thumb)
 		}
 		if tt.FrameRequested() {
 			t.Error("hold phase asked for frames before hold elapsed")
@@ -206,8 +214,8 @@ func TestScrollbarsOverlayFlashAndFade(t *testing.T) {
 		if tt.FrameRequested() {
 			t.Error("mid-hold asked for frames")
 		}
-		// Mid-fade (~825ms after scroll): partially translucent (blended toward white) and fading.
-		tt.Advance(500 * time.Millisecond)
+		// Mid-fade: partially translucent (blended toward white) and fading.
+		tt.Advance(300 * time.Millisecond)
 		mid := at(tx, ty)
 		if mid == asRGBA(thumb) || mid == white {
 			t.Fatalf("mid-fade: thumb pixel = %v, want blended between %v and %v", mid, thumb, white)
@@ -296,12 +304,12 @@ func TestScrollbarsOverlayFlashAndFade(t *testing.T) {
 		if tt.Timers() == 0 {
 			t.Fatal("scroll did not arm hold timer")
 		}
-		sc.Scrollbars(false)
+		sc.Scrollbars(ScrollbarHidden)
 		tt.Frame()
 		if tt.Timers() != 0 {
-			t.Errorf("Scrollbars(false) left %d timers", tt.Timers())
+			t.Errorf("Scrollbars(ScrollbarHidden) left %d timers", tt.Timers())
 		}
-		sc.Scrollbars(true)
+		sc.Scrollbars(ScrollbarAuto)
 		tt.Frame()
 		sc.ScrollTo(0, 100)
 		tt.Frame()

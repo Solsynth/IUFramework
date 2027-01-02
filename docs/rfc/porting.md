@@ -1359,10 +1359,11 @@ right-to-left.md, with their docs-zh twins):
   `Spacing` with `Theme.Space` and `Theme.Rem`, and `Palette.Inverse`
   and `InverseText` (tooltips use them).
 - **Scrolling** (ui/scrollbar.go, scrollstate.go, snap.go): scroll bars
-  as before 1.0, shown while the pointer is over the container or drags
-  a thumb, a press on the track paging, styled by `ScrollbarStyle` (in
-  the theme, `Element.ScrollbarStyle`) with `ScrollbarInsets`,
-  `Scrollbars(false)`, `ScrollbarAxes` and `KeepScrollbars`; bars take no
+  shown as `Scrollbars(ScrollbarMode)` says (auto by default: while
+  scrolling or the pointer is over their area, fading in and out), a
+  press on the track paging, styled by `ScrollbarStyle` (in the theme,
+  `Element.ScrollbarStyle`) with `ScrollbarInsets`, `ScrollbarHidden`,
+  `ScrollbarVisible` and `ScrollbarAxes`; bars take no
   clicks from what is under them (the engine keeps the container under
   the pointer apart from the element hit, `engine.under`);
   `ui.Scrollbar` and `Painter.Scrollbar` for views that scroll

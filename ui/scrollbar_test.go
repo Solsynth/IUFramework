@@ -115,6 +115,8 @@ func TestScrollbarLikeContainer(t *testing.T) {
 		}
 	}
 	tt.MoveTo(Point{50, 100})
+	sc.Scrollbars(ScrollbarVisible)
+	tt.Frame()
 	same("at the top")
 	sc.ScrollTo(0, 250)
 	offset.Set(250)
@@ -164,18 +166,14 @@ func scrollerTester(st ScrollbarStyle, setup func(Element)) (*Tester, Element) {
 	return tt, sc
 }
 
-// A container's bars show while the pointer is over it, and not after it
-// leaves; a theme's ScrollbarStyle paints their track and thumb, with the
-// thumb's hover and drag colors, and a container's own style wins.
+// A theme's ScrollbarStyle paints the track and thumb, with the thumb's
+// hover and drag colors, and a container's own style wins.
 func TestScrollbarStylePaints(t *testing.T) {
 	track, thumb, hover, active := style.RGB(10, 20, 30), style.RGB(200, 10, 20), style.RGB(30, 200, 40), style.RGB(40, 50, 220)
+	vis := func(sc Element) { sc.Scrollbars(ScrollbarVisible) }
 	tt, _ := scrollerTester(ScrollbarStyle{TrackWidth: 20, ThumbWidth: 8, MinLength: 40,
-		Track: track, Thumb: thumb, Hover: hover, Active: active}, nil)
+		Track: track, Thumb: thumb, Hover: hover, Active: active}, vis)
 	at := func(x, y float32) color.RGBA { return pixelAt(tt.Image(), 140, x, y) }
-	if c := at(90, 20); c == asRGBA(thumb) {
-		t.Error("the bar shows with the pointer away")
-	}
-	tt.MoveTo(Point{50, 50})
 	// The 20 DIP track is at x 80 to 100, its corner with the horizontal
 	// bar from y 83; the 8 DIP thumb is centered in it, x 86 to 94, from
 	// y 2 to 42.
@@ -202,14 +200,15 @@ func TestScrollbarStylePaints(t *testing.T) {
 	}
 	tt.Release(Point{90, 20})
 	tt.MoveTo(Point{130, 130})
-	if got := at(90, 20); got == asRGBA(thumb) || got == asRGBA(hover) {
-		t.Errorf("the pointer gone, the thumb still paints %v", got)
+	if got := at(90, 20); got != asRGBA(thumb) {
+		t.Errorf("with the pointer away, the visible thumb is %v, want %v", got, thumb)
 	}
 
 	// A container's own style wins over the theme's.
 	blue := style.RGB(0, 0, 255)
-	tt, _ = scrollerTester(ScrollbarStyle{Thumb: thumb}, func(sc Element) { sc.ScrollbarStyle(ScrollbarStyle{Thumb: blue}) })
-	tt.MoveTo(Point{50, 50})
+	tt, _ = scrollerTester(ScrollbarStyle{Thumb: thumb}, func(sc Element) {
+		sc.Scrollbars(ScrollbarVisible).ScrollbarStyle(ScrollbarStyle{Thumb: blue})
+	})
 	if got := pixelAt(tt.Image(), 140, 94, 20); got != asRGBA(blue) {
 		t.Errorf("a container's thumb is %v, want its own %v", got, blue)
 	}
@@ -219,8 +218,8 @@ func TestScrollbarStylePaints(t *testing.T) {
 // changes color rather than growing when dragged, as VS Code's.
 func TestScrollbarStyleSquare(t *testing.T) {
 	thumb, active := style.RGB(200, 10, 20), style.RGB(40, 50, 220)
-	tt, _ := scrollerTester(ScrollbarStyle{TrackWidth: 14, ThumbWidth: 14, Square: true, Thumb: thumb, Active: active}, nil)
-	tt.MoveTo(Point{50, 50})
+	tt, _ := scrollerTester(ScrollbarStyle{TrackWidth: 14, ThumbWidth: 14, Square: true, Thumb: thumb, Active: active},
+		func(sc Element) { sc.Scrollbars(ScrollbarVisible) })
 	// The 14 DIP bar is at x 86 to 100, the thumb from y 2: its top-left
 	// corner is square.
 	if got := pixelAt(tt.Image(), 140, 86, 2); got != asRGBA(thumb) {
@@ -272,13 +271,13 @@ func TestScrollbarDragAndPage(t *testing.T) {
 	}
 }
 
-// Scrollbars(false) hides the bars and the targets they make: a press
-// there goes to the content, and the wheel still scrolls. ScrollbarAxes
-// hides one of them.
+// Scrollbars(ScrollbarHidden) hides the bars and the targets they make:
+// a press there goes to the content, and the wheel still scrolls.
+// ScrollbarAxes hides one of them.
 func TestScrollbarsHidden(t *testing.T) {
-	visible := NewSignal(false)
+	mode := NewSignal(ScrollbarHidden)
 	tt, sc := scrollerTester(ScrollbarStyle{}, func(sc Element) {
-		Effect(func() { sc.Scrollbars(visible.Get()) })
+		Effect(func() { sc.Scrollbars(mode.Get()) })
 	})
 	tt.MoveTo(Point{50, 50})
 	plain := tt.Image()
@@ -295,10 +294,11 @@ func TestScrollbarsHidden(t *testing.T) {
 	if tt.e.ext[sc.node()].scroll.scrollY != 30 {
 		t.Errorf("hidden bars stop the wheel: scrolled %v", tt.e.ext[sc.node()].scroll.scrollY)
 	}
-	visible.Set(true)
-	tt.Frame()
+	mode.Set(ScrollbarAuto)
+	tt.MoveTo(Point{95, 50})
+	tt.Advance(barFlashFadeIn)
 	if img := tt.Image(); sameImage(plain, img) == "" {
-		t.Error("shown again, the bars do not paint")
+		t.Error("shown again, the bars do not paint over their area")
 	}
 
 	tt, sc = scrollerTester(ScrollbarStyle{}, func(sc Element) { sc.ScrollbarAxes(true, false) })
@@ -309,11 +309,11 @@ func TestScrollbarsHidden(t *testing.T) {
 	}
 }
 
-// KeepScrollbars shows a container's bars with the pointer away, looking
-// as they do on hover, and a kept thumb drags as a hovered one does.
-func TestKeepScrollbars(t *testing.T) {
+// Scrollbars(ScrollbarVisible) shows a container's bars with the pointer
+// away, and a visible thumb drags as a hovered one does.
+func TestScrollbarsVisible(t *testing.T) {
 	for _, scale := range []float32{1, 2} {
-		tt, sc := scrollerTester(ScrollbarStyle{Thumb: style.RGB(240, 20, 30)}, func(sc Element) { sc.KeepScrollbars(true) })
+		tt, sc := scrollerTester(ScrollbarStyle{Thumb: style.RGB(240, 20, 30)}, func(sc Element) { sc.Scrollbars(ScrollbarVisible) })
 		tt.SetScale(scale)
 		tt.MoveTo(Point{120, 120})
 		away := tt.Image()
@@ -378,8 +378,9 @@ func TestScrollbarVirtualList(t *testing.T) {
 	}
 }
 
-// A scroll container shows its bars to the pointer over it, though it
-// takes no clicks: they go to what holds it, and to what it is over.
+// A scroll container shows its bars while the pointer is over their
+// area, though it takes no clicks: they go to what holds it, and to what
+// it is over.
 func TestScrollbarsTakeNoClicks(t *testing.T) {
 	var outer, under int
 	var sc Element
@@ -398,18 +399,23 @@ func TestScrollbarsTakeNoClicks(t *testing.T) {
 		t.Fatalf("a click in the scroll container: %d to what holds it, %d to what is under it", outer, under)
 	}
 	tt.MoveTo(Point{50, 50})
+	if tt.e.barsShown(sc.node(), tt.e.ext[sc.node()]) {
+		t.Fatal("the pointer over the content: its bars show")
+	}
+	g := tt.e.barGeometry(sc.node(), tt.e.absRect(sc.node()))
+	tt.MoveTo(Point{g.vTrack.X + g.vTrack.W/2, g.vTrack.Y + g.vTrack.H/2})
 	if !tt.e.barsShown(sc.node(), tt.e.ext[sc.node()]) {
-		t.Fatal("the pointer over the container: its bars do not show")
+		t.Fatal("the pointer over the bar area: its bars do not show")
 	}
 	tt.MoveTo(Point{50, 150})
+	tt.Advance(barFlashFade)
 	if tt.e.barsShown(sc.node(), tt.e.ext[sc.node()]) {
 		t.Fatal("the pointer left the container: its bars show")
 	}
 }
 
-// A scroll container shows its bars while the thumb of one inside it is
-// dragged, though what was under the pointer went, as the rows the thumb
-// drags away do.
+// Dragging the thumb of a scroll container inside another keeps the inner
+// container's bars, outside the outer container's bar area.
 func TestScrollbarsShowWhileInnerThumbDrags(t *testing.T) {
 	tt := NewTester(func() {
 		ScrollView().Label("page").Children(func() {
@@ -424,10 +430,11 @@ func TestScrollbarsShowWhileInnerThumbDrags(t *testing.T) {
 	if tt.e.barDrag.id != tt.find("list") {
 		t.Fatalf("the press dragged %d, not the list's thumb", tt.e.barDrag.id)
 	}
-	// The row under the pointer went, and nothing hit it anew.
-	tt.e.under = 0
-	if !tt.e.barsShown(page, tt.e.ext[page]) {
-		t.Error("the page hid its bars while the list's thumb dragged")
+	if !tt.e.barsShown(tt.find("list"), tt.e.ext[tt.find("list")]) {
+		t.Error("the list hid its bars while its thumb dragged")
+	}
+	if tt.e.barsShown(page, tt.e.ext[page]) {
+		t.Error("the page showed its bars for a drag outside its bar area")
 	}
 	tt.Release(p)
 }
@@ -436,7 +443,7 @@ func TestScrollbarsShowWhileInnerThumbDrags(t *testing.T) {
 // from inside it, as the rows a fast scroll makes anew do.
 func TestScrollbarsStayAsRowsGo(t *testing.T) {
 	tt := NewTester(func() {
-		ScrollView().Children(func() {
+		ScrollView().Scrollbars(ScrollbarVisible).Children(func() {
 			List(ints(10000), self, func(i int, _ ListRow) {
 				// What the pointer is over, made for each item.
 				Row().ContextMenu(func(m *Menu) { m.Item("Open") }).Children(func() { Textf("Row %d", i) })

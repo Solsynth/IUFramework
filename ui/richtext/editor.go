@@ -316,7 +316,7 @@ func build(c *ui.Context, doc *Document, options []EditorOptions, styled bool) u
 	// (ReadOnly), for the Edit menu's Copy and Select All.
 	el.TextInputClient(ed)
 	if ed.opts.NoScrollbar {
-		el.Scrollbars(false)
+		el.Scrollbars(ui.ScrollbarHidden)
 	}
 	ed.active = c.WindowActive()
 	el.Focusable().OnKey(ed.key).OnPointer(ed.pointer).OnFocus(func(on bool) {

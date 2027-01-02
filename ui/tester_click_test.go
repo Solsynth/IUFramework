@@ -199,7 +199,7 @@ func TestClickRejectsVisibleScrollbarOverElement(t *testing.T) {
 	var sc Element
 	tt := NewTester(func() {
 		Column().Style(style.Align(style.Start)).Children(func() {
-			sc = ScrollView().Style(style.Width(100), style.Height(80), style.NoShrink(true)).KeepScrollbars(true).Children(func() {
+			sc = ScrollView().Style(style.Width(100), style.Height(80), style.NoShrink(true)).Scrollbars(ScrollbarVisible).Children(func() {
 				Button("").Label("target").Style(abs(94, 10, 6, 40)).OnClick(func() { clicks++ })
 				Box().Style(style.Width(100), style.Height(400), style.NoShrink(true))
 			})

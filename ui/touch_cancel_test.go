@@ -178,14 +178,16 @@ func TestFingerShowsNoHoverBars(t *testing.T) {
 	if shown() {
 		t.Error("after a finger taken away, the bars stay")
 	}
-	// A mouse over it, as on a tablet, shows them, and they paint.
-	tt.MoveTo(Point{100, 100})
-	if !shown() {
-		t.Fatal("a pointer over it shows no bars")
-	}
+	// A mouse over the bar's area, as on a tablet, shows them, and they
+	// paint.
 	g := tt.e.barGeometry(sv.id, tt.e.absRect(sv.id))
 	if !g.vertical {
 		t.Fatal("no vertical bar to show")
+	}
+	tt.MoveTo(g.vTrack.Center())
+	tt.Advance(barFlashFadeIn)
+	if !shown() {
+		t.Fatal("a pointer over the bar area shows no bars")
 	}
 	c := g.v.Center()
 	if got := tt.Image().RGBAAt(int(c.X), int(c.Y)); got == tt.Image().RGBAAt(int(c.X)-30, int(c.Y)) {

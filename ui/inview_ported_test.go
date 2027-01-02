@@ -34,7 +34,7 @@ func TestInView(t *testing.T) {
 func TestInViewBuildsAgainAfterScroll(t *testing.T) {
 	var bottom, near, half Reader[bool]
 	tt := NewTester(func() {
-		ScrollView().Style(style.Width(100), style.Height(100)).Children(func() {
+		ScrollView().Scrollbars(ScrollbarHidden).Style(style.Width(100), style.Height(100)).Children(func() {
 			Box().Style(style.Width(100), style.Height(60))
 			Box().Style(style.Width(100), style.Height(200))
 			bottom = Box().Style(style.Width(100), style.Height(60)).InView(InViewOptions{})
@@ -83,7 +83,7 @@ func TestInViewBuildsAgainAfterScroll(t *testing.T) {
 // as it scrolls: one frame, no bindings, none asked for after.
 func TestInViewUnusedBuildsOnce(t *testing.T) {
 	tt := NewTester(func() {
-		ScrollView().Style(style.Width(100), style.Height(100)).Children(func() {
+		ScrollView().Scrollbars(ScrollbarHidden).Style(style.Width(100), style.Height(100)).Children(func() {
 			Box().Style(style.Width(100), style.Height(60))
 			Box().Style(style.Width(100), style.Height(200))
 			Box().Style(style.Width(100), style.Height(60))

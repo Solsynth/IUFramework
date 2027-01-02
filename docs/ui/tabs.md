@@ -114,11 +114,12 @@ tabs.Style(s.Wrap(true))
 
 To scroll instead of wrapping, `s.Overflow(s.ScrollX)` on the list scrolls
 tabs that do not fit, and a tab dragged near its edge scrolls it. Its scroll
-bar shows over the tabs while the pointer is over the list, and takes the
-presses on its track, the bottom 12 DIPs by default: a press there scrolls a
-page, and a drag moves the bar, where the user meant the tab. Give the list a
-thin bar, as code editors' tab bars have, or none with `Scrollbars(false)`,
-which the touchpad and Shift with the wheel still scroll:
+bar shows while the list scrolls or the pointer is over the bar's area, and
+takes the presses on its track, the bottom 12 DIPs by default: a press there
+scrolls a page, and a drag moves the bar, where the user meant the tab. Give
+the list a thin bar, as code editors' tab bars have, or none with
+`Scrollbars(ui.ScrollbarHidden)`, which the touchpad and Shift with the wheel
+still scroll:
 
 ```go
 tabs.List.Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX)).

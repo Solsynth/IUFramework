@@ -715,10 +715,10 @@ func (tb *TableElement[T, K]) Label[V StringValue](v V) *TableElement[T, K] {
 	return tb
 }
 
-// Scrollbars shows or hides the scroll bars of the table's rows, which
-// scroll, as Element.Scrollbars does a container's.
-func (tb *TableElement[T, K]) Scrollbars(visible bool) *TableElement[T, K] {
-	tb.Rows.Scrollbars(visible)
+// Scrollbars sets when the scroll bars of the table's rows show, as
+// Element.Scrollbars does a container's.
+func (tb *TableElement[T, K]) Scrollbars(mode ScrollbarMode) *TableElement[T, K] {
+	tb.Rows.Scrollbars(mode)
 	return tb
 }
 
@@ -726,13 +726,6 @@ func (tb *TableElement[T, K]) Scrollbars(visible bool) *TableElement[T, K] {
 // the table's rows on their own, as Element.ScrollbarAxes does.
 func (tb *TableElement[T, K]) ScrollbarAxes(horizontal, vertical bool) *TableElement[T, K] {
 	tb.Rows.ScrollbarAxes(horizontal, vertical)
-	return tb
-}
-
-// KeepScrollbars keeps the scroll bars of the table's rows showing, as
-// Element.KeepScrollbars does.
-func (tb *TableElement[T, K]) KeepScrollbars(keep bool) *TableElement[T, K] {
-	tb.Rows.KeepScrollbars(keep)
 	return tb
 }
 

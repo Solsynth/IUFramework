@@ -64,11 +64,11 @@ func hoverControls() {
 			}
 			List(rows, func(i int) int { return i }, func(i int, r ListRow) {
 				Textf("Row %d", i).Style(style.Padding(4, 8), style.Hover(style.Background(style.RGB(230, 230, 120))))
-			}).Style(style.Height(160))
+			}).Scrollbars(ScrollbarHidden).Style(style.Height(160))
 			Table(rows[:20], func(i int) int { return i }, []TableColumn{{Title: "Name"}, {Title: "Size", Width: 60}}, func(i, col int) {
 				Textf("%d:%d", i, col)
-			}).Style(style.Height(160))
-			ScrollView().Style(style.Height(120)).Children(func() {
+			}).Scrollbars(ScrollbarHidden).Style(style.Height(160))
+			ScrollView().Scrollbars(ScrollbarHidden).Style(style.Height(120)).Children(func() {
 				for i := range 20 {
 					Row().Style(style.Gap(6)).Children(func() {
 						Text(fmt.Sprintf("Item %d", i)).Style(style.Grow(1))

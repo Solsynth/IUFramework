@@ -67,6 +67,7 @@ func (ed *textEdit) scrollXY(dx, dy float32) bool {
 		moved = true
 	}
 	if moved {
+		ed.e.flashBars(ed.id)
 		ed.e.mark(ed.id, dirtyPaint)
 	}
 	return moved
@@ -480,11 +481,17 @@ func (ed *textEdit) draw(p *Painter, r Rect) {
 	if ed.multi {
 		ed.forget(ed.top, last)
 		g := ed.ownBarGeometry(r)
-		if g.vertical {
-			p.Fill(g.v, p.Theme().Scrollbar, areaBarWidth/2)
-		}
-		if g.horizontal {
-			p.Fill(g.h, p.Theme().Scrollbar, areaBarWidth/2)
+		if a := ed.e.ownBarAlpha(ed.id); a > 0 {
+			c := p.Theme().Scrollbar
+			if a < 1 {
+				c = c.Alpha(a)
+			}
+			if g.vertical {
+				p.Fill(g.v, c, areaBarWidth/2)
+			}
+			if g.horizontal {
+				p.Fill(g.h, c, areaBarWidth/2)
+			}
 		}
 	}
 }
@@ -505,10 +512,10 @@ func (ed *textEdit) ownBarGeometry(box Rect) scrollGeometry {
 	}
 	var hide uint8
 	if xe := ed.e.ext[ed.id]; xe != nil && xe.scroll.bars != nil {
+		if xe.scroll.bars.mode == ScrollbarHidden {
+			return g
+		}
 		hide = xe.scroll.bars.hide
-	}
-	if hide&barHideAll != 0 {
-		return g
 	}
 	l, t, rr, b := ed.e.style(ed.id).edges()
 	w, h := max(box.W-l-rr, 0), max(box.H-t-b, 0)

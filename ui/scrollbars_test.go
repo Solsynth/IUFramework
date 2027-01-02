@@ -56,8 +56,11 @@ func TestScrollbarAxes(t *testing.T) {
 			clicks := 0
 			tt, _ := bothScroller(&clicks, func(sc Element) {
 				sc.Style(style.Position(style.Absolute), style.Left(0), style.Top(0)).ScrollbarInsets(style.Pad(4)).
-					ScrollbarAxes(tc.horizontal, tc.vertical).KeepScrollbars(tc.keep).TrackScroll(track).
+					ScrollbarAxes(tc.horizontal, tc.vertical).TrackScroll(track).
 					ScrollbarStyle(ScrollbarStyle{TrackWidth: 12, ThumbWidth: 6, Track: barRed, Thumb: barRed})
+				if tc.keep {
+					sc.Scrollbars(ScrollbarVisible)
+				}
 			})
 			tt.SetScale(tc.scale)
 			vx, cornerX, wantX := float32(90), float32(94), float32(130)
@@ -66,10 +69,6 @@ func TestScrollbarAxes(t *testing.T) {
 				vx, cornerX, wantX = 10, 6, 70
 			}
 			tt.MoveTo(Point{120, 120})
-			if !tc.keep {
-				tt.MoveTo(Point{50, 50})
-			}
-			img := tt.Image()
 			type sample struct {
 				x, y    float32
 				visible bool
@@ -80,10 +79,12 @@ func TestScrollbarAxes(t *testing.T) {
 				points = append(points, sample{cornerX, 94, false})
 			}
 			for _, pt := range points {
+				tt.MoveTo(Point{pt.x, pt.y})
+				tt.Advance(barFlashFadeIn)
+				img := tt.Image()
 				if painted := img.RGBAAt(int(pt.x*tc.scale), int(pt.y*tc.scale)).G == 20; painted != pt.visible {
 					t.Fatalf("the track at %g,%g painted %v, want %v", pt.x, pt.y, painted, pt.visible)
 				}
-				tt.MoveTo(Point{pt.x, pt.y})
 				want := style.CursorText
 				if pt.visible {
 					want = style.CursorDefault
@@ -185,10 +186,10 @@ func TestScrollbarAxesDuringDrag(t *testing.T) {
 func TestScrollbarAxesOverrides(t *testing.T) {
 	for _, axesFirst := range []bool{false, true} {
 		t.Run(fmt.Sprint(axesFirst), func(t *testing.T) {
-			visible, onlyX := NewSignal(false), NewSignal(true)
+			visible, onlyX := NewSignal(ScrollbarHidden), NewSignal(true)
 			clicks := 0
 			tt, sc := bothScroller(&clicks, func(sc Element) {
-				sc.KeepScrollbars(true)
+				sc.Scrollbars(ScrollbarVisible)
 				axes := func() { sc.ScrollbarAxes(true, !onlyX.Get()) }
 				if axesFirst {
 					Effect(axes)
@@ -201,16 +202,16 @@ func TestScrollbarAxesOverrides(t *testing.T) {
 			id := sc.node()
 			tt.MoveTo(Point{94, 40})
 			if tt.e.barsShown(id, tt.e.ext[id]) || overBar(tt, id, Point{94, 40}) {
-				t.Fatal("Scrollbars(false) did not hide both axes")
+				t.Fatal("Scrollbars(ScrollbarHidden) did not hide both axes")
 			}
 			before := tt.Stats()
-			visible.Set(true)
+			visible.Set(ScrollbarVisible)
 			tt.Frame()
 			if overBar(tt, id, Point{94, 40}) {
-				t.Fatal("Scrollbars(true) showed the vertical bar ScrollbarAxes hides")
+				t.Fatal("Scrollbars(ScrollbarVisible) showed the vertical bar ScrollbarAxes hides")
 			}
 			if !overBar(tt, id, Point{40, 94}) {
-				t.Fatal("KeepScrollbars did not keep the horizontal bar")
+				t.Fatal("ScrollbarVisible did not keep the horizontal bar")
 			}
 			onlyX.Set(false)
 			tt.Frame()
@@ -224,14 +225,14 @@ func TestScrollbarAxesOverrides(t *testing.T) {
 	}
 }
 
-// A table's ScrollbarAxes, Scrollbars and KeepScrollbars are those of
-// the list of its rows, which scrolls.
+// A table's ScrollbarAxes and Scrollbars are those of the list of its
+// rows, which scrolls.
 func TestTableScrollbarAxes(t *testing.T) {
 	vertical := NewSignal(true)
 	var tb *TableElement[int, int]
 	tt := NewTester(func() {
 		tb = Table(ints(200), self, []TableColumn{{Title: "Name"}}, func(row, col int) { Textf("Cell %d", row) }).
-			KeepScrollbars(true).Style(style.Width(200), style.Height(200))
+			Scrollbars(ScrollbarVisible).Style(style.Width(200), style.Height(200))
 		Effect(func() { tb.ScrollbarAxes(true, vertical.Get()) })
 	}, 240, 240)
 	tt.MoveTo(Point{230, 230})
@@ -253,31 +254,30 @@ func TestTableScrollbarAxes(t *testing.T) {
 	}
 }
 
-// A table's Scrollbars and KeepScrollbars are those of the list of its
-// rows.
+// A table's Scrollbars are those of the list of its rows.
 func TestTableScrollbars(t *testing.T) {
 	for _, tc := range []struct {
-		name          string
-		visible, keep bool
-		shown         bool
+		name              string
+		mode              ScrollbarMode
+		away, overContent bool
 	}{
-		{"default", true, false, false},
-		{"kept", true, true, true},
-		{"hidden", false, true, false},
+		{"auto", ScrollbarAuto, false, false},
+		{"visible", ScrollbarVisible, true, true},
+		{"hidden", ScrollbarHidden, false, false},
 	} {
 		var tb *TableElement[int, int]
 		tt := NewTester(func() {
 			tb = Table(ints(200), self, []TableColumn{{Title: "Name"}}, func(row, col int) { Textf("Cell %d", row) }).
-				Scrollbars(tc.visible).KeepScrollbars(tc.keep).Style(style.Width(200), style.Height(200))
+				Scrollbars(tc.mode).Style(style.Width(200), style.Height(200))
 		}, 240, 240)
 		tt.MoveTo(Point{230, 230})
 		id := tb.Rows.node()
-		if got := tt.e.barsShown(id, tt.e.ext[id]); got != tc.shown {
-			t.Errorf("%s: the rows' bars shown %v, want %v", tc.name, got, tc.shown)
+		if got := tt.e.barsShown(id, tt.e.ext[id]); got != tc.away {
+			t.Errorf("%s: the rows' bars shown away %v, want %v", tc.name, got, tc.away)
 		}
 		tt.MoveTo(Point{100, 100})
-		if got := tt.e.barsShown(id, tt.e.ext[id]); got != tc.visible {
-			t.Errorf("%s: hovered, the rows' bars shown %v, want %v", tc.name, got, tc.visible)
+		if got := tt.e.barsShown(id, tt.e.ext[id]); got != tc.overContent {
+			t.Errorf("%s: over content, the rows' bars shown %v, want %v", tc.name, got, tc.overContent)
 		}
 	}
 }
@@ -300,7 +300,11 @@ func TestScrollbarAxesCancelBeforePainting(t *testing.T) {
 	tt.MoveTo(Point{120, 120})
 	vertical.Set(false)
 	tt.Frame()
-	if tt.e.barDrag.id != 0 || tt.e.barsShown(id, tt.e.ext[id]) {
+	if tt.e.barDrag.id != 0 {
+		t.Fatal("hiding the dragged bar kept the drag")
+	}
+	tt.Advance(barFlashFade)
+	if tt.e.barsShown(id, tt.e.ext[id]) {
 		t.Fatal("the drag ended by hiding its bar kept the bars showing with the pointer away")
 	}
 	tt.Release(Point{120, 120})
@@ -316,7 +320,12 @@ func TestScrollbarsHiddenPreservesScrollingAndContentInput(t *testing.T) {
 					track := NewScrollState()
 					clicks := 0
 					tt, sc := bothScroller(&clicks, func(sc Element) {
-						sc.Scrollbars(visible).TrackScroll(track)
+						if visible {
+							sc.Scrollbars(ScrollbarAuto)
+						} else {
+							sc.Scrollbars(ScrollbarHidden)
+						}
+						sc.TrackScroll(track)
 					})
 					id := sc.node()
 					xe := tt.e.ext[id]
@@ -331,9 +340,9 @@ func TestScrollbarsHiddenPreservesScrollingAndContentInput(t *testing.T) {
 					g := tt.e.barGeometry(id, tt.e.absRect(id))
 					if !visible {
 						// Where they would be.
-						xe.scroll.bars.hide = 0
+						xe.scroll.bars.mode = ScrollbarAuto
 						g = tt.e.barGeometry(id, tt.e.absRect(id))
-						xe.scroll.bars.hide = barHideAll
+						xe.scroll.bars.mode = ScrollbarHidden
 					}
 					r := g.vTrack
 					if horizontal {
@@ -371,7 +380,13 @@ func TestScrollbarsHiddenCancelsActiveDragWithoutContentClick(t *testing.T) {
 	visible := NewSignal(true)
 	clicks := 0
 	tt, sc := bothScroller(&clicks, func(sc Element) {
-		Effect(func() { sc.Scrollbars(visible.Get()) })
+		Effect(func() {
+			if visible.Get() {
+				sc.Scrollbars(ScrollbarAuto)
+			} else {
+				sc.Scrollbars(ScrollbarHidden)
+			}
+		})
 	})
 	id := sc.node()
 	xe := tt.e.ext[id]
@@ -407,24 +422,25 @@ func TestScrollbarsHiddenCancelsActiveDragWithoutContentClick(t *testing.T) {
 	}
 }
 
-// Shown again, the bars show on hover, without laying anything out.
+// Shown again, the bars show on hover of their area, without laying
+// anything out.
 func TestScrollbarsPolicyResetsByOmissionWithoutRelayout(t *testing.T) {
-	visible := NewSignal(false)
+	mode := NewSignal(ScrollbarHidden)
 	tt := NewTester(func() {
 		sc := Box().Label("scroller").Style(style.Width(100), style.Height(100), style.Overflow(style.Scroll))
-		Effect(func() { sc.Scrollbars(visible.Get()) })
+		Effect(func() { sc.Scrollbars(mode.Get()) })
 		sc.Children(func() { Box().Style(style.Width(100), style.Height(400), style.NoShrink(true)) })
 	}, 140, 140)
 	id := tt.find("scroller")
-	tt.MoveTo(Point{50, 50})
+	tt.MoveTo(Point{94, 50})
 	if tt.e.barsShown(id, tt.e.ext[id]) {
 		t.Fatal("hidden bars show")
 	}
 	before := tt.Stats()
-	visible.Set(true)
+	mode.Set(ScrollbarAuto)
 	tt.Frame()
 	if !tt.e.barsShown(id, tt.e.ext[id]) {
-		t.Fatal("shown again, the bars do not show on hover")
+		t.Fatal("shown again, the bars do not show on hover of their area")
 	}
 	if d := tt.Stats(); d.Measured != before.Measured || d.Arranged != before.Arranged {
 		t.Fatal("showing the bars laid out")
@@ -435,8 +451,8 @@ func TestScrollbarsPolicyResetsByOmissionWithoutRelayout(t *testing.T) {
 // inside the element, nor to its neighbors.
 func TestScrollbarsPolicyDoesNotInheritAndDoesNotHideNeighbor(t *testing.T) {
 	tt := NewTester(func() {
-		Row().Scrollbars(false).Children(func() {
-			Box().Label("hidden").Style(style.Width(100), style.Height(100), style.Overflow(style.Scroll)).Scrollbars(false).Children(func() {
+		Row().Scrollbars(ScrollbarHidden).Children(func() {
+			Box().Label("hidden").Style(style.Width(100), style.Height(100), style.Overflow(style.Scroll)).Scrollbars(ScrollbarHidden).Children(func() {
 				Box().Style(style.Width(100), style.Height(400), style.NoShrink(true))
 			})
 			Box().Label("normal").Style(style.Width(100), style.Height(100), style.Overflow(style.Scroll)).Children(func() {
@@ -449,7 +465,7 @@ func TestScrollbarsPolicyDoesNotInheritAndDoesNotHideNeighbor(t *testing.T) {
 	if tt.e.barsShown(hidden, tt.e.ext[hidden]) {
 		t.Fatal("hidden bars show")
 	}
-	tt.MoveTo(Point{150, 50})
+	tt.MoveTo(Point{195, 50})
 	if !tt.e.barsShown(normal, tt.e.ext[normal]) {
 		t.Fatal("a neighbor took another container's hidden bars")
 	}
@@ -460,7 +476,7 @@ func TestScrollbarsPolicyDoesNotInheritAndDoesNotHideNeighbor(t *testing.T) {
 func TestScrollbarsHiddenPreservesKeyboardAndAccessibilityReveal(t *testing.T) {
 	track := NewScrollState()
 	tt := NewTester(func() {
-		ScrollView().Style(style.Width(140), style.Height(100)).Scrollbars(false).TrackScroll(track).Children(func() {
+		ScrollView().Style(style.Width(140), style.Height(100)).Scrollbars(ScrollbarHidden).TrackScroll(track).Children(func() {
 			for i := range 12 {
 				Button(fmt.Sprintf("Item %d", i)).Style(style.Height(30), style.NoShrink(true))
 			}
@@ -496,7 +512,7 @@ func TestScrollbarsHiddenPreservesKeyboardAndAccessibilityReveal(t *testing.T) {
 func TestScrollbarsPolicyChangesOnlyIndicatorPixels(t *testing.T) {
 	for _, scale := range []float32{1, 2} {
 		t.Run(fmt.Sprintf("scale%g", scale), func(t *testing.T) {
-			visible := NewSignal(true)
+			visible := NewSignal(ScrollbarVisible)
 			tt := NewTester(func() {
 				th := *LightTheme()
 				th.Scrollbar = barRed
@@ -510,7 +526,7 @@ func TestScrollbarsPolicyChangesOnlyIndicatorPixels(t *testing.T) {
 			tt.SetScale(scale)
 			tt.MoveTo(Point{50, 50})
 			before := tt.Image()
-			visible.Set(false)
+			visible.Set(ScrollbarHidden)
 			tt.Frame()
 			after := tt.Image()
 			changed := 0
@@ -543,7 +559,7 @@ func TestScrollbarsHiddenListKeepsAccessibleRowScrolling(t *testing.T) {
 	tt := NewTester(func() {
 		l = List(ints(1000), self, func(i int, _ ListRow) { Textf("Row %d", i).Style(style.Height(30)) }).
 			Select(sel).Style(style.Width(style.Fill), style.Height(style.Fill))
-		l.Scrollbars(false)
+		l.Scrollbars(ScrollbarHidden)
 	}, 160, 120)
 	tt.UseScreenReader()
 	tt.Frame()
@@ -560,11 +576,11 @@ func TestScrollbarsHiddenListKeepsAccessibleRowScrolling(t *testing.T) {
 	}
 }
 
-// Of Scrollbars(false) then Scrollbars(true), the last holds: its thumb
-// drags.
+// Of Scrollbars(ScrollbarHidden) then Scrollbars(ScrollbarAuto), the last
+// holds: its thumb drags.
 func TestScrollbarsFinalFluentValueKeepsVisibleThumbDrag(t *testing.T) {
 	clicks := 0
-	tt, sc := bothScroller(&clicks, func(sc Element) { sc.Scrollbars(false).Scrollbars(true) })
+	tt, sc := bothScroller(&clicks, func(sc Element) { sc.Scrollbars(ScrollbarHidden).Scrollbars(ScrollbarAuto) })
 	id := sc.node()
 	tt.MoveTo(Point{50, 50})
 	g := tt.e.barGeometry(id, tt.e.absRect(id))
@@ -587,7 +603,7 @@ func TestScrollbarInCachedLayer(t *testing.T) {
 		t.Run(fmt.Sprint(cache), func(t *testing.T) {
 			tt := NewTester(func() {
 				sc := Box().Style(style.Position(style.Absolute), style.Left(160), style.Top(40), style.Width(100), style.Height(100), style.Overflow(style.Scroll)).
-					KeepScrollbars(true).ScrollbarStyle(ScrollbarStyle{TrackWidth: 12, ThumbWidth: 6, Track: barRed, Thumb: barRed})
+					Scrollbars(ScrollbarVisible).ScrollbarStyle(ScrollbarStyle{TrackWidth: 12, ThumbWidth: 6, Track: barRed, Thumb: barRed})
 				if cache {
 					sc.Cache()
 				}

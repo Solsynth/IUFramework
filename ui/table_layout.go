@@ -190,7 +190,7 @@ func (t *tableCore) barRoom() float32 {
 	e := t.e
 	var own ScrollbarStyle
 	if xe := e.ext[t.list]; xe != nil && xe.scroll.bars != nil {
-		if xe.scroll.bars.hide&barHideAll != 0 {
+		if xe.scroll.bars.mode == ScrollbarHidden {
 			return 0
 		}
 		if xe.scroll.bars.style != nil {

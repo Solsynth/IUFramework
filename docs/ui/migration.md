@@ -883,6 +883,8 @@ card := s.Of(
 | `ui.ScrollStart`, `ScrollCenter`, `ScrollEnd`, `ScrollNearest`, `ui.ScrollAlign` | `s.Start`, `s.Center`, `s.End`, and zero for nearest, of type `style.Alignment` |
 | `el.ScrollSnap(ui.SnapMandatory)`, `ui.SnapNone` | `el.ScrollSnap(s.SnapMandatory)`; leave it unset for none |
 | `el.ScrollbarInsets(top, right, bottom, left)` | `el.ScrollbarInsets(s.Edges{…})` |
+| `el.Scrollbars(false)` / `el.Scrollbars(true)` | `el.Scrollbars(ui.ScrollbarHidden)` / `el.Scrollbars(ui.ScrollbarAuto)` (the default) |
+| `el.KeepScrollbars(true)` | `el.Scrollbars(ui.ScrollbarVisible)` |
 | `el.InView()`, with `InViewAmount` and `InViewMargin` | `el.InView(ui.InViewOptions{Amount, Margin})`, a `Reader[bool]` |
 | `el.Truncated()` returning a `bool` | a `Reader[bool]` |
 | `el.Focus()` in every frame to keep the focus, and chained | `el.AutoFocus()` in a view; `el.Focus()` in a handler gives it once and returns nothing |

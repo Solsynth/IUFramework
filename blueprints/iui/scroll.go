@@ -62,15 +62,16 @@ func FadeEdges(scroll ui.Element, opts ...FadeEdgesOptions) ui.Element {
 	if !scroll.ReparentTo(wrap) {
 		return scroll
 	}
+	var start, end ui.Element
 	wrap.Children(func() {
-		start := fadeLayer(o.Horizontal, true, o.Extent, color)
+		start = fadeLayer(o.Horizontal, true, o.Extent, color)
 		start.Style(s.Opacity(func() float32 {
 			if fadeCanScroll(st, o.Horizontal, true) {
 				return 1
 			}
 			return 0
 		}))
-		end := fadeLayer(o.Horizontal, false, o.Extent, color)
+		end = fadeLayer(o.Horizontal, false, o.Extent, color)
 		end.Style(s.Opacity(func() float32 {
 			if fadeCanScroll(st, o.Horizontal, false) {
 				return 1
@@ -78,6 +79,11 @@ func FadeEdges(scroll ui.Element, opts ...FadeEdgesOptions) ui.Element {
 			return 0
 		}))
 	})
+	if !o.Horizontal {
+		// The fades cover the window's edges while the scrollable goes on
+		// under the safe-area insets there.
+		scroll.FollowScrollInsets(start, end)
+	}
 	return wrap
 }
 
@@ -171,8 +177,9 @@ type HScrollOptions struct {
 	Step float32
 	// NoScrollButtons hides the hover chevrons and leaves the fades alone.
 	NoScrollButtons bool
-	// Scrollbars shows the row's horizontal scrollbar; hidden by default,
-	// as the edge fade and hover chevrons are its scroll affordance.
+	// Scrollbars leaves the row's horizontal scrollbar in its auto mode
+	// (shown on scroll and over its area); hidden by default, as the edge
+	// fade and hover chevrons are its scroll affordance.
 	Scrollbars bool
 	// PrevLabel and NextLabel name the chevrons for assistive technology.
 	PrevLabel, NextLabel string
@@ -236,7 +243,7 @@ func HScroll(o HScrollOptions) ui.Element {
 			s.Overflow(s.ScrollX), s.Gap(gap), s.Padding(o.PaddingY, o.PaddingX),
 		)).TrackScroll(st)
 		if !o.Scrollbars {
-			row.Scrollbars(false)
+			row.Scrollbars(ui.ScrollbarHidden)
 		}
 		row.Children(func() {
 			if o.Content != nil {

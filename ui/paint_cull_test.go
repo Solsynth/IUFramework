@@ -74,7 +74,7 @@ func TestPaintCullMatches(t *testing.T) {
 			})
 		}
 		tt := NewTester(func() {
-			ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			ScrollView().Scrollbars(ScrollbarHidden).Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 				Column().Style(style.Gap(6)).Children(func() {
 					for i := range 3 {
 						box(i, 0)
