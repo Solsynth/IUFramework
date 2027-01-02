@@ -312,6 +312,11 @@ being resized and rows sorted again do not call it. A list whose first
 page does not fill it cannot be scrolled, so load a first page taller than
 the list.
 
+For paged content in a `ScrollView`, whose cards the app draws itself,
+[`ui.AutoLoad`](scroll.md#loading-more-as-it-scrolls) triggers on scroll near
+either edge and keeps pages arriving while the content is shorter than the
+view.
+
 ## Selection colors
 
 `SelectionColor(c)` fills the rows chosen with `c` in place of the accent,

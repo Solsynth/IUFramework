@@ -261,6 +261,24 @@ ui.Dynamic(func() {
 })
 ```
 
+## Safe-area fades
+
+On phones a vertical scroll container that starts at the window's top or
+ends at its bottom goes on under the status bar, the cutout and the home
+indicator (`Context.SafeArea`), its content scrolling there.
+`Element.FollowScrollInsets(top, bottom)` links two edge overlays, absolute
+boxes lying at the container's top and bottom edges in its parent, to that
+extension: the top overlay moves up and grows by the top inset, and the
+bottom overlay grows down by the bottom inset, so an edge fade covers the
+whole edge of the window instead of stopping at the safe area:
+
+```go
+scroll.FollowScrollInsets(topFade, bottomFade)
+```
+
+`iui.FadeEdges` and `iui.ScrollView` link their vertical fades this way.
+Pass a zero `ui.Element` for an edge without an overlay.
+
 ## Following the end
 
 `Element.FollowEnd` keeps the end of a scroll container in view as what it
@@ -275,6 +293,41 @@ ui.ScrollView().FollowEnd().Children(func() {
 	ui.For(lines.Get, key, line)
 })
 ```
+
+## Loading more as it scrolls
+
+`ui.AutoLoad` is an element that loads the next page as the user scrolls near
+the edge of a scroll container, instead of a "Load more" button. Put it at the
+end of the content for more items, or at the start for older messages:
+
+```go
+ui.ScrollView().Style(s.Grow(1)).Children(func() {
+	ui.Column().Children(func() {
+		ui.For(posts, Post.Key, postCard)
+		ui.AutoLoad(ui.AutoLoadOptions{
+			More:    func() bool { return hasMore.Get() },
+			Loading: func() bool { return loadingMore.Get() },
+			Count:   func() int { return len(posts.Get()) },
+			Load:    loadMore,
+		})
+	})
+})
+```
+
+It loads when it comes within `Distance` DIPs of the container's edge (240
+when zero), and not while `Loading` is true or `More` is false. `Edge: s.Start`
+watches the start of the scroll container for content prepended above the
+view, as older chat messages; the default, `s.End`, watches the end. Its
+content can show a spinner or status while loading. It stays mounted outside
+any `Dynamic` that rebuilds the list, watching its own place in the scroll
+view.
+
+`Count` returns how many items are loaded. When a load finishes and `Count`
+changes, `AutoLoad` loads again if the edge is still in range, so short pages
+keep filling the view until it has enough or `More` is false. A load that
+leaves `Count` the same, as a failure, is not retried until the edge leaves
+the range or `More` changes. A list using `List` can use
+[`EndReached`](list.md#loading-more) instead, which loads by rows.
 
 ## Sticky elements
 
@@ -432,17 +485,26 @@ re-places only the visible slice whenever an ancestor scroll view moves.
 
 ## Scroll bars
 
-A scroll container whose content overflows shows its bars while the
-pointer is over it, while it drags a thumb, or briefly while it scrolls
-(fading out once idle, or hiding at once under `ReduceMotion`), and keeps
-them showing at rest whenever the desktop prefers always-visible scroll
-bars (`Preferences.AlwaysShowScrollbars`): a 6 DIP rounded thumb in a
-12 DIP bar, 2 DIPs clear of its ends, in `Theme.Scrollbar`
-(`s.Palette.Scrollbar`), which widens toward the view while dragged.
-Dragging the thumb scrolls the content, and a press on the track pages
-toward the press; over a bar the cursor is the arrow, and the bars take
-no clicks elsewhere. On touch screens, thin indicators appear while
-scrolling and fade out when idle.
+A scroll container whose content overflows shows its bars as its
+`ScrollbarMode` says:
+
+- `ScrollbarAuto` (the default) shows them while it scrolls (fading in,
+  holding briefly, then fading out once idle, or hiding at once under
+  `ReduceMotion`), while the pointer is over the bar's own area (the
+  track along the edge, not the whole scrollable area), or while a thumb
+  is dragged, fading in and out. The desktop's always-visible preference
+  (`Preferences.AlwaysShowScrollbars`) keeps them showing at rest too.
+- `ScrollbarHidden` never shows them, nor lets them take the pointer; the
+  wheel, `ScrollTo`, focus reveal and assistive technology still scroll.
+- `ScrollbarVisible` keeps them showing while the content overflows, with
+  the pointer anywhere.
+
+A bar is a 6 DIP rounded thumb in a 12 DIP bar, 2 DIPs clear of its ends,
+in `Theme.Scrollbar` (`s.Palette.Scrollbar`), which widens toward the view
+while dragged. Dragging the thumb scrolls the content, and a press on the
+track pages toward the press; over a bar the cursor is the arrow, and the
+bars take no clicks elsewhere. On touch screens, thin indicators appear
+while scrolling and fade out when idle.
 
 `ui.ScrollbarStyle` styles them: the widths of the bar (`TrackWidth`) and
 its thumb (`ThumbWidth`), `Radius` or `Square` corners, `Flush` ends, the
@@ -470,11 +532,10 @@ A container's own bars:
 - `Element.ScrollbarStyle(st)` styles them.
 - `Element.ScrollbarInsets(s.Pad(64, 0, 0, 0))` keeps them clear of what
   covers the container's edges, as a toolbar over its top.
-- `Element.Scrollbars(false)` hides them, and
+- `Element.Scrollbars(mode)` sets `ScrollbarHidden`, `ScrollbarAuto` (the
+  default) or `ScrollbarVisible`, and
   `Element.ScrollbarAxes(horizontal, vertical)` shows one only; the
   container scrolls still.
-- `Element.KeepScrollbars(true)` shows them while the content overflows,
-  pointer or not.
 
 Right to left, the vertical bar runs along the left edge. A container
 clipped shorter than its own box, as a wide table or code block taller
