@@ -2491,6 +2491,10 @@ func (r *Renderer) FrameInfo() string {
 // sweepEvery is how many frames go by between sweeps.
 const sweepEvery = 120
 
+// maxImageBytes caps resident uploaded image textures in VRAM. Textures not
+// drawn in the most recent frames are evicted oldest-first once exceeded.
+const maxImageBytes = 256 << 20
+
 // sweepIfDue sweeps once sweepEvery frames went by since the last sweep.
 // Every frame presented calls it, whether render drew it at once or
 // finishPending once its drawable came: frames of an animation mostly
@@ -2506,13 +2510,48 @@ func (r *Renderer) sweepIfDue() {
 	}
 }
 
-// sweep frees the textures of images no frame drew for a while, and
-// those of canvases gone, or transient and not drawn this frame.
+// sweep frees the textures of images no frame drew for a while (or oldest
+// beyond maxImageBytes), and those of canvases gone, or transient and not
+// drawn this frame.
 func (r *Renderer) sweep() {
+	var totalBytes int64
+	type liveTex struct {
+		key       uint64
+		t         *texture
+		bytes     int64
+		lastFrame uint64
+	}
+	var live []liveTex
 	for key, t := range r.images {
 		if r.frame-t.lastFrame > 240 {
 			r.dropTexture(t)
 			delete(r.images, key)
+			continue
+		}
+		sz := int64(t.w) * int64(t.h) * 4
+		totalBytes += sz
+		if r.frame-t.lastFrame > 2 {
+			live = append(live, liveTex{key: key, t: t, bytes: sz, lastFrame: t.lastFrame})
+		}
+	}
+	if totalBytes > maxImageBytes && len(live) > 0 {
+		slices.SortFunc(live, func(a, b liveTex) int {
+			switch {
+			case a.lastFrame < b.lastFrame:
+				return -1
+			case a.lastFrame > b.lastFrame:
+				return 1
+			default:
+				return 0
+			}
+		})
+		for _, item := range live {
+			if totalBytes <= maxImageBytes {
+				break
+			}
+			r.dropTexture(item.t)
+			delete(r.images, item.key)
+			totalBytes -= item.bytes
 		}
 	}
 	// The targets pooled at the sweep before that no canvas took go: the

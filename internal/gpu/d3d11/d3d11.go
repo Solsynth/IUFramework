@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"image"
 	"os"
+	"slices"
 	"syscall"
 	"time"
 	"unsafe"
@@ -2331,14 +2332,52 @@ func (t *texture) collected() bool {
 	return !t.bgra && t.chroma == nil && t.source.Value() == nil
 }
 
-// sweep frees the textures of images no frame drew for a while or
-// collected since, and those of canvases gone, or transient and not drawn
-// this frame.
+// maxImageBytes caps resident uploaded image textures in VRAM. Textures not
+// drawn in the most recent frames are evicted oldest-first once exceeded.
+const maxImageBytes = 256 << 20
+
+// sweep frees the textures of images no frame drew for a while, collected
+// since, or oldest beyond maxImageBytes, and those of canvases gone, or
+// transient and not drawn this frame.
 func (r *Renderer) sweep() {
+	var totalBytes int64
+	type liveTex struct {
+		id        uint64
+		t         *texture
+		bytes     int64
+		lastFrame uint64
+	}
+	var live []liveTex
 	for id, t := range r.images {
 		if r.frame-t.lastFrame > 240 || t.collected() {
 			freeTexture(t)
 			delete(r.images, id)
+			continue
+		}
+		sz := int64(t.w) * int64(t.h) * 4
+		totalBytes += sz
+		if r.frame-t.lastFrame > 2 {
+			live = append(live, liveTex{id: id, t: t, bytes: sz, lastFrame: t.lastFrame})
+		}
+	}
+	if totalBytes > maxImageBytes && len(live) > 0 {
+		slices.SortFunc(live, func(a, b liveTex) int {
+			switch {
+			case a.lastFrame < b.lastFrame:
+				return -1
+			case a.lastFrame > b.lastFrame:
+				return 1
+			default:
+				return 0
+			}
+		})
+		for _, item := range live {
+			if totalBytes <= maxImageBytes {
+				break
+			}
+			freeTexture(item.t)
+			delete(r.images, item.id)
+			totalBytes -= item.bytes
 		}
 	}
 	r.sweepShared(false)
