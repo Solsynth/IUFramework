@@ -41,7 +41,7 @@ impl Engine for RustRTCEngine {
                 .ice_servers
                 .into_iter()
                 .map(|s| RTCIceServer {
-                    urls: s.urls,
+                    urls: s.ur_ls,
                     username: s.username,
                     credential: s.credential,
                     ..Default::default()
@@ -65,11 +65,11 @@ impl Engine for RustRTCEngine {
                 let tx = ev_tx.clone();
                 pc.on_peer_connection_state_change(Box::new(move |s: RTCPeerConnectionState| {
                     let _ = tx.send(Event {
-                        kind: EventKind::ConnectionState,
+                        kind: EventKind::EventConnectionState,
                         state: s.to_string().to_lowercase(),
                         candidate: String::new(),
                         sdp_mid: String::new(),
-                        sdp_m_line_index: 0,
+                        sdpm_line_index: 0,
                         track_id: String::new(),
                         stream_id: String::new(),
                         track_kind: String::new(),
@@ -89,11 +89,11 @@ impl Engine for RustRTCEngine {
                         if let Some(c) = cand {
                             if let Ok(init) = c.to_json() {
                                 let _ = tx.send(Event {
-                                    kind: EventKind::IceCandidate,
+                                    kind: EventKind::EventICECandidate,
                                     state: String::new(),
                                     candidate: init.candidate,
                                     sdp_mid: init.sdp_mid.unwrap_or_default(),
-                                    sdp_m_line_index: init.sdp_mline_index.unwrap_or(0) as i64,
+                                    sdpm_line_index: init.sdp_mline_index.unwrap_or(0) as i64,
                                     track_id: String::new(),
                                     stream_id: String::new(),
                                     track_kind: String::new(),
@@ -143,11 +143,11 @@ fn wire_data_channel(
     let l_open = label.clone();
     dc.on_open(Box::new(move || {
         let _ = tx_open.send(Event {
-            kind: EventKind::DataChannelOpen,
+            kind: EventKind::EventDataChannelOpen,
             state: String::new(),
             candidate: String::new(),
             sdp_mid: String::new(),
-            sdp_m_line_index: 0,
+            sdpm_line_index: 0,
             track_id: String::new(),
             stream_id: String::new(),
             track_kind: String::new(),
@@ -160,11 +160,11 @@ fn wire_data_channel(
     let l_msg = label;
     dc.on_message(Box::new(move |msg: DataChannelMessage| {
         let _ = tx.send(Event {
-            kind: EventKind::DataMessage,
+            kind: EventKind::EventDataMessage,
             state: String::new(),
             candidate: String::new(),
             sdp_mid: String::new(),
-            sdp_m_line_index: 0,
+            sdpm_line_index: 0,
             track_id: String::new(),
             stream_id: String::new(),
             track_kind: String::new(),
@@ -227,7 +227,7 @@ impl Peer for RustRTCPeer {
             .map_err(|e| Error::other(e.to_string()))
     }
 
-    fn add_ice_candidate(&self, _ctx: &Context, cand: IceCandidate) -> Result<(), Error> {
+    fn add_ice_candidate(&self, _ctx: &Context, cand: ICECandidate) -> Result<(), Error> {
         let init = RTCIceCandidateInit {
             candidate: cand.candidate,
             sdp_mid: if cand.sdp_mid.is_empty() {
@@ -235,7 +235,7 @@ impl Peer for RustRTCPeer {
             } else {
                 Some(cand.sdp_mid)
             },
-            sdp_mline_index: Some(cand.sdp_m_line_index as u16),
+            sdp_mline_index: Some(cand.sdpm_line_index as u16),
             username_fragment: None,
         };
         self.rt
