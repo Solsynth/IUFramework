@@ -1,6 +1,8 @@
 package iui_test
 
 import (
+	"image"
+	"image/color"
 	"testing"
 	"time"
 
@@ -8,6 +10,43 @@ import (
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
+
+func TestFrameBackgroundTintsPagePanel(t *testing.T) {
+	red := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	for y := range 4 {
+		for x := range 4 {
+			red.Set(x, y, color.RGBA{R: 255, A: 255})
+		}
+	}
+	bg := ui.NewSignal[ui.ImageSource](ui.NewBitmap(red))
+	tt := ui.NewTester(func() {
+		iui.Frame(iui.FrameOptions{
+			Title:      "Solar Network",
+			Wide:       func() bool { return false },
+			Background: func() ui.ImageSource { return bg.Get() },
+			Content: func() {
+				ui.Box().Label("page").Style(s.Of(s.Width(s.Fill), s.Height(s.Fill)))
+			},
+		})
+	}, 300, 200)
+	defer tt.Close()
+
+	// The picture sits over the panel surface at 20% opacity, so a red
+	// picture warms the near-white page surface behind transparent content.
+	img := tt.Image()
+	r, g, b, _ := img.RGBAAt(150, 100).RGBA()
+	if r>>8 < 240 || g>>8 > 225 || b>>8 > 225 {
+		t.Errorf("background pixel = %d,%d,%d, want red-tinted Base100", r>>8, g>>8, b>>8)
+	}
+
+	bg.Set(nil)
+	tt.Frame()
+	img = tt.Image()
+	r, g, b, _ = img.RGBAAt(150, 100).RGBA()
+	if r>>8 < 240 || g>>8 < 235 || b>>8 < 235 {
+		t.Errorf("without background pixel = %d,%d,%d, want Base100", r>>8, g>>8, b>>8)
+	}
+}
 
 func TestFrameRailFolds(t *testing.T) {
 	wide := ui.NewSignal(true)

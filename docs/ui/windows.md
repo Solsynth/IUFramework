@@ -88,6 +88,24 @@ edges, and your buttons call `win.Minimize()`, `win.Maximize()`,
 with `Element.MaximizeButton()` so Windows 11 shows snap layouts when
 hovering over it.
 
+## IslandUI frame background
+
+`iui.Frame` can paint a custom picture behind its page panel with
+`FrameOptions.Background`. The picture is cropped to fill and drawn at 20%
+opacity over the panel's surface, while the title bar, rail and page
+content stay above it. Leave the page root transparent so the picture shows
+through, as `iui.Frame` users with a custom app background do:
+
+```go
+iui.Frame(iui.FrameOptions{
+	Title:      "Solar Network",
+	Wide:       wide,
+	Rail:       rail,
+	Background: func() ui.ImageSource { return app.background.Get() },
+	Content:    func() { page() },
+})
+```
+
 ## Vibrancy
 
 A window's `Vibrancy` shows wherever native UI draws no background, on

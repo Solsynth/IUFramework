@@ -15,8 +15,10 @@ var PillStyle = s.Of(
 )
 
 // TitleBar is the window's custom title bar: a drag region with the centred
-// window title. Use it in a window with iuf.TitleBarHiddenInset (or
-// TitleBarHidden), over a background of FrameBg.
+// window title. Use it in a window with iuf.TitleBarHidden and
+// TitleBarHeight: int(iui.TitleBarHeight), over a background of FrameBg.
+// Avoid iuf.TitleBarHiddenInset with this 32 px bar: its NSToolbar insets
+// macOS traffic lights horizontally for a taller (~52 px) title bar.
 func TitleBar(title string) ui.Element {
 	bar := ui.Column().BaseStyle(s.Of(
 		s.Width(s.Fill), s.Height(TitleBarHeight), s.NoShrink(true),
@@ -43,6 +45,11 @@ type FrameOptions struct {
 	Rail func()
 	// Content makes the page panel's content; it fills the panel.
 	Content func()
+	// Background, when it returns a picture, paints it over the page
+	// panel's surface behind Content: cropped to fill and drawn at 20%
+	// opacity, as Solian's custom app background does. Pages over it keep
+	// their own fills; leave their roots transparent for it to show.
+	Background func() ui.ImageSource
 }
 
 // Frame is the Solian-style window frame: a custom title bar over an icon
@@ -133,6 +140,16 @@ func Frame(o FrameOptions) ui.Element {
 				buttonMotion,
 			))
 			panel.Children(func() {
+				if o.Background != nil {
+					back := ui.Box().Style(s.Of(
+						s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
+					)).IgnoreInput(true).AccessHidden(true)
+					back.Children(func() {
+						ui.Image(func() ui.ImageSource { return o.Background() }).
+							Fit(ui.Cover).
+							Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Opacity(0.2)))
+					})
+				}
 				if o.Content != nil {
 					o.Content()
 				}
