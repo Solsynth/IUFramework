@@ -1,6 +1,7 @@
 package netimage
 
 import (
+	"container/list"
 	"errors"
 	"image"
 	"math"
@@ -19,10 +20,16 @@ const blurhashAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqr
 // the element's box without changing the picture.
 const blurhashSize = 32
 
+type blurhashEntry struct {
+	hash string
+	bm   *ui.Bitmap
+}
+
 var (
 	blurhashIndex  [256]int8
 	blurhashMu     sync.Mutex
-	blurhashCache  = map[string]*ui.Bitmap{}
+	blurhashCache  = map[string]*list.Element{}
+	blurhashLRU    = list.New()
 	blurhashMaxLen = 256
 )
 
@@ -139,18 +146,30 @@ func cachedBlurhash(hash string) *ui.Bitmap {
 	}
 	blurhashMu.Lock()
 	defer blurhashMu.Unlock()
-	if bm, ok := blurhashCache[hash]; ok {
-		return bm
+	if el, ok := blurhashCache[hash]; ok {
+		blurhashLRU.MoveToFront(el)
+		return el.Value.(*blurhashEntry).bm
 	}
 	bm, err := DecodeBlurhash(hash)
 	if err != nil {
 		bm = nil
 	}
 	if len(blurhashCache) >= blurhashMaxLen {
-		clear(blurhashCache)
+		if old := blurhashLRU.Back(); old != nil {
+			blurhashLRU.Remove(old)
+			delete(blurhashCache, old.Value.(*blurhashEntry).hash)
+		}
 	}
-	blurhashCache[hash] = bm
+	el := blurhashLRU.PushFront(&blurhashEntry{hash: hash, bm: bm})
+	blurhashCache[hash] = el
 	return bm
+}
+
+func clearBlurhashCache() {
+	blurhashMu.Lock()
+	clear(blurhashCache)
+	blurhashLRU.Init()
+	blurhashMu.Unlock()
 }
 
 func decode83(s string) (int, bool) {

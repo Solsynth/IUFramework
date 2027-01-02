@@ -22,7 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	_ "image/gif"  // pictures
+	"image/gif"    // animated GIF decoding and first-frame check
 	_ "image/jpeg" // pictures
 	_ "image/png"  // pictures
 	"io"
@@ -145,27 +145,14 @@ func placeholder(fill style.Color, blurhash string) {
 	}
 }
 
+var imageFadeMotion = ui.Animate(&ui.Transition{
+	Animation: ui.Animation{Duration: fadeTime, Ease: ui.EaseOut},
+	Opacity:   true,
+})
+
 func showImage(c *ui.Context, url string, opt Options, fit ui.Fit, fill style.Color, k int, lastSrc *ui.ImageSource, lastPlayer **ui.VideoPlayer) {
 	opt.MaxSide = k
 	src := Load(url, opt)
-	// came is when the picture came, for its fade; opacity how far in it
-	// is.
-	var came time.Time
-	opacity := ui.NewSignal(float32(1)).OwnedWrite() // written as the image shows
-	// stop cancels the fade's next step, as the image goes.
-	stop := func() {}
-	var fade func()
-	fade = func() {
-		k := float32(c.Now().Sub(came)) / float32(fadeTime)
-		if k >= 1 {
-			opacity.Set(1)
-			return
-		}
-		// In sixteenths, which keep a few styles.
-		opacity.Set(float32(int(k*16)) / 16)
-		stop = c.After(16*time.Millisecond, fade)
-	}
-	ui.OnCleanup(func() { stop() })
 	ui.Show(func() bool { return src.Get() == nil }, func() {
 		if *lastSrc != nil {
 			styleFill := style.Of(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill))
@@ -183,15 +170,10 @@ func showImage(c *ui.Context, url string, opt Options, fit ui.Fit, fill style.Co
 		p := shared.player(url, k)
 		hadImage := *lastSrc != nil
 		*lastSrc, *lastPlayer = s, p
+		styleFill := style.Of(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill))
 		if age := shared.age(url, k); !hadImage && !opt.NoFade && age >= 0 && age < fadeTime {
-			came = c.Now().Add(-age)
-			initK := float32(age) / float32(fadeTime)
-			opacity.Set(float32(int(initK*16)) / 16)
-			stop = c.After(16*time.Millisecond, fade)
+			styleFill = style.Of(styleFill, imageFadeMotion, style.Enter(style.Opacity(0)))
 		}
-		styleFill := style.Dynamic(func() style.Attr {
-			return style.Of(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Opacity(opacity.Get()))
-		})
 		if p != nil {
 			ui.Video(p).Fit(fit).Style(styleFill)
 			return
@@ -406,7 +388,11 @@ type entry struct {
 	src    ui.ImageSource
 	player *ui.VideoPlayer
 	size   int64
-	err    error
+	// heldSize is what this entry currently contributes to cache.held:
+	// decoded bitmap bytes before release, or retained compressed bytes after
+	// release when no disk copy exists.
+	heldSize int64
+	err      error
 	// release drops the bitmap's CPU pixels once a view has shown it;
 	// released records that it did.
 	release  func()
@@ -425,21 +411,30 @@ type entry struct {
 	waiters []*waiter
 }
 
+type fetchCall struct {
+	done chan struct{}
+	res  fetched
+	err  error
+}
+
 type cache struct {
-	mu        sync.Mutex
-	entries   map[key]*entry
-	byURL     map[string][]*entry
-	queue     []*entry
-	running   int
-	held      int64
-	client    *http.Client
-	minFresh  time.Duration
-	dir       string
-	pruned    bool
-	tmpSeq    uint64
-	activeTmp map[string]struct{}
-	once      sync.Once
-	now       func() time.Time
+	mu                sync.Mutex
+	entries           map[key]*entry
+	byURL             map[string][]*entry
+	inflightFetch     map[string]*fetchCall
+	queue             []*entry
+	running           int
+	held              int64
+	client            *http.Client
+	minFresh          time.Duration
+	dir               string
+	pruned            bool
+	pruning           bool
+	writtenSincePrune int64
+	tmpSeq            uint64
+	activeTmp         map[string]struct{}
+	once              sync.Once
+	now               func() time.Time
 	// disk is held while files are put where they're read, and while what's
 	// forgotten is removed: before mu, and not by what the views wait for.
 	disk sync.Mutex
@@ -645,12 +640,41 @@ func (m *cache) startLocked() {
 	}
 }
 
+// fetchShared deduplicates concurrent fetches for the same URL across
+// different requested bitmap sides.
+func (m *cache) fetchShared(rawURL string) (fetched, error, bool) {
+	m.mu.Lock()
+	if m.inflightFetch == nil {
+		m.inflightFetch = map[string]*fetchCall{}
+	}
+	if call, ok := m.inflightFetch[rawURL]; ok {
+		m.mu.Unlock()
+		<-call.done
+		res := call.res
+		res.store = nil // owner writes to disk once
+		return res, call.err, false
+	}
+	call := &fetchCall{done: make(chan struct{})}
+	m.inflightFetch[rawURL] = call
+	m.mu.Unlock()
+
+	res, err := m.fetch(rawURL)
+	call.res, call.err = res, err
+
+	m.mu.Lock()
+	delete(m.inflightFetch, rawURL)
+	m.mu.Unlock()
+	close(call.done)
+	return res, err, true
+}
+
 func (m *cache) bring(e *entry) {
-	r, err := m.fetch(e.key.url)
+	r, err, _ := m.fetchShared(e.key.url)
 	var src ui.ImageSource
 	var player *ui.VideoPlayer
 	size := int64(0)
 	var decoded []byte
+	usedFallback := false
 	if err == nil && !e.preload {
 		decoded = r.data
 		src, player, size, err = safeDecode(r.data, e.key.side)
@@ -658,6 +682,7 @@ func (m *cache) bring(e *entry) {
 			// A 200 of what's no picture, as a captive portal's page: what it
 			// had stands.
 			decoded = r.fallback
+			usedFallback = true
 			src, player, size, err = safeDecode(r.fallback, e.key.side)
 			r.store = nil
 		} else if err != nil && r.fromDisk {
@@ -675,8 +700,17 @@ func (m *cache) bring(e *entry) {
 	m.mu.Lock()
 	gone := e.forgotten
 	m.mu.Unlock()
+	stored := false
 	if err == nil && r.store != nil && !gone {
-		r.store(e)
+		stored = r.store(e)
+	}
+	diskPath := ""
+	if err == nil && (r.fromDisk || stored || usedFallback) {
+		if body, _ := m.paths(e.key.url); body != "" {
+			if _, statErr := os.Stat(body); statErr == nil {
+				diskPath = body
+			}
+		}
 	}
 	m.mu.Lock()
 	gone = e.forgotten // as it was written, too
@@ -690,24 +724,45 @@ func (m *cache) bring(e *entry) {
 	case err != nil:
 		e.err, e.failed = err, now
 	default:
-		e.src, e.player, e.err, e.size = src, player, nil, size
+		e.src, e.player, e.err, e.size, e.heldSize = src, player, nil, size, size
 		e.came, e.fresh = now, r.fromDisk && now.Sub(e.used) < 50*time.Millisecond
 		e.release = nil
-		if b, ok := src.(*ui.Bitmap); ok && b != nil && decoded != nil {
-			side, data := e.key.side, decoded
+		if b, ok := src.(*ui.Bitmap); ok && b != nil && (diskPath != "" || decoded != nil) {
+			side := e.key.side
+			// Prefer reloading from the disk cache file so compressed bytes are
+			// not pinned indefinitely in Go heap memory after CPU pixels drop.
+			var memData []byte
+			var rawCost int64
+			if diskPath == "" {
+				memData = decoded
+				rawCost = int64(len(memData))
+			}
+			path := diskPath
 			var once sync.Once
 			e.release = func() {
 				once.Do(func() {
 					m.mu.Lock()
 					e.released = true
+					if m.entries[e.key] == e && e.heldSize != rawCost {
+						m.held += rawCost - e.heldSize
+						e.heldSize = rawCost
+					}
 					m.mu.Unlock()
 					b.ReleasePixelsWith(func() (image.Image, error) {
+						data := memData
+						if path != "" {
+							d, rerr := os.ReadFile(path)
+							if rerr != nil {
+								return nil, rerr
+							}
+							data = d
+						}
 						return ui.DecodeImageScaled(data, side)
 					})
 				})
 			}
 		}
-		m.held += size
+		m.held += e.heldSize
 		m.evictLocked(e)
 	}
 	waiters := e.waiters
@@ -746,8 +801,27 @@ func safeDecode(data []byte, side int) (src ui.ImageSource, player *ui.VideoPlay
 
 // decode makes the bitmap, no larger than side pixels a side and upright
 // as a photo's EXIF orientation says (ui.DecodeBitmapScaled), and a
-// player for an animated GIF: on this goroutine, off the main thread.
+// player for an animated GIF (decoded once, skipping 1-frame static GIFs).
 func decode(data []byte, side int) (ui.ImageSource, *ui.VideoPlayer, int64, error) {
+	if isGIF(data) && isAnimatedGIF(data) {
+		g, err := gif.DecodeAll(bytes.NewReader(data))
+		if err == nil && len(g.Image) > 1 {
+			d := newMemGIFDecoder(g)
+			p, perr := ui.NewVideoPlayer(d)
+			if perr == nil {
+				p.SetLoop(true)
+				var frameBytes int64
+				for _, f := range g.Image {
+					r := f.Bounds()
+					frameBytes += int64(r.Dx()) * int64(r.Dy())
+				}
+				w, h := d.pic.Bounds().Dx(), d.pic.Bounds().Dy()
+				// Paletted frames + RGBA canvas + saved disposal buffer + player copy.
+				size := frameBytes + int64(w)*int64(h)*12
+				return ui.NewBitmap(g.Image[0]), p, size, nil
+			}
+		}
+	}
 	b, err := ui.DecodeBitmapScaled(data, side)
 	if err != nil {
 		// An SVG, which has no pixels to scale.
@@ -757,26 +831,148 @@ func decode(data []byte, side int) (ui.ImageSource, *ui.VideoPlayer, int64, erro
 		}
 		return s, nil, int64(len(data)), nil
 	}
-	var player *ui.VideoPlayer
-	if isGIF(data) {
-		if d, derr := ui.NewGIFDecoder(data); derr == nil {
-			if p, perr := ui.NewVideoPlayer(d); perr == nil {
-				player = p.SetLoop(true)
-			}
-		}
-	}
 	w, h := b.Size()
-	size := int64(w) * int64(h) * 4
-	if player != nil {
-		// The player's bitmap and the GIF's frames.
-		size += int64(len(data))
-	}
-	return b, player, size, nil
+	return b, nil, int64(w) * int64(h) * 4, nil
 }
 
 // isGIF reports whether data starts with a GIF header.
 func isGIF(data []byte) bool {
 	return bytes.HasPrefix(data, []byte("GIF87a")) || bytes.HasPrefix(data, []byte("GIF89a"))
+}
+
+// isAnimatedGIF scans GIF block headers and reports whether it contains at
+// least two image frames, without decoding pixel data.
+func isAnimatedGIF(data []byte) bool {
+	if len(data) < 13 {
+		return false
+	}
+	i := 13
+	if data[10]&0x80 != 0 {
+		i += 3 << (data[10]&7 + 1)
+	}
+	skipSubBlocks := func(pos int) int {
+		for pos < len(data) {
+			n := int(data[pos])
+			pos++
+			if n == 0 {
+				return pos
+			}
+			pos += n
+		}
+		return -1
+	}
+	frames := 0
+	for i >= 0 && i < len(data) {
+		switch data[i] {
+		case 0x21: // extension
+			i = skipSubBlocks(i + 2)
+		case 0x2c: // image descriptor
+			frames++
+			if frames > 1 {
+				return true
+			}
+			if i+10 > len(data) {
+				return false
+			}
+			flags := data[i+9]
+			i += 10
+			if flags&0x80 != 0 {
+				i += 3 << (flags&7 + 1)
+			}
+			i = skipSubBlocks(i + 1)
+		default:
+			return false
+		}
+	}
+	return false
+}
+
+// memGIFDecoder adapts an already-decoded *gif.GIF into a ui.VideoDecoder so
+// animated GIFs are decoded only once in netimage.
+type memGIFDecoder struct {
+	g       *gif.GIF
+	next    int
+	pic     *image.RGBA
+	saved   []byte
+	palette [256][4]byte
+}
+
+func newMemGIFDecoder(g *gif.GIF) *memGIFDecoder {
+	w, h := g.Config.Width, g.Config.Height
+	if w == 0 || h == 0 {
+		var r image.Rectangle
+		for _, f := range g.Image {
+			r = r.Union(f.Bounds())
+		}
+		w, h = r.Max.X, r.Max.Y
+	}
+	return &memGIFDecoder{g: g, pic: image.NewRGBA(image.Rect(0, 0, w, h))}
+}
+
+func (d *memGIFDecoder) Next() (ui.VideoFrame, error) {
+	g := d.g
+	i := d.next
+	if i >= len(g.Image) {
+		return ui.VideoFrame{}, io.EOF
+	}
+	if i > 0 {
+		switch d.disposal(i - 1) {
+		case gif.DisposalBackground:
+			r := g.Image[i-1].Bounds().Intersect(d.pic.Rect)
+			for y := r.Min.Y; y < r.Max.Y; y++ {
+				clear(d.pic.Pix[d.pic.PixOffset(r.Min.X, y):d.pic.PixOffset(r.Max.X, y)])
+			}
+		case gif.DisposalPrevious:
+			if d.saved != nil {
+				copy(d.pic.Pix, d.saved)
+			}
+		}
+	}
+	if d.disposal(i) == gif.DisposalPrevious {
+		d.saved = append(d.saved[:0], d.pic.Pix...)
+	}
+	d.draw(g.Image[i])
+	d.next++
+	delay := 100 * time.Millisecond
+	if i < len(g.Delay) && g.Delay[i] > 1 {
+		delay = time.Duration(g.Delay[i]) * 10 * time.Millisecond
+	}
+	return ui.VideoFrame{Image: d.pic, Duration: delay}, nil
+}
+
+func (d *memGIFDecoder) Rewind() error {
+	d.next = 0
+	clear(d.pic.Pix)
+	return nil
+}
+
+func (d *memGIFDecoder) disposal(i int) byte {
+	if i < len(d.g.Disposal) {
+		return d.g.Disposal[i]
+	}
+	return 0
+}
+
+func (d *memGIFDecoder) draw(f *image.Paletted) {
+	for i, c := range f.Palette {
+		r, g, b, a := c.RGBA()
+		d.palette[i] = [4]byte{byte(r >> 8), byte(g >> 8), byte(b >> 8), byte(a >> 8)}
+	}
+	for i := len(f.Palette); i < len(d.palette); i++ {
+		d.palette[i] = [4]byte{}
+	}
+	r := f.Rect.Intersect(d.pic.Rect)
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		src := f.Pix[f.PixOffset(r.Min.X, y):f.PixOffset(r.Max.X, y)]
+		dst := d.pic.Pix[d.pic.PixOffset(r.Min.X, y):]
+		for x, idx := range src {
+			c := d.palette[idx]
+			if c[3] == 0 {
+				continue
+			}
+			copy(dst[4*x:4*x+4], c[:])
+		}
+	}
 }
 
 // evictLocked lets go of the pictures shown longest ago, down to the limit, but
@@ -792,7 +988,8 @@ func (m *cache) evictLocked(keep *entry) {
 			return
 		}
 		if e != keep {
-			m.held -= e.size
+			m.held -= e.heldSize
+			e.heldSize = 0
 			m.deleteLocked(e.key)
 		}
 	}
@@ -812,6 +1009,7 @@ func (m *cache) heldOldestFirstLocked() []*entry {
 // dropMemory lets go of the oldest three quarters. What's on screen is the last
 // to go: a window that hasn't built lately still shows it, and would flicker.
 func (m *cache) dropMemory() {
+	clearBlurhashCache()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	target := m.held / 4
@@ -819,7 +1017,8 @@ func (m *cache) dropMemory() {
 		if m.held <= target {
 			return
 		}
-		m.held -= e.size
+		m.held -= e.heldSize
+		e.heldSize = 0
 		m.deleteLocked(e.key)
 	}
 }
@@ -835,6 +1034,7 @@ func (m *cache) forget(url string) {
 }
 
 func (m *cache) clear() {
+	clearBlurhashCache()
 	m.dropLocked(func(key) bool { return true })
 	m.disk.Lock()
 	defer m.disk.Unlock()
@@ -853,8 +1053,9 @@ func (m *cache) dropLocked(match func(key) bool) {
 			continue
 		}
 		e.forgotten = true
-		m.held -= e.size
+		m.held -= e.heldSize
 		e.size = 0
+		e.heldSize = 0
 		m.deleteLocked(k)
 	}
 }
@@ -898,7 +1099,7 @@ type fetched struct {
 	// known to be a picture; fallback is the disk's copy, older, while data is
 	// new.
 	fromDisk bool
-	store    func(*entry)
+	store    func(*entry) bool
 	fallback []byte
 }
 
@@ -931,6 +1132,10 @@ func (m *cache) fetch(rawURL string) (fetched, error) {
 				json.Unmarshal(raw, &meta)
 			}
 			if m.now().Before(meta.FreshUntil) {
+				if info, serr := os.Stat(body); serr == nil && time.Since(info.ModTime()) > time.Hour {
+					now := time.Now()
+					os.Chtimes(body, now, now)
+				}
 				return fetched{data: cached, fromDisk: true}, nil
 			}
 		}
@@ -968,8 +1173,9 @@ func (m *cache) fetch(rawURL string) (fetched, error) {
 		h.Set("Expires", meta.Expires)
 		maps.Copy(h, res.Header)
 		next := m.metadataOf(&http.Response{Header: h}, minFresh)
-		stale.store = func(e *entry) {
+		stale.store = func(e *entry) bool {
 			m.place(e, func() { m.writeMeta(metaPath, next) })
+			return true
 		}
 		return stale, nil
 	case res.StatusCode != http.StatusOK:
@@ -991,7 +1197,7 @@ func (m *cache) fetch(rawURL string) (fetched, error) {
 	r := fetched{data: data, fallback: cached}
 	if body != "" && !noStore(res) {
 		meta := m.metadataOf(res, minFresh)
-		r.store = func(e *entry) { m.store(e, body, metaPath, data, meta) }
+		r.store = func(e *entry) bool { return m.store(e, body, metaPath, data, meta) }
 	}
 	return r, nil
 }
@@ -1068,10 +1274,10 @@ func (m *cache) place(e *entry, f func()) {
 }
 
 // store writes the picture, whole or not at all, as other goroutines read it.
-func (m *cache) store(e *entry, body, metaPath string, data []byte, meta metadata) {
+func (m *cache) store(e *entry, body, metaPath string, data []byte, meta metadata) bool {
 	dir := filepath.Dir(body)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return
+		return false
 	}
 	m.mu.Lock()
 	m.tmpSeq++
@@ -1088,7 +1294,7 @@ func (m *cache) store(e *entry, body, metaPath string, data []byte, meta metadat
 	}()
 	tmp, err := os.CreateTemp(dir, prefix)
 	if err != nil {
-		return
+		return false
 	}
 	_, err = tmp.Write(data)
 	if cerr := tmp.Close(); err == nil {
@@ -1105,15 +1311,28 @@ func (m *cache) store(e *entry, body, metaPath string, data []byte, meta metadat
 	}
 	if !placed {
 		os.Remove(tmp.Name())
-		return
+		return false
 	}
 	m.mu.Lock()
-	first := !m.pruned
-	m.pruned = true
-	m.mu.Unlock()
-	if first {
-		go m.prune(dir, diskLimit)
+	m.writtenSincePrune += int64(len(data))
+	shouldPrune := !m.pruning && (!m.pruned || m.writtenSincePrune >= diskLimit/4)
+	if shouldPrune {
+		m.pruned = true
+		m.pruning = true
+		m.writtenSincePrune = 0
 	}
+	m.mu.Unlock()
+	if shouldPrune {
+		go func() {
+			defer func() {
+				m.mu.Lock()
+				m.pruning = false
+				m.mu.Unlock()
+			}()
+			m.prune(dir, diskLimit)
+		}()
+	}
+	return true
 }
 
 func (m *cache) writeMeta(path string, meta metadata) {
