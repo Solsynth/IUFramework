@@ -6,6 +6,12 @@
 //
 //	go generate ./plugins/terminal
 //
+// With -target <goos>-<goarch> and -out <file> it builds only that
+// platform into that file, leaving the manifest and themes alone: this is
+// how the CLI runs it as the package's generator (iuf-plugin.json's
+// "generator") for iuf dev and iuf build, and how programs that are not
+// packaged apps build it when it is missing.
+//
 // With -themes, it only writes the themes, which needs no Zig.
 //
 // The files go into plugins/terminal/build, to publish as the assets of the
@@ -36,11 +42,18 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
+
+	"src.solsynth.dev/islandui/iuf/internal/nativelib"
 )
 
 // commit is the commit of Ghostty this package binds.
 const commit = "befcdfd2c3a1cb24d9ec886e93c95b2b5daa7028"
+
+// zigVersion is the Zig version Ghostty at commit asks for.
+const zigVersion = "0.16.0"
 
 //go:embed patches/*.patch
 var patches embed.FS
@@ -72,11 +85,14 @@ func patchFiles() [][]byte {
 	return files
 }
 
-var targets = []struct {
+// target is a platform libghostty-vt builds for.
+type target struct {
 	goos, goarch, zig string
 	// name is the file in apps; built is where Zig puts it.
 	name, built string
-}{
+}
+
+var targets = []target{
 	{"darwin", "arm64", "aarch64-macos", "libghostty-vt.dylib", "lib/libghostty-vt.dylib"},
 	{"darwin", "amd64", "x86_64-macos", "libghostty-vt.dylib", "lib/libghostty-vt.dylib"},
 	// The glibc of Debian 10 and Ubuntu 20.04, and later.
@@ -90,63 +106,306 @@ var targets = []struct {
 	{"ios-simulator", "arm64", "aarch64-ios-simulator", "libghostty-vt.dylib", "lib/libghostty-vt.dylib"},
 }
 
+func (t target) id() string { return t.goos + "-" + t.goarch }
+
 func main() {
 	src := flag.String("src", "", "a checkout of Ghostty, at the commit (cloned into the user's cache when empty)")
-	out := flag.String("out", "build", "the directory of the libraries")
-	release := flag.String("release", "https://src.solsynth.dev/islandui/iuf/releases/download/"+releaseName(), "the URL of the release hosting the libraries")
+	out := flag.String("out", "", "the directory of the libraries (default: build), or the file -target writes")
+	release := flag.String("release", "", "the URL of the release hosting the libraries (default: https://src.solsynth.dev/islandui/iuf/releases/download/"+releaseName()+")")
+	targetFlag := flag.String("target", "", "a single platform to build into -out <file>, without writing iuf-plugin.json, the cache or .iuf/native")
 	themes := flag.Bool("themes", false, "only write the themes")
 	flag.Parse()
 	if *themes {
 		writeThemes(*src)
 		return
 	}
+	if *targetFlag != "" {
+		if *out == "" {
+			log.Fatal("-target needs -out <file>")
+		}
+		t, ok := findTarget(*targetFlag)
+		if !ok {
+			log.Fatalf("unknown target %q", *targetFlag)
+		}
+		if *src == "" {
+			*src = checkout()
+		}
+		zig, err := zigBinary()
+		if err != nil {
+			log.Fatal(err)
+		}
+		sources, remove := patched(*src)
+		defer remove()
+		if err := buildTarget(sources, t, zig, *out); err != nil {
+			remove()
+			log.Fatal(err)
+		}
+		return
+	}
+	if *out == "" {
+		*out = "build"
+	}
+	if *release == "" {
+		*release = "https://src.solsynth.dev/islandui/iuf/releases/download/" + releaseName()
+	}
 	if *src == "" {
 		*src = checkout()
+	}
+	zig, err := zigBinary()
+	if err != nil {
+		log.Fatal(err)
 	}
 	if err := os.MkdirAll(*out, 0o755); err != nil {
 		log.Fatal(err)
 	}
 	sources, remove := patched(*src)
 	defer remove()
+	pkg := packageDir()
+	sourceHash, err := nativelib.PathsHash(pkg, []string{"./internal/libbuild"})
+	if err != nil {
+		remove()
+		log.Fatal(err)
+	}
 	files := map[string]map[string]string{}
 	for _, t := range targets {
-		prefix, err := os.MkdirTemp("", "libghostty-vt-")
-		if err != nil {
-			log.Fatal(err)
-		}
-		defer os.RemoveAll(prefix)
-		log.Printf("building %s/%s", t.goos, t.goarch)
-		if err := command(sources, "zig", "build", "-Demit-lib-vt", "-Dtarget="+t.zig, "-Doptimize=ReleaseFast", "-Dstrip=true", "--prefix", prefix).Run(); err != nil {
-			// log.Fatal runs no defers.
-			os.RemoveAll(prefix)
-			remove()
-			log.Fatalf("building %s/%s: %v", t.goos, t.goarch, err)
-		}
 		ext := filepath.Ext(t.name)
 		asset := fmt.Sprintf("libghostty-vt-%s-%s%s", t.goos, t.goarch, ext)
-		built := filepath.Join(prefix, t.built)
-		if t.goos == "linux" || t.goos == "android" {
-			// The build keeps the debug information of ELF libraries,
-			// four fifths of them.
-			built = stripELF(built)
+		built := filepath.Join(*out, asset)
+		if err := buildTarget(sources, t, zig, built); err != nil {
+			remove()
+			log.Fatal(err)
 		}
-		sum := copyFile(built, filepath.Join(*out, asset))
-		files[t.goos+"-"+t.goarch] = map[string]string{"name": t.name, "url": *release + "/" + asset, "sha256": sum}
+		sum, err := fileSHA256(built)
+		if err != nil {
+			remove()
+			log.Fatal(err)
+		}
+		files[t.id()] = map[string]string{
+			"name":       t.name,
+			"url":        *release + "/" + asset,
+			"sha256":     sum,
+			"sourceHash": sourceHash,
+		}
+		// The CLI packages a library from the user's cache when the
+		// package does not build it itself, so a fresh local build goes
+		// there too: iuf dev and iuf build work before a release exists.
+		cached, err := nativelib.CachePath(nativelib.File{Name: t.name, SHA256: sum})
+		if err != nil {
+			remove()
+			log.Fatal(err)
+		}
+		if err := installCopy(built, cached); err != nil {
+			remove()
+			log.Fatal(err)
+		}
+		if t.goos == runtime.GOOS && t.goarch == runtime.GOARCH {
+			// Programs that are not packaged apps, as under go run and
+			// go test, look in the module's .iuf/native.
+			root, err := nativelib.ModuleRoot(pkg)
+			if err != nil {
+				remove()
+				log.Fatal(err)
+			}
+			local := filepath.Join(nativelib.LocalDir(root, t.goos, t.goarch), t.name)
+			if err := installCopy(built, local); err != nil {
+				remove()
+				log.Fatal(err)
+			}
+		}
 	}
 	manifest := map[string]any{"libraries": []any{map[string]any{
 		"name":   "libghostty-vt",
 		"source": "https://github.com/ghostty-org/ghostty/tree/" + commit,
-		"files":  files,
+		"generator": map[string]any{
+			"go":      "./internal/libbuild",
+			"sources": []string{"./internal/libbuild"},
+		},
+		"files": files,
 	}}}
 	data, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
+		remove()
 		log.Fatal(err)
 	}
-	if err := os.WriteFile("iuf-plugin.json", append(data, '\n'), 0o644); err != nil {
+	manifestPath := filepath.Join(pkg, nativelib.ManifestFile)
+	if err := os.WriteFile(manifestPath, append(data, '\n'), 0o644); err != nil {
+		remove()
 		log.Fatal(err)
 	}
-	log.Printf("wrote iuf-plugin.json; publish %s as the assets of %s", *out, *release)
+	log.Printf("wrote %s; publish %s as the assets of %s", manifestPath, *out, *release)
 	writeThemes(*src)
+}
+
+// findTarget returns the target named id, as darwin-arm64.
+func findTarget(id string) (target, bool) {
+	for _, t := range targets {
+		if t.id() == id {
+			return t, true
+		}
+	}
+	return target{}, false
+}
+
+// buildTarget builds libghostty-vt for t from the patched sources at src
+// into dest.
+func buildTarget(src string, t target, zig, dest string) error {
+	prefix, err := os.MkdirTemp("", "libghostty-vt-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(prefix)
+	log.Printf("building %s/%s", t.goos, t.goarch)
+	if err := command(src, zig, "build", "-Demit-lib-vt", "-Dtarget="+t.zig, "-Doptimize=ReleaseFast", "-Dstrip=true", "--prefix", prefix).Run(); err != nil {
+		return fmt.Errorf("building %s/%s: %w", t.goos, t.goarch, err)
+	}
+	built := filepath.Join(prefix, t.built)
+	if t.goos == "linux" || t.goos == "android" {
+		// The build keeps the debug information of ELF libraries,
+		// four fifths of them.
+		built = stripELF(built)
+	}
+	return installCopy(built, dest)
+}
+
+// packageDir returns the terminal plugin package's directory, the current
+// directory under go generate, else two levels above this tool's source.
+func packageDir() string {
+	if wd, err := os.Getwd(); err == nil {
+		if _, err := os.Stat(filepath.Join(wd, "internal", "libbuild", "main.go")); err == nil {
+			return wd
+		}
+	}
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		log.Fatal("cannot find the terminal plugin's directory")
+	}
+	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
+}
+
+// zigBinary returns the Zig binary to build Ghostty with: $ZIG, zig in
+// PATH when it is new enough, or a Zig installed by mise. Ghostty at commit
+// requires Zig 0.16.0 or later.
+func zigBinary() (string, error) {
+	var candidates []string
+	if p := os.Getenv("ZIG"); p != "" {
+		candidates = append(candidates, p)
+	}
+	if p, err := exec.LookPath("zig"); err == nil {
+		candidates = append(candidates, p)
+	}
+	data := os.Getenv("MISE_DATA_DIR")
+	if data == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			data = filepath.Join(home, ".local", "share", "mise")
+		}
+	}
+	if data != "" {
+		candidates = append(candidates, miseZigs(filepath.Join(data, "installs", "zig"))...)
+	}
+	for _, c := range candidates {
+		if ok, _ := zigNewEnough(c); ok {
+			return c, nil
+		}
+	}
+	return "", fmt.Errorf("libghostty-vt needs Zig %s or later: install it, put it in PATH, or set ZIG", zigVersion)
+}
+
+// miseZigs returns the zig binaries of the Zig versions mise installed,
+// newest first.
+func miseZigs(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var versions []string
+	for _, e := range entries {
+		if e.IsDir() && parseVersion(e.Name()) != nil {
+			versions = append(versions, e.Name())
+		}
+	}
+	slices.SortFunc(versions, func(a, b string) int {
+		av, bv := parseVersion(a), parseVersion(b)
+		for i := range max(len(av), len(bv)) {
+			var x, y int
+			if i < len(av) {
+				x = av[i]
+			}
+			if i < len(bv) {
+				y = bv[i]
+			}
+			if x != y {
+				if x < y {
+					return 1
+				}
+				return -1
+			}
+		}
+		return 0
+	})
+	exe := "zig"
+	if runtime.GOOS == "windows" {
+		exe = "zig.exe"
+	}
+	var paths []string
+	for _, v := range versions {
+		p := filepath.Join(dir, v, "bin", exe)
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			paths = append(paths, p)
+		}
+	}
+	return paths
+}
+
+func zigNewEnough(path string) (bool, error) {
+	out, err := exec.Command(path, "version").Output()
+	if err != nil {
+		return false, err
+	}
+	v := parseVersion(strings.TrimSpace(string(out)))
+	want := parseVersion(zigVersion)
+	if v == nil {
+		return false, nil
+	}
+	for i := range max(len(v), len(want)) {
+		var x, y int
+		if i < len(v) {
+			x = v[i]
+		}
+		if i < len(want) {
+			y = want[i]
+		}
+		if x != y {
+			return x > y, nil
+		}
+	}
+	return true, nil
+}
+
+// parseVersion parses the leading numeric components of a version, as
+// 0.16.0 of "0.16.0" or "0.16.0-dev.1".
+func parseVersion(s string) []int {
+	var parts []int
+	for _, part := range strings.Split(s, ".") {
+		n, digits := 0, 0
+		for _, r := range part {
+			if r < '0' || r > '9' {
+				break
+			}
+			n = n*10 + int(r-'0')
+			digits++
+		}
+		if digits == 0 {
+			break
+		}
+		parts = append(parts, n)
+		if digits != len(part) {
+			break
+		}
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	return parts
 }
 
 // checkout returns a checkout of Ghostty at the commit in the user's
@@ -211,25 +470,50 @@ func run(dir, name string, args ...string) {
 	}
 }
 
+// installCopy copies src, following links, to dst, creating dst's
+// directory, and returns its SHA-256.
+func installCopy(src, dst string) error {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	_, err := copyFile(src, dst)
+	return err
+}
+
 // copyFile copies src, following links, to dst and returns its SHA-256.
-func copyFile(src, dst string) string {
+func copyFile(src, dst string) (string, error) {
 	in, err := os.Open(src)
 	if err != nil {
-		log.Fatal(err)
+		return "", err
 	}
 	defer in.Close()
 	f, err := os.Create(dst)
 	if err != nil {
-		log.Fatal(err)
+		return "", err
 	}
 	h := sha256.New()
 	if _, err := io.Copy(io.MultiWriter(f, h), in); err != nil {
-		log.Fatal(err)
+		f.Close()
+		return "", err
 	}
 	if err := f.Close(); err != nil {
-		log.Fatal(err)
+		return "", err
 	}
-	return hex.EncodeToString(h.Sum(nil))
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// fileSHA256 returns the SHA-256 of path, in hex.
+func fileSHA256(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // stripELF writes a copy of the ELF library at path without the contents

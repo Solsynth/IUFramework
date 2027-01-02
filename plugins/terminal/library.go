@@ -47,10 +47,12 @@ func Load() error {
 //   - the one among the app's resources (iuf.PathResources), where `iuf
 //     build` and `iuf dev` put it, signed with the app on macOS;
 //   - the one next to the executable;
+//   - the one the CLI built from sources, in .iuf/native/<goos>-<goarch>;
 //   - the one in the user's cache, where the CLI downloads it
 //     (<cache>/iuf/natives/<sha256>/), which programs that are not
 //     packaged apps, as under `go run` and `go test`, download there when
-//     it is missing, checking its SHA-256.
+//     it is missing, checking its SHA-256, or build from Ghostty's sources
+//     with Zig when it is not published (<cache>/iuf/ghostty-vt/).
 //
-// Packaged apps never download it: build them with the CLI.
+// Packaged apps never download or build it: build them with the CLI.
 func LibraryPath() (string, error) { return library.Find(natives) }

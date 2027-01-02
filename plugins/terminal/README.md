@@ -74,10 +74,18 @@ terminal to a remote stream (such as SSH or a remote PTY). `iuf build` and
 `iuf dev` bundle `libghostty-vt` into `jniLibs/<abi>/` on Android and
 `Frameworks/libghostty-vt.framework/` on iOS.
 
+`iuf build` and `iuf dev` bundle `libghostty-vt` automatically. For a local
+checkout of IUF (or an app that replaces it with a directory), the CLI builds
+it from Ghostty's sources with Zig 0.16.0 or later instead of downloading the
+published release; change the sources in `internal/libbuild` to rebuild.
+
 `go generate` here builds libghostty-vt for every platform with Zig, from
 the commit of Ghostty in `internal/libbuild` with the crash fixes in its
 `patches/` applied, into `build/`, and writes
 `iuf-plugin.json`, which names the files and their SHA-256 for the CLI and
 this package: publish them as the assets of the release that file points
 at. It writes `ghostty_themes.go` too, the themes that Ghostty ships, which
-`go run ./internal/libbuild -themes` writes alone, without Zig.
+`go run ./internal/libbuild -themes` writes alone, without Zig. Programs
+that are not packaged apps build a missing library with
+`go run ./internal/libbuild -target <goos>-<goarch> -out <file>` when the
+published release cannot be downloaded.

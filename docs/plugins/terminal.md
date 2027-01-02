@@ -946,11 +946,14 @@ apps it builds, among their resources, as
 signs it with the app, and a universal app gets both architectures in one
 file.
 
-A program not built by the CLI, as under `go run` and `go test`, downloads
-the library once into the user's cache (`<cache>/iuf/natives/`), where
-the CLI keeps those it downloads, and checks its SHA-256. Packaged apps
-never download it. `terminal.LibraryPath` returns the library a program
-loads, and `$IUF_GHOSTTY_VT` names another library.
+A program not built by the CLI, as under `go run` and `go test`, looks
+for a build in `.iuf/native/<goos>-<goarch>` first, then downloads the
+library once into the user's cache (`<cache>/iuf/natives/`), where the CLI
+keeps those it downloads, and checks its SHA-256. When the download is
+missing or fails, it builds the library from Ghostty's sources with Zig
+0.16.0 or later into `<cache>/iuf/ghostty-vt/`. Packaged apps never download
+or build it. `terminal.LibraryPath` returns the library a program loads,
+and `$IUF_GHOSTTY_VT` names another library.
 
 <!-- repository-only:start -->
 

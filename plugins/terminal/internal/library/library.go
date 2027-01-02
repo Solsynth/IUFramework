@@ -1,6 +1,6 @@
 // Package library finds libghostty-vt for the terminal plugin: next to
-// the app, in the user's cache, or downloaded there, as iuf-plugin.json
-// names it.
+// the app, in the user's cache, built from Ghostty's sources, or
+// downloaded there, as iuf-plugin.json names it.
 package library
 
 import (
@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -16,6 +17,7 @@ import (
 
 	"src.solsynth.dev/islandui/iuf"
 	fetch "src.solsynth.dev/islandui/iuf/internal/download"
+	"src.solsynth.dev/islandui/iuf/internal/nativelib"
 )
 
 // nativeLibraries is the format of iuf-plugin.json.
@@ -55,12 +57,17 @@ func library(manifest []byte) (nativeFile, error) {
 //   - the one among the app's resources (iuf.PathResources), where `iuf
 //     build` and `iuf dev` put it, signed with the app on macOS;
 //   - the one next to the executable;
+//   - in programs that are not packaged apps, the one the CLI built from
+//     sources, in .iuf/native/<goos>-<goarch> of the module, where `go run`
+//     and `go test` find it too;
 //   - the one in the user's cache, where the CLI downloads it
 //     (<cache>/iuf/natives/<sha256>/), which programs that are not
 //     packaged apps, as under `go run` and `go test`, download there when
-//     it is missing, checking its SHA-256.
+//     it is missing, checking its SHA-256; when it is not published or the
+//     download fails, they build it from Ghostty's sources with Zig instead
+//     (<cache>/iuf/ghostty-vt/<sha256>/<goos>-<goarch>/).
 //
-// Packaged apps never download it: build them with the CLI.
+// Packaged apps never download or build it: build them with the CLI.
 func Find(manifest []byte) (string, error) {
 	if p := os.Getenv("IUF_GHOSTTY_VT"); p != "" {
 		return p, nil
@@ -74,6 +81,7 @@ func Find(manifest []byte) (string, error) {
 		// resolved directly by soname through the dynamic linker.
 		return f.Name, nil
 	}
+	packaged := iuf.App.IsPackaged()
 	var dirs []string
 	if dir, err := iuf.App.Path(iuf.PathResources); err == nil {
 		dirs = append(dirs, dir)
@@ -91,6 +99,9 @@ func Find(manifest []byte) (string, error) {
 		}
 		dirs = append(dirs, exeDir)
 	}
+	if !packaged {
+		dirs = append(dirs, localDirs()...)
+	}
 	cached, err := cachePath(f)
 	if err == nil {
 		dirs = append(dirs, filepath.Dir(cached))
@@ -101,14 +112,26 @@ func Find(manifest []byte) (string, error) {
 			return p, nil
 		}
 	}
-	if iuf.App.IsPackaged() {
+	if packaged {
 		return "", fmt.Errorf("terminal: %s is missing from the app: build it with iuf build", f.Name)
+	}
+	built, err := buildCachePath(f)
+	if err == nil {
+		if _, statErr := os.Stat(built); statErr == nil {
+			return built, nil
+		}
 	}
 	if cached == "" {
 		return "", err
 	}
 	if err := download(f, cached); err != nil {
-		return "", err
+		if built == "" {
+			return "", err
+		}
+		if buildErr := build(f, built); buildErr != nil {
+			return "", fmt.Errorf("%w; building it from source: %v", err, buildErr)
+		}
+		return built, nil
 	}
 	return cached, nil
 }
@@ -121,6 +144,103 @@ func cachePath(f nativeFile) (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, "iuf", "natives", f.SHA256, f.Name), nil
+}
+
+// buildCachePath returns where this package keeps a library it built from
+// Ghostty's sources with Zig.
+func buildCachePath(f nativeFile) (string, error) {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "iuf", "ghostty-vt", f.SHA256, runtime.GOOS+"-"+runtime.GOARCH, f.Name), nil
+}
+
+// localDirs returns where the CLI puts the libraries it builds from sources
+// in the module of the working directory and of this package, where `go run`
+// and `go test` find them too.
+func localDirs() []string {
+	var dirs []string
+	if wd, err := os.Getwd(); err == nil {
+		dirs = append(dirs, localDirsFrom(wd)...)
+	}
+	if dir, ok := pluginDir(); ok {
+		dirs = append(dirs, localDirsFrom(dir)...)
+	}
+	return dirs
+}
+
+// localDirsFrom returns where the CLI puts the libraries it builds in the
+// module of dir, and of the directories above it up to that module's root.
+func localDirsFrom(dir string) []string {
+	var dirs []string
+	for {
+		dirs = append(dirs, nativelib.LocalDir(dir, runtime.GOOS, runtime.GOARCH))
+		parent := filepath.Dir(dir)
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil || parent == dir {
+			return dirs
+		}
+		dir = parent
+	}
+}
+
+// pluginDir returns the terminal plugin's directory, whose
+// internal/libbuild builds libghostty-vt from source.
+func pluginDir() (string, bool) {
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		return "", false
+	}
+	dir := filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
+	if _, err := os.Stat(filepath.Join(dir, "internal", "libbuild", "main.go")); err != nil {
+		return "", false
+	}
+	return dir, true
+}
+
+// build builds f from Ghostty's sources into path with the terminal
+// plugin's libbuild, which fetches Ghostty and uses Zig 0.16.0 or later.
+func build(f nativeFile, path string) error {
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+		return fmt.Errorf("cannot build %s from source on %s/%s", f.Name, runtime.GOOS, runtime.GOARCH)
+	}
+	dir, ok := pluginDir()
+	if !ok {
+		return fmt.Errorf("the terminal plugin's sources are not available")
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	unlock, err := fetch.Lock(filepath.Join(filepath.Dir(path), ".lock"), func() {})
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if _, err := os.Stat(path); err == nil {
+		return nil
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".build-*")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	tmp.Close()
+	os.Remove(tmpPath)
+	defer os.Remove(tmpPath)
+	log.Printf("terminal: building %s from source into %s", f.Name, filepath.Dir(path))
+	cmd := exec.Command("go", "run", "./internal/libbuild", "-target", runtime.GOOS+"-"+runtime.GOARCH, "-out", tmpPath)
+	cmd.Dir = dir
+	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("building %s with ./internal/libbuild: %w", f.Name, err)
+	}
+	if _, err := os.Stat(tmpPath); err != nil {
+		return fmt.Errorf("building %s with ./internal/libbuild: %w", f.Name, err)
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		return err
+	}
+	return nil
 }
 
 // download downloads f to path, checking its SHA-256, once among the
