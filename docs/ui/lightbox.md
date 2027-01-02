@@ -45,3 +45,33 @@ items = append(items, iui.LightboxItem{
 
 `LightboxLabels` names the video controls: `Video`, `Play`, `Pause`, `Mute`,
 `Unmute`, `Seek` and `VideoFailed`.
+
+## Lazy galleries
+
+A long gallery can skip `Items` and give `LightboxState` a `Count` and a
+`Load` function instead. The Lightbox builds the current item and its
+neighbours on demand, preloads only those pictures, and drops the items it
+has left behind, so opening a room with hundreds of pictures does not build
+or download them all at once.
+
+```go
+state.Set(&iui.LightboxState{
+    Index: start,
+    Count: int(statuses),
+    Load:  func(i int) iui.LightboxItem { return buildItem(statuses[i]) },
+})
+```
+
+## Following navigation
+
+Set `OnNavigate` to run whenever the arrows, a swipe or a click moves the
+Lightbox to another item. It receives the new index, so the app can keep
+something in step, as a chat timeline scrolling to the message whose media
+is showing.
+
+```go
+iui.Lightbox(state, iui.LightboxOptions{
+    Labels:     lightboxLabels,
+    OnNavigate: func(index int) { /* follow item index */ },
+})
+```

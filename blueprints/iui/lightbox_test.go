@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"image/gif"
+	"strconv"
 	"testing"
 	"time"
 
@@ -285,6 +286,97 @@ func TestLightboxVideoOpenError(t *testing.T) {
 	tt.Advance(100 * time.Millisecond)
 	if !tt.HasText("Couldn't play this video") {
 		t.Errorf("error text missing: %q", tt.Texts())
+	}
+}
+
+// TestLightboxOnNavigateReportsIndex proves moving between items reports the
+// new index to the app while the edges stay silent.
+func TestLightboxOnNavigateReportsIndex(t *testing.T) {
+	state := ui.NewSignal[*iui.LightboxState](nil)
+	var got []int
+	tt := ui.NewTester(func() {
+		iui.Lightbox(state, iui.LightboxOptions{
+			Labels: iui.LightboxLabels{
+				Close: "Close", Previous: "Previous", Next: "Next", Image: "Image",
+			},
+			OnNavigate: func(i int) { got = append(got, i) },
+		})
+	}, 600, 400)
+	defer tt.Close()
+
+	const hash = "L6PZfSi_.AyE_3t7t7R**0o#DgR4"
+	state.Set(&iui.LightboxState{Items: []iui.LightboxItem{
+		{URL: "https://127.0.0.1:1/a.jpg", Title: "First", Blurhash: hash, Width: 100, Height: 100},
+		{URL: "https://127.0.0.1:1/b.jpg", Title: "Second", Blurhash: hash, Width: 100, Height: 100},
+		{URL: "https://127.0.0.1:1/c.jpg", Title: "Third", Blurhash: hash, Width: 100, Height: 100},
+	}, Index: 0})
+	tt.Advance(100 * time.Millisecond)
+	if len(got) != 0 {
+		t.Fatalf("opening reported navigation: %v", got)
+	}
+	tt.Key(0, ui.KeyRight)
+	tt.Frame()
+	if len(got) != 1 || got[0] != 1 {
+		t.Fatalf("Right reported %v, want [1]", got)
+	}
+	tt.Key(0, ui.KeyRight)
+	tt.Frame()
+	tt.Key(0, ui.KeyRight)
+	tt.Frame()
+	if len(got) != 2 || got[1] != 2 {
+		t.Fatalf("Right past the last item reported %v, want 2", got)
+	}
+	tt.Key(0, ui.KeyLeft)
+	tt.Frame()
+	if len(got) != 3 || got[2] != 1 {
+		t.Fatalf("Left reported %v, want 1", got)
+	}
+}
+
+// TestLightboxLazyLoadsOnlyNeighbours proves a lazy state builds the current
+// item and its neighbours rather than the whole gallery.
+func TestLightboxLazyLoadsOnlyNeighbours(t *testing.T) {
+	state := ui.NewSignal[*iui.LightboxState](nil)
+	loads := map[int]int{}
+	tt := ui.NewTester(func() {
+		iui.Lightbox(state, iui.LightboxOptions{
+			Labels: iui.LightboxLabels{
+				Close: "Close", Previous: "Previous", Next: "Next", Image: "Image",
+			},
+		})
+	}, 600, 400)
+	defer tt.Close()
+
+	const hash = "L6PZfSi_.AyE_3t7t7R**0o#DgR4"
+	state.Set(&iui.LightboxState{
+		Index: 0,
+		Count: 6,
+		Load: func(i int) iui.LightboxItem {
+			loads[i]++
+			return iui.LightboxItem{
+				URL:      "https://127.0.0.1:1/" + strconv.Itoa(i) + ".jpg",
+				Title:    "Item " + strconv.Itoa(i),
+				Blurhash: hash, Width: 100, Height: 100,
+			}
+		},
+	})
+	tt.Advance(100 * time.Millisecond)
+	if !tt.HasText("Item 0") || !tt.HasText("1 / 6") {
+		t.Fatalf("lazy item not shown: %q", tt.Texts())
+	}
+	if len(loads) != 2 || loads[0] == 0 || loads[1] == 0 {
+		t.Fatalf("opening loaded items %v, want only 0 and its neighbour 1", loads)
+	}
+	tt.Key(0, ui.KeyRight)
+	tt.Advance(100 * time.Millisecond)
+	if !tt.HasText("Item 1") || !tt.HasText("2 / 6") {
+		t.Fatalf("next lazy item not shown: %q", tt.Texts())
+	}
+	if loads[3] != 0 || loads[4] != 0 || loads[5] != 0 {
+		t.Fatalf("paging one step built far items: %v", loads)
+	}
+	if len(loads) != 3 {
+		t.Fatalf("paging one step built items %v, want 0, 1 and 2", loads)
 	}
 }
 

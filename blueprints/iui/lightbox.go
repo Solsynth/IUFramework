@@ -50,8 +50,17 @@ func (it LightboxItem) isVideo() bool { return it.Video != nil }
 
 // LightboxState says what a Lightbox shows while open.
 type LightboxState struct {
+	// Items is the full gallery for an eager state. For a lazy state
+	// (Load set), it is ignored and Count and Load drive the gallery
+	// instead.
 	Items []LightboxItem
 	Index int
+	// Count is the number of items a lazy state pages through.
+	Count int
+	// Load builds the item at index for a lazy state, letting a viewer
+	// page through a long gallery without building every item up front.
+	// The Lightbox asks for the current item and its neighbours only.
+	Load func(index int) LightboxItem
 }
 
 // LightboxLabels are the Lightbox's control labels, from the app's locale.
@@ -72,6 +81,10 @@ type LightboxOptions struct {
 	// so the top bar stays clear of it; the system's safe area is added over
 	// it.
 	TopInset float32
+	// OnNavigate, when set, runs after the Lightbox moves to another item,
+	// with the new index, so the app can follow along (as chat scrolls to
+	// the message whose media is showing).
+	OnNavigate func(index int)
 }
 
 // Lightbox shows the picture at state.Index over the whole window while state
@@ -135,13 +148,38 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 
 	ui.Show(func() bool { return state.Get() != nil }, func() {
 		st := state.Peek()
-		if st == nil || len(st.Items) == 0 {
+		if st == nil {
 			return
 		}
+		lazy := st.Load != nil
 		items := st.Items
+		count := len(items)
+		if lazy {
+			count = max(st.Count, 0)
+		}
+		if count == 0 {
+			return
+		}
 		start := st.Index
-		if start < 0 || start >= len(items) {
+		if start < 0 || start >= count {
 			start = 0
+		}
+		// Built items live only around the current one; an eager gallery
+		// keeps its own slice.
+		loaded := map[int]LightboxItem{}
+		itemAt := func(i int) LightboxItem {
+			if i < 0 || i >= count {
+				return LightboxItem{}
+			}
+			if !lazy {
+				return items[i]
+			}
+			if it, ok := loaded[i]; ok {
+				return it
+			}
+			it := st.Load(i)
+			loaded[i] = it
+			return it
 		}
 
 		c := ui.Current()
@@ -188,7 +226,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 		chrome := ui.NewSignal(true)
 		video := ui.NewSignal[*ui.VideoPlayer](nil)
 		videoErr := ui.NewSignal("")
-		isVideoAt := func(i int) bool { return i >= 0 && i < len(items) && items[i].isVideo() }
+		isVideoAt := func(i int) bool { return i >= 0 && i < count && itemAt(i).isVideo() }
 		currentIsVideo := func() bool { return isVideoAt(idx.Peek()) }
 		closeVideo := func() {
 			if p := video.Peek(); p != nil {
@@ -243,12 +281,15 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 			reveal()
 		}
 		goTo := func(i int) {
-			if i < 0 || i >= len(items) || i == idx.Peek() {
+			if i < 0 || i >= count || i == idx.Peek() {
 				return
 			}
 			idx.Set(i)
 			show(rest, false)
 			reveal()
+			if o.OnNavigate != nil {
+				o.OnNavigate(i)
+			}
 		}
 		var viewport ui.Element
 		// zoomFrom scales the picture from t to v keeping the point
@@ -321,29 +362,32 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 			reveal()
 		}
 
-		// Preload the neighbours so swiping to them shows at once.
-		urls := make([]string, 0, len(items))
-		for _, it := range items {
-			if it.isVideo() {
-				if it.Thumbnail != "" {
-					urls = append(urls, it.Thumbnail)
+		// Preload the current item and its neighbours so swiping to them
+		// shows at once, without downloading the rest of a long gallery.
+		preloadAt := func(i int) {
+			// The cache fetches the last queued first, so queue the current
+			// item last.
+			urls := make([]string, 0, 3)
+			for _, j := range [...]int{i - 1, i + 1, i} {
+				if j < 0 || j >= count {
+					continue
 				}
-				continue
+				it := itemAt(j)
+				if it.isVideo() {
+					if it.Thumbnail != "" {
+						urls = append(urls, it.Thumbnail)
+					}
+					continue
+				}
+				if it.URL != "" {
+					urls = append(urls, it.URL)
+				}
 			}
-			if it.URL != "" {
-				urls = append(urls, it.URL)
+			if len(urls) > 0 {
+				netimage.Preload(urls...)
 			}
 		}
-		if len(urls) > 0 {
-			netimage.Preload(urls...)
-		}
-
-		itemAt := func(i int) LightboxItem {
-			if i < 0 || i >= len(items) {
-				return LightboxItem{}
-			}
-			return items[i]
-		}
+		preloadAt(start)
 		titleAt := func(i int) string {
 			it := itemAt(i)
 			if t := strings.TrimSpace(it.Title); t != "" {
@@ -357,6 +401,12 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 		// Open the current item's video and close the previous one's as the
 		// gallery moves, so only the video on screen decodes and plays.
 		ui.Watch(func() int { return idx.Get() }, func(i, _ int) {
+			preloadAt(i)
+			for k := range loaded {
+				if k < i-1 || k > i+1 {
+					delete(loaded, k)
+				}
+			}
 			closeVideo()
 			videoErr.Set("")
 			it := itemAt(i)
@@ -379,8 +429,8 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 		heroTag := itemAt(start).Hero
 		metaAt := func(i int) string {
 			var parts []string
-			if len(items) > 1 {
-				parts = append(parts, fmt.Sprintf("%d / %d", i+1, len(items)))
+			if count > 1 {
+				parts = append(parts, fmt.Sprintf("%d / %d", i+1, count))
 			}
 			if m := strings.TrimSpace(itemAt(i).Meta); m != "" {
 				parts = append(parts, m)
@@ -723,7 +773,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 						edgeArrow(labels.Previous, ChevronLeftIcon, false, func() bool { return idx.Get() > 0 }, func() {
 							goTo(idx.Peek() - 1)
 						})
-						edgeArrow(labels.Next, ChevronRightIcon, true, func() bool { return idx.Get() < len(items)-1 }, func() {
+						edgeArrow(labels.Next, ChevronRightIcon, true, func() bool { return idx.Get() < count-1 }, func() {
 							goTo(idx.Peek() + 1)
 						})
 
