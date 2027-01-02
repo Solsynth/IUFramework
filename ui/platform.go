@@ -82,7 +82,8 @@ func (e *engine) contentBox(id nodeID) Rect {
 }
 
 // takesPointer reports whether id takes the pointer, as the hit test
-// finds it.
+// finds it: a control, a text field, or a scroll container, whose wheel
+// and drag gestures are its own.
 func (e *engine) takesPointer(id nodeID) bool {
 	n := e.n(id)
 	if n.kind == kindGroup {
@@ -91,8 +92,7 @@ func (e *engine) takesPointer(id nodeID) bool {
 	if n.flags&(flagClickable|flagHovers|flagFocusable|flagTextInput|flagDragWindow) != 0 {
 		return true
 	}
-	x := e.ext[id]
-	return x != nil && x.scroll.onScroll != nil
+	return e.takesScroll(id)
 }
 
 // paintsBefore reports whether a paints before b: the view before the

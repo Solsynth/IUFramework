@@ -85,6 +85,26 @@ func TestNativeViewNil(t *testing.T) {
 	}
 }
 
+// A scroll container painted over a web view takes the pointer from it,
+// so the wheel scrolls the container rather than the page under it.
+func TestSurfaceViewCoveredByScrollView(t *testing.T) {
+	native := &fakeNative{}
+	tt := NewTester(func() {
+		ZStack().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			SurfaceView(&fakeSurface{native: native}).Style(style.Width(style.Fill), style.Height(style.Fill))
+			ScrollView().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(60)).Children(func() {
+				Box().Style(style.Width(style.Fill), style.Height(200))
+			})
+		})
+	}, 200, 100)
+	if tt.viewAt(Point{100, 20}) == nil {
+		t.Error("the page takes no pointer where the content shows it")
+	}
+	if tt.viewAt(Point{100, 80}) != nil {
+		t.Error("the page takes the pointer over a scroll container painting over it")
+	}
+}
+
 // A view of the platform is hosted by the window the first time a frame
 // shows it, and placed where the content shows it; once gone, closed or
 // released, it leaves the window, which holds no Go value of it.
