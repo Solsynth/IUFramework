@@ -550,7 +550,7 @@ func ensureSources(cache string) error {
 		}
 	}
 	log.Printf("unpacking FFmpeg %s", ffmpegVersion)
-	return run(cache, "tar", "-xJf", tarball, "-C", cache).err
+	return run(cache, "tar", "--force-local", "-xJf", tarball, "-C", cache).err
 }
 
 func download(url, path string) error {
