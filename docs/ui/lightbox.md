@@ -46,6 +46,27 @@ items = append(items, iui.LightboxItem{
 `LightboxLabels` names the video controls: `Video`, `Play`, `Pause`, `Mute`,
 `Unmute`, `Seek` and `VideoFailed`.
 
+## Original quality
+
+Set `Original` on a picture item to offer the original-quality file beside
+the compressed preview `URL`. The bottom pill then shows a quality toggle:
+while the compressed picture shows it reads "Original quality — HD" with the
+HD glyph, and once pressed the original loads over it, keeping the preview
+visible until the original arrives; the button then reads "Compressed
+quality — SD" with the SD glyph and pressing it returns to the preview. The
+toggle resets to the compressed picture whenever the viewer moves to another
+item. `LightboxLabels.OriginalQuality` and `CompressedQuality` name the two
+directions (`"Original quality — HD"` and `"Compressed quality — SD"` by
+default).
+
+```go
+items = append(items, iui.LightboxItem{
+    URL:      compressedURL, // /drive/files/:id
+    Original: originalURL,   // /drive/files/:id?original=true
+    Title:    "sunset.jpg",
+})
+```
+
 ## Lazy galleries
 
 A long gallery can skip `Items` and give `LightboxState` a `Count` and a

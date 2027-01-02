@@ -6,13 +6,19 @@ import (
 	"image"
 	"image/color"
 	"image/gif"
+	"image/png"
+	"net/http"
+	"net/http/httptest"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
 	"src.solsynth.dev/islandui/iuf/blueprints/iui"
+	"src.solsynth.dev/islandui/iuf/internal/wait"
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
+	"src.solsynth.dev/islandui/iuf/ui/netimage"
 )
 
 func pixelAt(img *image.RGBA, x, y int) [3]uint32 {
@@ -269,6 +275,99 @@ func TestLightboxPlaysVideoAndClosesOnLeave(t *testing.T) {
 	if state.Peek() != nil {
 		t.Error("Escape did not close the lightbox")
 	}
+}
+
+// pngPicture returns a solid 8x8 PNG in one colour, for the Lightbox's
+// quality toggle test.
+func pngPicture(t *testing.T, r, g, b uint8) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	for y := range 8 {
+		for x := range 8 {
+			img.Set(x, y, color.RGBA{R: r, G: g, B: b, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// TestLightboxTogglesOriginalQuality proves a picture with an Original
+// address offers a quality toggle: pressing HD loads the original picture
+// over the compressed preview, and pressing SD brings the preview back.
+func TestLightboxTogglesOriginalQuality(t *testing.T) {
+	compressed := pngPicture(t, 220, 40, 40)
+	original := pngPicture(t, 40, 40, 220)
+	var (
+		mu               sync.Mutex
+		originalRequests int
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "max-age=3600")
+		if r.URL.Query().Get("original") == "true" {
+			mu.Lock()
+			originalRequests++
+			mu.Unlock()
+			w.Write(original)
+			return
+		}
+		w.Write(compressed)
+	}))
+	defer srv.Close()
+	netimage.SetClient(http.DefaultClient)
+	t.Cleanup(func() {
+		netimage.SetClient(nil)
+		netimage.Forget(srv.URL + "/a.png")
+		netimage.Forget(srv.URL + "/a.png?original=true")
+	})
+
+	state := ui.NewSignal[*iui.LightboxState](nil)
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#ffffff")))
+		iui.Lightbox(state, iui.LightboxOptions{
+			Labels: iui.LightboxLabels{Close: "Close", Image: "Image"},
+		})
+	}, 600, 400)
+	defer tt.Close()
+
+	state.Set(&iui.LightboxState{Items: []iui.LightboxItem{{
+		URL: srv.URL + "/a.png", Original: srv.URL + "/a.png?original=true",
+		Title: "a.png", Width: 100, Height: 100,
+	}}})
+	red := [3]uint32{220, 40, 40}
+	blue := [3]uint32{40, 40, 220}
+	// The picture fits 400x400 centered in the 600x400 stage, so (300,200)
+	// samples its middle.
+	settle := func(what string, want [3]uint32) {
+		t.Helper()
+		wait.Until(t, what, func() bool {
+			tt.Advance(50 * time.Millisecond)
+			return nearRGB(pixelAt(tt.Image(), 300, 200), want)
+		})
+	}
+	settle("the compressed picture", red)
+	if _, ok := tt.Find("Original quality — HD"); !ok {
+		t.Fatalf("quality toggle missing: %q", tt.Texts())
+	}
+	if err := tt.Click("Original quality — HD"); err != nil {
+		t.Fatalf("toggle original quality: %v", err)
+	}
+	settle("the original picture", blue)
+	mu.Lock()
+	got := originalRequests
+	mu.Unlock()
+	if got == 0 {
+		t.Error("the original picture was never requested")
+	}
+	if _, ok := tt.Find("Compressed quality — SD"); !ok {
+		t.Fatalf("quality toggle did not flip: %q", tt.Texts())
+	}
+	if err := tt.Click("Compressed quality — SD"); err != nil {
+		t.Fatalf("toggle back to compressed: %v", err)
+	}
+	settle("the compressed picture again", red)
 }
 
 func TestLightboxVideoOpenError(t *testing.T) {

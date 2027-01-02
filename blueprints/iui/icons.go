@@ -147,6 +147,11 @@ var (
 	RotateLeftIcon  = materialIcon(icons.MaterialRotateLeft)
 	RotateRightIcon = materialIcon(icons.MaterialRotateRight)
 	ResetIcon       = materialIcon(icons.MaterialRestartAlt)
+	// OriginalQualityIcon and CompressedQualityIcon are the lightbox's
+	// quality toggle: HD to load the original file, SD to go back to the
+	// compressed preview.
+	OriginalQualityIcon   = materialIcon(icons.MaterialHd)
+	CompressedQualityIcon = materialIcon(icons.MaterialSd)
 
 	// Auth and security glyphs.
 	LoginIcon         = materialIcon(icons.MaterialLogin)

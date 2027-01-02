@@ -17,10 +17,17 @@ import (
 // it at once.
 var viewMotion = ui.Animation{Duration: DurationBase, Ease: EaseOut}
 
+// lightboxOriginalMaxSide bounds the decoded original-quality picture: the
+// full frame of a desktop stage at 2x, under a phone's camera.
+const lightboxOriginalMaxSide = 4096
+
 // LightboxItem is one picture or video shown in a Lightbox.
 type LightboxItem struct {
 	// URL is the picture's address, as Solian's drive file URL.
 	URL string
+	// Original is the picture's original-quality address, shown in place of
+	// URL when the viewer's HD toggle is on. Empty hides the toggle.
+	Original string
 	// Title is the name shown in the top bar; empty shows Image, or Video
 	// for a video.
 	Title string
@@ -65,12 +72,13 @@ type LightboxState struct {
 
 // LightboxLabels are the Lightbox's control labels, from the app's locale.
 type LightboxLabels struct {
-	Close, Previous, Next          string
-	ZoomIn, ZoomOut                string
-	RotateLeft, RotateRight, Reset string
-	Image, Video                   string
-	Play, Pause, Mute, Unmute      string
-	Seek, VideoFailed              string
+	Close, Previous, Next              string
+	ZoomIn, ZoomOut                    string
+	RotateLeft, RotateRight, Reset     string
+	OriginalQuality, CompressedQuality string
+	Image, Video                       string
+	Play, Pause, Mute, Unmute          string
+	Seek, VideoFailed                  string
 }
 
 // LightboxOptions configures a Lightbox.
@@ -120,6 +128,12 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 	}
 	if labels.Reset == "" {
 		labels.Reset = "Reset view"
+	}
+	if labels.OriginalQuality == "" {
+		labels.OriginalQuality = "Original quality — HD"
+	}
+	if labels.CompressedQuality == "" {
+		labels.CompressedQuality = "Compressed quality — SD"
 	}
 	if labels.Image == "" {
 		labels.Image = "Image"
@@ -192,6 +206,10 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 			return top
 		}
 		idx := ui.NewSignal(start)
+		// original asks for the picture's original-quality address instead of
+		// its compressed preview; it resets on every item so swiping past a
+		// picture never downloads its full file unbidden.
+		original := ui.NewSignal(false)
 		// The picture's scale, pan and turn. A programmatic change heads
 		// for its target over viewMotion; a gesture jumps straight to its
 		// value, so the next one starts from what the picture shows.
@@ -284,6 +302,7 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 			if i < 0 || i >= count || i == idx.Peek() {
 				return
 			}
+			original.Set(false)
 			idx.Set(i)
 			show(rest, false)
 			reveal()
@@ -706,6 +725,23 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 								Blurhash:    it.Blurhash,
 							})
 							pic.Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Label(titleAt(idx.Get()))
+							// The original-quality picture covers the compressed
+							// one once the HD toggle is on. Its placeholder is
+							// clear, so the compressed picture stays in sight
+							// while the original downloads.
+							ui.Show(func() bool {
+								return original.Get() && strings.TrimSpace(it.Original) != ""
+							}, func() {
+								ui.Box().Style(s.Of(
+									s.Position(s.Absolute), s.Left(0), s.Top(0), s.Right(0), s.Bottom(0),
+								)).Children(func() {
+									netimage.Image(strings.TrimSpace(it.Original), netimage.Options{
+										Placeholder: s.RGBA(0, 0, 0, 0),
+										Fit:         ui.Contain,
+										MaxSide:     lightboxOriginalMaxSide,
+									}).Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Label(titleAt(idx.Get()))
+								})
+							})
 						})
 					})
 				})
@@ -850,6 +886,40 @@ func Lightbox(state *ui.Signal[*LightboxState], o LightboxOptions) {
 									pillButton(labels.RotateLeft, RotateLeftIcon, func() { rotateBy(-90) })
 									pillButton(labels.RotateRight, RotateRightIcon, func() { rotateBy(90) })
 									pillButton(labels.Reset, ResetIcon, resetView)
+									ui.Show(func() bool {
+										return strings.TrimSpace(itemAt(idx.Get()).Original) != ""
+									}, func() {
+										// The quality toggle names and shows the
+										// setting it switches to.
+										qualityLabel := func() string {
+											if original.Get() {
+												return labels.CompressedQuality
+											}
+											return labels.OriginalQuality
+										}
+										btn := ui.ButtonBase().Label(qualityLabel).Tooltip(qualityLabel).Style(s.Of(
+											s.Width(38), s.Height(38), s.NoShrink(true), s.Radius(19),
+											s.Align(s.Center), s.Justify(s.Center),
+											s.Background(s.Transparent), s.TextColor(MediaChromeFg),
+											s.Hover(s.Background(s.RGBA(255, 255, 255, 0.14))),
+											s.Pressed(s.Background(s.RGBA(255, 255, 255, 0.24))),
+											buttonMotion,
+										))
+										addRipple(btn, 19, MediaChromeFg, ripplePressed)
+										btn.OnClick(func() {
+											original.Set(!original.Peek())
+											reveal()
+										})
+										btn.Children(func() {
+											ui.Dynamic(func() {
+												icon := OriginalQualityIcon
+												if original.Get() {
+													icon = CompressedQualityIcon
+												}
+												icon.Element(20).Style(s.TextColor(MediaChromeFg))
+											})
+										})
+									})
 								})
 								ui.Box().Style(s.Of(s.Grow(1)))
 							})
