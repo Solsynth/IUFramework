@@ -42,6 +42,63 @@ func TestUserAvatarInitials(t *testing.T) {
 	}
 }
 
+func TestAvatarWithStatusCutsTransparentGap(t *testing.T) {
+	page, faceColor, dot := s.RGB(0, 255, 0), s.RGB(255, 0, 0), s.RGB(0, 0, 255)
+	for _, scale := range []float32{1, 2} {
+		img := ui.Render(func() {
+			ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(page), s.Padding(8))).Children(func() {
+				AvatarWithStatus(func() {
+					ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(faceColor)))
+				}, AvatarStatusOptions{Size: 48, BadgeSize: 16, Color: dot})
+			})
+		}, 64, 64, scale)
+		at := func(x, y float32) (r, g, b uint8) {
+			c := img.RGBAAt(int(x*scale), int(y*scale))
+			return c.R, c.G, c.B
+		}
+		// The avatar sits at (8, 8) and is 48 across; its dot is centred at (48, 48).
+		if r, g, b := at(47.5, 47.5); b < 240 || r > 15 || g > 15 {
+			t.Errorf("scale %v: dot = (%d, %d, %d), want blue", scale, r, g, b)
+		}
+		if r, g, b := at(39.5, 48.5); g < 240 || r > 15 || b > 15 {
+			t.Errorf("scale %v: gap = (%d, %d, %d), want the page behind it", scale, r, g, b)
+		}
+		if r, g, b := at(20.5, 32.5); r < 240 || g > 15 || b > 15 {
+			t.Errorf("scale %v: avatar content = (%d, %d, %d), want red", scale, r, g, b)
+		}
+	}
+	// Without a color there is no indicator and the avatar keeps its content.
+	img := ui.Render(func() {
+		ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(page), s.Padding(8))).Children(func() {
+			AvatarWithStatus(func() {
+				ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(faceColor)))
+			}, AvatarStatusOptions{Size: 48, BadgeSize: 16})
+		})
+	}, 64, 64, 1)
+	if c := img.RGBAAt(39, 48); c.R < 240 || c.G > 15 {
+		t.Errorf("without an indicator the avatar is cut: %v", c)
+	}
+}
+
+func TestAvatarWithStatusIconChip(t *testing.T) {
+	page, faceColor, chip := s.RGB(0, 255, 0), s.RGB(255, 0, 0), s.RGB(0, 0, 255)
+	img := ui.Render(func() {
+		ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(page), s.Padding(8))).Children(func() {
+			AvatarWithStatus(func() {
+				ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(faceColor)))
+			}, AvatarStatusOptions{Size: 48, Color: chip, Icon: UserIcon})
+		})
+	}, 64, 64, 1)
+	// Default chip is 18 across, centred at (47, 47); its rim shows the fill.
+	if c := img.RGBAAt(41, 48); c.B < 240 || c.R > 15 || c.G > 15 {
+		t.Errorf("chip rim = %v, want blue", c)
+	}
+	// The gap still shows the page outside the chip.
+	if c := img.RGBAAt(37, 48); c.G < 240 || c.R > 15 || c.B > 15 {
+		t.Errorf("gap = %v, want the page behind it", c)
+	}
+}
+
 func TestUserAvatarExplicitSize(t *testing.T) {
 	tt := ui.NewTesterWith(func() {
 		ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {

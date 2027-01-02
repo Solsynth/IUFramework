@@ -77,6 +77,91 @@ func UserAvatar(name string, image *ui.Bitmap, opts ...AvatarOptions) ui.Element
 	return box
 }
 
+// AvatarStatusOptions configures an AvatarWithStatus.
+type AvatarStatusOptions struct {
+	// Color fills the status indicator; unset shows none.
+	Color s.Color
+	// Icon, when not empty, draws as a white glyph on a round chip instead of
+	// a plain dot.
+	Icon Icon
+	// Size is the avatar's diameter in DIPs; 0 means 36.
+	Size float32
+	// BadgeSize is the indicator's diameter in DIPs; 0 means 14 for a dot and
+	// 18 with an icon.
+	BadgeSize float32
+	// Gap is the transparent gap cut between the avatar and the indicator, in
+	// DIPs; 0 means 3.
+	Gap float32
+	// Right and Bottom place the indicator's lower right corner against the
+	// avatar's box: 0 sits flush with it, negative values overhang.
+	Right, Bottom float32
+}
+
+// AvatarWithStatus draws an avatar with a status indicator at its lower right.
+// avatar builds the avatar inside the returned box; the avatar's content is cut
+// away around the indicator, so the gap between them shows whatever is behind
+// the avatar rather than a painted ring.
+func AvatarWithStatus(avatar func(), opts AvatarStatusOptions) ui.Element {
+	size := opts.Size
+	if size <= 0 {
+		size = 36
+	}
+	wrap := ui.Box().Style(s.Of(s.Width(size), s.Height(size), s.NoShrink(true)))
+	wrap.Children(func() {
+		face := ui.Box().Style(s.Of(
+			s.Position(s.Absolute), s.Left(0), s.Top(0),
+			s.Width(size), s.Height(size), s.Align(s.Center), s.Justify(s.Center),
+		))
+		face.Children(avatar)
+		if !opts.Color.IsSet() {
+			return
+		}
+		badgeSize := opts.BadgeSize
+		if badgeSize <= 0 {
+			badgeSize = 14
+			if !opts.Icon.Empty() {
+				badgeSize = 18
+			}
+		}
+		gap := opts.Gap
+		if gap <= 0 {
+			gap = 3
+		}
+		cx := size - opts.Right - badgeSize/2
+		cy := size - opts.Bottom - badgeSize/2
+		radius := badgeSize/2 + gap
+		// Fade the cut edge across under a pixel so it stays smooth.
+		fade := min(float32(0.75), gap)
+		maskInk, maskClear := s.RGB(0, 0, 0), s.RGBA(0, 0, 0, 0)
+		face.Mask(
+			ui.Mask{Image: ui.LinearGradient{From: maskInk, To: maskInk}, Composite: ui.MaskSubtract},
+			ui.Mask{Image: ui.RadialGradient{
+				Center: ui.Point{X: cx / size, Y: cy / size},
+				Radius: radius,
+				Stops: []ui.GradientStop{
+					{Color: maskInk, At: 0},
+					{Color: maskInk, At: (radius - fade) / radius},
+					{Color: maskClear, At: 1},
+				},
+			}},
+		)
+		badge := ui.Box().Style(s.Of(
+			s.Position(s.Absolute), s.Right(opts.Right), s.Bottom(opts.Bottom),
+			s.Width(badgeSize), s.Height(badgeSize), s.Radius(badgeSize/2),
+			s.Background(opts.Color), s.Align(s.Center), s.Justify(s.Center),
+		))
+		if !opts.Icon.Empty() {
+			iconSize := badgeSize * 10 / 18
+			badge.Children(func() {
+				opts.Icon.Element(iconSize).Style(s.Of(
+					s.Width(iconSize), s.Height(iconSize), s.TextColor(s.Hex("#ffffff")),
+				))
+			})
+		}
+	})
+	return wrap
+}
+
 // initials returns the text an avatar without a picture shows, following
 // Solian's avatarFallbackText: one grapheme for a CJK or emoji name
 // ("太阳" → "太", "😀" → "😀"), the first letter of up to two words for a
