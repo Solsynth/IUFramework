@@ -91,6 +91,7 @@ func (a *app) view() {
 		if _, pressure, ok := panel.PressedPointer(); ok {
 			a.count = int(pressure)
 		}
+		// TODO(iuf 1.0): .KeepScrollbars is not in 1.0: see docs/ui/migration.md
 		ui.Box().Style(style.Height(100)).ScrollbarInsets(style.Pad(64, 0, 0, 0)).KeepScrollbars(true).TrackScroll(&a.feed).ScrollSnap(style.SnapProximity)
 		ui.ScrollView().Children(func() {
 			ui.ProgressBar(0.5).Style(style.Width(style.Fill))
