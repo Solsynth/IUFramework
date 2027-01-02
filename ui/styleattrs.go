@@ -733,7 +733,7 @@ func Animate(t *Transition) style.Attr {
 	return sa.Make(&animateOp, 0, 0, unsafe.Pointer(t))
 }
 
-var gradientOps = [2]sa.Op{
+var gradientOps = [3]sa.Op{
 	{Name: "GradientFill", Unit: sa.UGradient, Decode: func(d unsafe.Pointer, x style.Attr) {
 		_, _, p := sa.Words(x)
 		sa.Put(d, sa.OffGradient, sa.UGradient, *(*Gradient)(p))
@@ -741,6 +741,10 @@ var gradientOps = [2]sa.Op{
 	{Name: "BorderGradient", Unit: sa.UBorderGradient, Decode: func(d unsafe.Pointer, x style.Attr) {
 		_, _, p := sa.Words(x)
 		sa.Put(d, sa.OffBorderGradient, sa.UBorderGradient, *(*Gradient)(p))
+	}},
+	{Name: "TextGradient", Unit: sa.UTextGradient, Decode: func(d unsafe.Pointer, x style.Attr) {
+		_, _, p := sa.Words(x)
+		sa.Put(d, sa.OffTextGradient, sa.UTextGradient, *(*Gradient)(p))
 	}},
 }
 
@@ -754,6 +758,14 @@ func GradientFill(g Gradient) style.Attr {
 // BorderColor.
 func BorderGradient(g Gradient) style.Attr {
 	return sa.Make(&gradientOps[1], 0, 0, unsafe.Pointer(&g))
+}
+
+// TextGradient paints the glyphs of the text with g, a LinearGradient,
+// RadialGradient or ConicGradient, across the text's layout bounds in place
+// of TextColor. The text of elements inside inherits it unless they set their
+// own.
+func TextGradient(g Gradient) style.Attr {
+	return sa.Make(&gradientOps[2], 0, 0, unsafe.Pointer(&g))
 }
 
 var textStrokeOp = sa.Op{Name: "TextStroke", Unit: sa.UTextStroke, Decode: func(d unsafe.Pointer, x style.Attr) {

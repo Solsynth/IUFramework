@@ -213,13 +213,17 @@ func (p *Painter) styledText(l *text.Layout, x, y float32, ts *textStyle) {
 		p.textBackground(l, x, y, ts.background)
 	}
 	p.glyphEffects(l, x, y, &glyphLook{ts: ts}, false, false)
-	p.Text(l, x, y, ts.color)
+	if ts.gradient != nil {
+		p.glyphsGradient(l, x, y, ts.gradient)
+	} else {
+		p.Text(l, x, y, ts.color)
+	}
 	p.decorateAs(l, x, y, 0, len(l.Runes), ts.color, ts.underline, ts.strike, &ts.lines)
 }
 
 // plain reports whether a text paints its glyphs and plain lines alone.
 func (ts *textStyle) plain() bool {
-	return !ts.background.IsSet() && ts.shadow == (textShadow{}) && ts.stroke == (textStroke{}) && !ts.lines.fancy()
+	return !ts.background.IsSet() && ts.shadow == (textShadow{}) && ts.stroke == (textStroke{}) && ts.gradient == nil && !ts.lines.fancy()
 }
 
 // textBackground fills the lines of l behind them in c.

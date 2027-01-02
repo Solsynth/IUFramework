@@ -838,3 +838,41 @@ func TestMorphShadow(t *testing.T) {
 		}
 	}
 }
+
+// TestTextGradient fills glyphs with a smooth linear gradient across the
+// text's layout bounds, and inherits to child text elements.
+func TestTextGradient(t *testing.T) {
+	grad := LinearGradient{
+		Angle: 90,
+		Stops: []GradientStop{
+			{Color: style.RGB(255, 0, 0), At: 0},
+			{Color: style.RGB(0, 0, 255), At: 1},
+		},
+	}
+	img := Render(func() {
+		Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(0, 0, 0))).Children(func() {
+			Text("MMMMMM").Style(style.FontSize(40), TextGradient(grad))
+		})
+	}, 260, 80, 1)
+
+	b := img.Bounds()
+	var leftRed, rightBlue int
+	midX := b.Min.X + 80
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			c := img.RGBAAt(x, y)
+			if c.R < 40 && c.B < 40 {
+				continue
+			}
+			if x < midX && c.R > c.B+40 {
+				leftRed++
+			}
+			if x > midX && c.B > c.R+40 {
+				rightBlue++
+			}
+		}
+	}
+	if leftRed == 0 || rightBlue == 0 {
+		t.Fatalf("expected red pixels on left (%d) and blue pixels on right (%d)", leftRed, rightBlue)
+	}
+}

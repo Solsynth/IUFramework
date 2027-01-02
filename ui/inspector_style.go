@@ -277,6 +277,7 @@ var styleFields = []styleField{
 	{name: "Corners", get: func(s *cstyle) (string, bool) { return fmtCorners(s.Corners), s.Corners.IsSet() }},
 	{name: "Gradient", get: func(s *cstyle) (string, bool) { return fmtGradient(s.Gradient), s.Gradient != nil }},
 	{name: "BorderGradient", get: func(s *cstyle) (string, bool) { return fmtGradient(s.BorderGradient), s.BorderGradient != nil }},
+	{name: "TextGradient", text: true, get: func(s *cstyle) (string, bool) { return fmtGradient(s.TextGradient), s.TextGradient != nil }},
 	{name: "Shadow",
 		get: func(s *cstyle) (string, bool) { return fmtShadow(s.Shadow), s.Shadow != style.BoxShadow{} },
 		set: func(s *cstyle, xs []valExpr, _ string) error {
@@ -672,6 +673,8 @@ func attrCall(name, value string) string {
 		return stylePkg + "GradientFill(" + value + ")"
 	case "BorderGradient":
 		return stylePkg + "BorderGradient(" + value + ")"
+	case "TextGradient":
+		return stylePkg + "TextGradient(" + value + ")"
 	case "Transition":
 		return stylePkg + "Animate(" + value + ")"
 	case "TextStroke", "TextShadow", "Attach":

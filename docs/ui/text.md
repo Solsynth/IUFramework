@@ -65,8 +65,10 @@ the nearest element that sets one gives it, `false` and `0` too:
   highlight.
 - `ui.TextStroke(width, color)` strokes the glyphs'
   outlines under them, a halo that keeps a label readable over a chart
-  or a photo, and `ui.TextShadow(x, y, blur, color)`
-  casts a shadow of them. Apps that make none link none of their
+  or a photo, `ui.TextShadow(x, y, blur, color)` casts a shadow of them,
+  and `ui.TextGradient(g)` fills the glyphs with a `LinearGradient`,
+  `RadialGradient` or `ConicGradient` across the text's layout bounds in
+  place of `s.TextColor`. Apps that make none link none of their
   painting.
 - `s.FontFeatures`: OpenType features by tag, or `tag=value`, comma
   separated: `"tnum"` gives digits of one width for numbers that change,

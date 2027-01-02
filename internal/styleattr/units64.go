@@ -9,8 +9,8 @@ import "unsafe"
 // OffSet is the offset of a resolved style's mask of set units, Size
 // the size of a resolved style, on targets of 8-byte words.
 const (
-	OffSet uintptr = 832
-	Size   uintptr = 856
+	OffSet uintptr = 848
+	Size   uintptr = 872
 )
 
 // The offsets of the units.
@@ -169,6 +169,7 @@ const (
 	OffHitSlopBottom       uintptr = 820
 	OffHitSlopLeft         uintptr = 824
 	OffHitSlopFlags        uintptr = 828
+	OffTextGradient        uintptr = 832
 )
 
 // Units are the units of a resolved style.
@@ -327,6 +328,7 @@ var Units = [NUnits]Unit{
 	{820, 4, UnitBytes},
 	{824, 4, UnitBytes},
 	{828, 4, UnitBytes},
+	{832, 16, UnitInterface},
 }
 
 // Mem is a resolved style's memory: as large, with pointers where it
@@ -362,5 +364,8 @@ type Mem struct {
 	_ unsafe.Pointer
 	_ [1]uintptr
 	_ unsafe.Pointer
-	_ [77]uintptr
+	_ [74]uintptr
+	_ unsafe.Pointer
+	_ unsafe.Pointer
+	_ [3]uintptr
 }

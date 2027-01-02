@@ -99,7 +99,7 @@ func costSamples() map[string]style.Attr {
 		"s.TextColor": style.TextColor(c), "s.Underline": style.Underline(true), "s.Strikethrough": style.Strikethrough(true),
 		"s.WavyUnderline": style.WavyUnderline(true), "s.DottedUnderline": style.DottedUnderline(true), "s.DecorationColor": style.DecorationColor(c),
 		"s.DecorationThickness": style.DecorationThickness(2), "s.UnderlineOffset": style.UnderlineOffset(2), "s.TextBackground": style.TextBackground(c),
-		"ui.TextStroke": TextStroke(1, c), "ui.TextShadow": TextShadow(1, 1, 1, c), "s.SelectionColor": style.SelectionColor(c),
+		"ui.TextStroke": TextStroke(1, c), "ui.TextShadow": TextShadow(1, 1, 1, c), "ui.TextGradient": TextGradient(LinearGradient{From: c, To: c}), "s.SelectionColor": style.SelectionColor(c),
 		"s.CaretColor": style.CaretColor(c), "s.PlaceholderColor": style.PlaceholderColor(c), "s.CaretWidth": style.CaretWidth(2),
 
 		"s.Direction": style.Direction(style.Horizontal), "s.Reverse": style.Reverse(true), "s.Width": style.Width(10), "s.Height": style.Height(10),

@@ -229,6 +229,9 @@ type cstyle struct {
 
 	// HitSlop is how far past its box the element takes the pointer, in DIPs.
 	HitSlop style.Edges
+	// TextGradient paints the glyphs of the text with a gradient in place of
+	// TextColor.
+	TextGradient Gradient
 
 	// set marks the units the attributes set (styleattr.Mask).
 	set [sa.MaskWords]uint64
@@ -1410,6 +1413,7 @@ func textDiff(a, b *cstyle) uint32 {
 		a.DecorationColor != b.DecorationColor || a.DecorationThickness != b.DecorationThickness ||
 		a.UnderlineOffset != b.UnderlineOffset || a.TextBackground != b.TextBackground ||
 		a.TextStroke != b.TextStroke || a.TextShadow != b.TextShadow ||
+		!sameValue(a.TextGradient, b.TextGradient) ||
 		a.SelectionColor != b.SelectionColor || a.CaretColor != b.CaretColor ||
 		a.PlaceholderColor != b.PlaceholderColor || a.CaretWidth != b.CaretWidth {
 		d |= dirtyPaint | dirtyInherit

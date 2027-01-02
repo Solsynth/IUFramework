@@ -194,11 +194,12 @@ type textStyle struct {
 	strike    bool
 	// lines are how its underlines and strikethroughs are drawn.
 	lines lineDeco
-	// background fills its lines (TextBackground); stroke and shadow are
-	// its glyphs' (TextStroke, TextShadow).
+	// background fills its lines (TextBackground); stroke, shadow and gradient
+	// style its glyphs (TextStroke, TextShadow, TextGradient).
 	background style.Color
 	stroke     textStroke
 	shadow     textShadow
+	gradient   Gradient
 	// selection and caret are the colors of its selection and of a text
 	// input's caret, unset for the theme's; placeholder that of an empty
 	// input's placeholder, and caretW its caret's width, 0 for 1.
@@ -251,6 +252,7 @@ var textUnitsMask = [sa.MaskWords]uint64{
 		1<<sa.UNoWrap | 1<<sa.USingleLine | 1<<sa.UUnderline | 1<<sa.UStrikethrough |
 		1<<sa.UWavyUnderline | 1<<sa.UDottedUnderline | 1<<sa.UBalance | 1<<sa.UPretty |
 		1<<sa.UBreakAll | 1<<sa.UTextBoxTrim,
+	2: 1 << (sa.UTextGradient - 128),
 }
 
 var rareTextUnitsMask = [sa.MaskWords]uint64{
@@ -259,6 +261,7 @@ var rareTextUnitsMask = [sa.MaskWords]uint64{
 		1<<sa.UTextBackground | 1<<sa.UTextStroke | 1<<sa.UTextShadow |
 		1<<sa.USelectionColor | 1<<sa.UCaretColor | 1<<sa.UPlaceholderColor |
 		1<<sa.UTextBoxEdge | 1<<sa.UWavyUnderline | 1<<sa.UDottedUnderline | 1<<sa.UBreakAll,
+	2: 1 << (sa.UTextGradient - 128),
 }
 
 // textStyleOf returns the inherited text style of id.
@@ -405,6 +408,9 @@ func (e *engine) inheritText(out *textStyle, s *cstyle, waveSet *bool) {
 	}
 	if out.shadow == (textShadow{}) {
 		out.shadow = s.TextShadow
+	}
+	if out.gradient == nil {
+		out.gradient = s.TextGradient
 	}
 	if !out.selection.IsSet() {
 		out.selection = s.SelectionColor

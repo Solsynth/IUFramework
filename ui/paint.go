@@ -2063,6 +2063,39 @@ type textPainter interface {
 // Text paints a text laid out with ShapeText at (x, y), in c.
 func (p *Painter) Text(l *TextLayout, x, y float32, c style.Color) { p.glyphs(l, x, y, c, nil) }
 
+// glyphsGradient paints the glyphs of l at (x, y) filled with the gradient g
+// across the text's layout bounds.
+func (p *Painter) glyphsGradient(l *text.Layout, x, y float32, g Gradient) {
+	if l == nil || g == nil {
+		return
+	}
+	sys := p.e.text
+	gs := p.glyphSpace(l, x, y)
+	s := gs.scale
+	start := int32(len(p.s.Glyphs))
+	white := style.RGB(255, 255, 255)
+	gc := sceneColor(white.Alpha(p.opacity))
+	shade := text.ShadeOf(255, 255, 255)
+	if len(l.Lines) > 0 {
+		gs.settle(sys, (y+l.Lines[0].Baseline)*s+gs.dy)
+	}
+	var culls int
+	p.s.Glyphs, culls = sys.AppendGlyphs(p.s.Glyphs, l, x, y, s, gs.dx, gs.dy, p.clip.Y, p.clip.Y+p.clip.H, shade, false, gs.hint(), gc, 0)
+	p.culls += culls
+	if end := int32(len(p.s.Glyphs)); end > start {
+		gs.op(p, start, end)
+		op := &p.s.Ops[len(p.s.Ops)-1]
+		op.Rect = scene.Rect{
+			X: x*s + gs.dx,
+			Y: y*s + gs.dy,
+			W: max(l.Width*s, 1),
+			H: max(l.Height*s, 1),
+		}
+		op.Opacity = p.opacity
+		g.paintOp(p, op)
+	}
+}
+
 // glyphs paints the glyphs of l at (x, y) in c, or in the color colorAt
 // gives the cluster of a glyph, when it gives one.
 func (p *Painter) glyphs(l *text.Layout, x, y float32, c style.Color, colorAt func(cluster int) (style.Color, bool)) {

@@ -49,6 +49,7 @@ var metaPaintOnlyMask = [sa.MaskWords]uint64{
 		1<<sa.UBreakAll | 1<<sa.UTextBoxTrim,
 	1: 1<<(sa.UBackground-64) | 1<<(sa.UBorderStyle-64) | 1<<(sa.UBorderColor-64) |
 		1<<(sa.URadius-64) | 1<<(sa.UCorners-64),
+	2: 1 << (sa.UTextGradient - 128),
 }
 
 // metaRestylePatchMask marks units whose layMeta effect is limited to
@@ -110,6 +111,7 @@ var diffTextPaintMask = [sa.MaskWords]uint64{
 		1<<sa.UTextStroke | 1<<sa.UTextShadow |
 		1<<sa.USelectionColor | 1<<sa.UCaretColor | 1<<sa.UPlaceholderColor |
 		1<<sa.UUnderline | 1<<sa.UStrikethrough | 1<<sa.UWavyUnderline | 1<<sa.UDottedUnderline,
+	2: 1 << (sa.UTextGradient - 128),
 }
 
 var diffPaintMask = [sa.MaskWords]uint64{
