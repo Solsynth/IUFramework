@@ -1,0 +1,22 @@
+{
+  "mobile": {
+    "id": "callkit",
+    "ios": {
+      "sources": [
+        "ios/*.swift"
+      ],
+      "class": "CallKitPlugin",
+      "frameworks": [
+        "PushKit",
+        "CallKit",
+        "AVFAudio"
+      ],
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "voip",
+          "audio"
+        ]
+      }
+    }
+  }
+}
