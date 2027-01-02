@@ -89,6 +89,31 @@ func TestGlyphIconFilledVariantDrawsMoreInk(t *testing.T) {
 	}
 }
 
+// An icon's glyph is decorative: a Selectable container copies its labels
+// without the private-use icon codepoint.
+func TestIconGlyphIsNotSelectableText(t *testing.T) {
+	tt := ui.NewTester(func() {
+		ui.Column().Selectable().Children(func() {
+			iui.GlyphIcon(icons.MaterialSettings).Element(16)
+			ui.Text("Settings")
+		})
+	}, 240, 80)
+	defer tt.Close()
+	tt.Frame()
+	r, ok := tt.Find("Settings")
+	if !ok {
+		t.Fatalf("no label text in %q", tt.Texts())
+	}
+	tt.ClickAt(ui.Point{X: r.X + 2, Y: r.Y + r.H/2})
+	tt.Frame()
+	if !tt.Command("selectAll") || !tt.Command("copy") {
+		t.Fatal("could not select and copy the label")
+	}
+	if got := tt.Clipboard(); got != "Settings" {
+		t.Fatalf("clipboard %q, want %q", got, "Settings")
+	}
+}
+
 func TestRailDrawsActiveIconOnlyWhileActive(t *testing.T) {
 	render := func(item iui.RailItem) int {
 		tt := ui.NewTester(func() {

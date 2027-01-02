@@ -66,7 +66,7 @@ func (ic Icon) Element(size float32) ui.Element {
 		s.Font(ic.family()), s.FontSize(size), s.FixedLineHeight(size),
 		s.Width(size), s.Height(size), s.NoWrap(true),
 	))
-	return el.AccessHidden(true)
+	return el.AccessHidden(true).Unselectable()
 }
 
 // iconFunc returns the element drawing the Icon get returns, following it
@@ -77,7 +77,7 @@ func iconFunc(get func() Icon, size float32) ui.Element {
 		s.NoWrap(true),
 		s.Dynamic(func() s.Attr { return s.Font(get().family()) }),
 	))
-	return el.AccessHidden(true)
+	return el.AccessHidden(true).Unselectable()
 }
 
 // GlyphIcon returns the unfilled Material Symbol of glyph, one of the
