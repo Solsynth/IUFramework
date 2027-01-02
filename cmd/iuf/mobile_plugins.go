@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -55,6 +55,32 @@ type pluginIOS struct {
 	// build has them as they are, and a device's from the provisioning profile,
 	// which must have the capability.
 	Entitlements map[string]any `json:"entitlements"`
+	// Extensions are iOS app extensions (such as a Share Extension) that the
+	// CLI compiles with swiftc and embeds in PlugIns/<Name>.appex.
+	Extensions []pluginIOSExtension `json:"extensions"`
+	// DefaultURLScheme is registered in the host's CFBundleURLTypes and used
+	// as $(URL_SCHEME) when the app declares no urlSchemes (and no extension
+	// urlSchemeKey override). $(IDENTIFIER) expands to the bundle identifier.
+	DefaultURLScheme string `json:"defaultURLScheme,omitempty"`
+	// DefaultAppGroup is expanded as $(APP_GROUP) in entitlements and
+	// Info.plist when no appGroupKey override is set in ios.infoPlist.
+	DefaultAppGroup string `json:"defaultAppGroup,omitempty"`
+	// AppGroupKey names an optional ios.infoPlist string key that overrides
+	// $(APP_GROUP) for this plugin and its extensions.
+	AppGroupKey string `json:"appGroupKey,omitempty"`
+}
+
+type pluginIOSExtension struct {
+	Name             string         `json:"name"`
+	IdentifierSuffix string         `json:"identifierSuffix"`
+	Sources          []string       `json:"sources"`
+	Frameworks       []string       `json:"frameworks"`
+	InfoPlist        map[string]any `json:"infoPlist"`
+	Entitlements     map[string]any `json:"entitlements"`
+	// URLSchemeKey names an optional ios.infoPlist string key that overrides
+	// $(URL_SCHEME) for this extension (for example when picking a non-first
+	// entry from urlSchemes).
+	URLSchemeKey string `json:"urlSchemeKey,omitempty"`
 }
 
 type pluginAndroid struct {
@@ -102,6 +128,16 @@ func (c *Config) mobilePlugins(goos string) (mobilePlugins, error) {
 		}
 		if p.IOS != nil && !pluginName.MatchString(p.IOS.Class) {
 			return nil, fmt.Errorf("%s: mobile.ios.class %q must be a name", filepath.Join(dir, pluginFile), p.IOS.Class)
+		}
+		if p.IOS != nil {
+			for i, ext := range p.IOS.Extensions {
+				if !pluginName.MatchString(ext.Name) {
+					return nil, fmt.Errorf("%s: mobile.ios.extensions[%d].name %q must be a name", filepath.Join(dir, pluginFile), i, ext.Name)
+				}
+				if !pluginName.MatchString(ext.IdentifierSuffix) {
+					return nil, fmt.Errorf("%s: mobile.ios.extensions[%d].identifierSuffix %q must be a name", filepath.Join(dir, pluginFile), i, ext.IdentifierSuffix)
+				}
+			}
 		}
 		if p.Android != nil && !pluginName.MatchString(p.Android.Class) {
 			return nil, fmt.Errorf("%s: mobile.android.class %q must be a name", filepath.Join(dir, pluginFile), p.Android.Class)
@@ -203,12 +239,19 @@ func (ps mobilePlugins) writeKotlin(dir string) error {
 	return err
 }
 
-// entitlements are what the plugins need the app signed with.
-func (ps mobilePlugins) entitlements() map[string]any {
+// entitlements are what the plugins need the app signed with. $(IDENTIFIER)
+// in string values expands to identifier. Lists merge without duplicates.
+func (ps mobilePlugins) entitlements(identifier string) map[string]any {
+	return ps.entitlementsFor(&Config{Identifier: identifier})
+}
+
+// entitlementsFor is entitlements with dc's full variable expansion (including
+// $(APP_GROUP) overrides from dc.IOS.InfoPlist).
+func (ps mobilePlugins) entitlementsFor(dc *Config) map[string]any {
 	out := map[string]any{}
 	for _, p := range ps {
 		if p.IOS != nil {
-			maps.Copy(out, p.IOS.Entitlements)
+			mergePluginPlistWithVars(out, p.IOS.Entitlements, dc.Identifier, "", resolveAppGroup(dc, p))
 		}
 	}
 	return out
@@ -228,45 +271,154 @@ func (ps mobilePlugins) frameworks() []string {
 	return out
 }
 
-// expandIdentifier puts the app's identifier in v's strings.
-func expandIdentifier(v any, identifier string) any {
+// expandVars puts the app's identifier and first URL scheme in v's strings.
+func expandVars(v any, identifier, urlScheme string) any {
+	return expandPluginVars(v, identifier, urlScheme, "")
+}
+
+// expandPluginVars puts the app's identifier, URL scheme, and app group in v's strings.
+func expandPluginVars(v any, identifier, urlScheme, appGroup string) any {
 	switch v := v.(type) {
 	case string:
-		return strings.ReplaceAll(v, "$(IDENTIFIER)", identifier)
+		s := strings.ReplaceAll(v, "$(IDENTIFIER)", identifier)
+		s = strings.ReplaceAll(s, "$(URL_SCHEME)", urlScheme)
+		return strings.ReplaceAll(s, "$(APP_GROUP)", appGroup)
 	case []any:
 		out := make([]any, len(v))
 		for i, x := range v {
-			out[i] = expandIdentifier(x, identifier)
+			out[i] = expandPluginVars(x, identifier, urlScheme, appGroup)
 		}
 		return out
 	case map[string]any:
 		out := make(map[string]any, len(v))
 		for k, x := range v {
-			out[k] = expandIdentifier(x, identifier)
+			out[k] = expandPluginVars(x, identifier, urlScheme, appGroup)
 		}
 		return out
 	}
 	return v
 }
 
+// mergePluginPlist copies src into dst, expanding $(IDENTIFIER) and $(URL_SCHEME).
+// List values are appended without duplicates.
+func mergePluginPlist(dst, src map[string]any, identifier, urlScheme string) {
+	mergePluginPlistWithVars(dst, src, identifier, urlScheme, "")
+}
+
+// mergePluginPlistWithVars copies src into dst, expanding $(IDENTIFIER),
+// $(URL_SCHEME), and $(APP_GROUP). List values are appended without duplicates.
+func mergePluginPlistWithVars(dst, src map[string]any, identifier, urlScheme, appGroup string) {
+	for k, v := range src {
+		v = expandPluginVars(v, identifier, urlScheme, appGroup)
+		if list, ok := v.([]any); ok {
+			if old, ok := dst[k].([]any); ok {
+				merged := slices.Clone(old)
+				for _, item := range list {
+					if !slices.ContainsFunc(merged, func(x any) bool { return reflect.DeepEqual(x, item) }) {
+						merged = append(merged, item)
+					}
+				}
+				dst[k] = merged
+				continue
+			}
+		}
+		dst[k] = v
+	}
+}
+
+// resolveAppGroup returns the App Group ID for p's $(APP_GROUP) placeholder,
+// preferring dc.IOS.InfoPlist[p.IOS.AppGroupKey] over p.IOS.DefaultAppGroup.
+func resolveAppGroup(dc *Config, p *mobilePlugin) string {
+	if p == nil || p.IOS == nil {
+		return ""
+	}
+	if p.IOS.AppGroupKey != "" && dc != nil {
+		if s, ok := dc.IOS.InfoPlist[p.IOS.AppGroupKey].(string); ok {
+			if s = strings.TrimSpace(s); s != "" {
+				return s
+			}
+		}
+	}
+	if def := strings.TrimSpace(p.IOS.DefaultAppGroup); def != "" {
+		id := ""
+		if dc != nil {
+			id = dc.Identifier
+		}
+		return expandVars(def, id, "").(string)
+	}
+	return ""
+}
+
+// resolveURLScheme returns the URL scheme for a plugin extension's
+// $(URL_SCHEME) placeholder and whether it comes from the plugin's
+// DefaultURLScheme fallback (and therefore must be added to CFBundleURLTypes).
+func resolveURLScheme(dc *Config, p *mobilePlugin, ext *pluginIOSExtension) (scheme string, isFallback bool) {
+	if ext != nil && ext.URLSchemeKey != "" {
+		if s, ok := dc.IOS.InfoPlist[ext.URLSchemeKey].(string); ok {
+			if s = strings.TrimSpace(s); s != "" {
+				return s, false
+			}
+		}
+	}
+	if len(dc.URLSchemes) > 0 && strings.TrimSpace(dc.URLSchemes[0]) != "" {
+		return strings.TrimSpace(dc.URLSchemes[0]), false
+	}
+	if p != nil && p.IOS != nil && strings.TrimSpace(p.IOS.DefaultURLScheme) != "" {
+		return expandVars(strings.TrimSpace(p.IOS.DefaultURLScheme), dc.Identifier, "").(string), true
+	}
+	return "", false
+}
+
+// addDefaultURLSchemes registers each plugin's DefaultURLScheme in
+// info["CFBundleURLTypes"] only when the app has not supplied its own URL
+// scheme (via urlSchemes or an extension's urlSchemeKey override).
+func (ps mobilePlugins) addDefaultURLSchemes(info map[string]any, dc *Config) {
+	for _, p := range ps {
+		if p.IOS == nil || strings.TrimSpace(p.IOS.DefaultURLScheme) == "" {
+			continue
+		}
+		needsFallback := false
+		if len(p.IOS.Extensions) == 0 {
+			_, needsFallback = resolveURLScheme(dc, p, nil)
+		} else {
+			for i := range p.IOS.Extensions {
+				if _, fb := resolveURLScheme(dc, p, &p.IOS.Extensions[i]); fb {
+					needsFallback = true
+					break
+				}
+			}
+		}
+		if !needsFallback {
+			continue
+		}
+		scheme := expandVars(strings.TrimSpace(p.IOS.DefaultURLScheme), dc.Identifier, "").(string)
+		mergePluginPlist(info, map[string]any{
+			"CFBundleURLTypes": []any{
+				map[string]any{
+					"CFBundleURLName":    "dev.iuf." + p.ID,
+					"CFBundleURLSchemes": []any{scheme},
+				},
+			},
+		}, dc.Identifier, scheme)
+	}
+}
+
 // infoPlist is what the plugins add to the app's Info.plist. Lists add up, as
 // the background modes that several ask for. $(IDENTIFIER) in a string is the
 // app's, for what the system wants prefixed with it.
 func (ps mobilePlugins) infoPlist(identifier string) map[string]any {
+	return ps.infoPlistFor(&Config{Identifier: identifier})
+}
+
+// infoPlistFor is infoPlist with dc's full variable expansion (including
+// $(APP_GROUP) overrides from dc.IOS.InfoPlist).
+func (ps mobilePlugins) infoPlistFor(dc *Config) map[string]any {
 	out := map[string]any{}
 	for _, p := range ps {
 		if p.IOS == nil {
 			continue
 		}
-		for k, v := range p.IOS.InfoPlist {
-			v = expandIdentifier(v, identifier)
-			if list, ok := v.([]any); ok {
-				if old, ok := out[k].([]any); ok {
-					v = append(old, list...)
-				}
-			}
-			out[k] = v
-		}
+		mergePluginPlistWithVars(out, p.IOS.InfoPlist, dc.Identifier, "", resolveAppGroup(dc, p))
 	}
 	return out
 }

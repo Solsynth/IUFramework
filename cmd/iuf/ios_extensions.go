@@ -1,11 +1,15 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -14,15 +18,18 @@ import (
 // into the app's PlugIns/ and signs it, before the app, with its own
 // provisioning profile, embedded in it, and that profile's entitlements.
 
-// iosExtension is an extension of ios.extensions, as the app carries it.
+// iosExtension is an extension of ios.extensions, or one declared by a mobile
+// plugin, as the app carries it.
 type iosExtension struct {
-	src      string // the .appex or .app
-	name     string // its directory in PlugIns or Watch
-	srcID    string // the identifier it was built with
-	id       string // its identifier in the app, which a development app's changes
-	embedDir string // PlugIns (default) or Watch
-	config   IOSExtension
-	prof     *profile // what signs it for devices
+	src       string // the .appex or .app (empty when built from pluginExt)
+	name      string // its directory in PlugIns or Watch
+	srcID     string // the identifier it was built with
+	id        string // its identifier in the app, which a development app's changes
+	embedDir  string // PlugIns (default) or Watch
+	config    IOSExtension
+	prof      *profile // what signs it for devices
+	plugin    *mobilePlugin
+	pluginExt *pluginIOSExtension
 }
 
 func (e *iosExtension) dir() string {
@@ -96,11 +103,141 @@ func extensionIdentifier(identifier, appID, id string) (string, error) {
 	return appID + "." + suffix, nil
 }
 
+// pluginIOSExtensions returns the app extensions declared by the app's iOS
+// mobile plugins, appended without colliding with exts.
+func pluginIOSExtensions(c, dc *Config, plugins mobilePlugins, existing []*iosExtension) ([]*iosExtension, error) {
+	seen := map[string]bool{}
+	for _, e := range existing {
+		seen[filepath.Join(e.dir(), e.name)] = true
+	}
+	var out []*iosExtension
+	for _, p := range plugins {
+		if p.IOS == nil {
+			continue
+		}
+		for i := range p.IOS.Extensions {
+			ext := &p.IOS.Extensions[i]
+			name := ext.Name + ".appex"
+			key := filepath.Join("PlugIns", name)
+			if seen[key] {
+				return nil, fmt.Errorf("plugin %s: extension %s collides with another extension in PlugIns/", p.ID, name)
+			}
+			seen[key] = true
+			id := dc.Identifier + "." + ext.IdentifierSuffix
+			out = append(out, &iosExtension{
+				name:      name,
+				srcID:     id,
+				id:        id,
+				embedDir:  "PlugIns",
+				plugin:    p,
+				pluginExt: ext,
+			})
+		}
+	}
+	return out, nil
+}
+
+// buildPluginExtensions compiles each plugin-declared iOS extension into
+// bundle/PlugIns/<Name>.appex with swiftc (-application-extension), writes its
+// Info.plist, and on simulator embeds its entitlements in __TEXT,__entitlements.
+func (t *iosToolchain) buildPluginExtensions(ctx context.Context, c, dc *Config, work, bundle string, infoBase map[string]any, exts []*iosExtension, debug bool) error {
+	for _, e := range exts {
+		if e.pluginExt == nil {
+			continue
+		}
+		ext := e.pluginExt
+		urlScheme, _ := resolveURLScheme(dc, e.plugin, ext)
+		appGroup := resolveAppGroup(dc, e.plugin)
+		files, err := e.plugin.sourcesOf(ext.Sources)
+		if err != nil {
+			return err
+		}
+		if len(files) == 0 {
+			return fmt.Errorf("plugin %s: extension %s has no Swift sources", e.plugin.ID, ext.Name)
+		}
+		dst := filepath.Join(bundle, e.dir(), e.name)
+		if err := os.RemoveAll(dst); err != nil {
+			return err
+		}
+		if err := os.MkdirAll(dst, 0o755); err != nil {
+			return err
+		}
+		args := []string{
+			"--sdk", t.sdkName, "swiftc",
+			"-parse-as-library",
+			"-module-name", ext.Name,
+			"-target", t.target,
+			"-sdk", t.sdk,
+			"-application-extension",
+			"-Xlinker", "-e", "-Xlinker", "_NSExtensionMain",
+			"-o", filepath.Join(dst, ext.Name),
+		}
+		if !debug {
+			args = append(args, "-O")
+		}
+		frameworks := []string{"UIKit", "Foundation"}
+		for _, f := range ext.Frameworks {
+			if !slices.Contains(frameworks, f) {
+				frameworks = append(frameworks, f)
+			}
+		}
+		for _, f := range frameworks {
+			args = append(args, "-framework", f)
+		}
+		if t.simulator {
+			ent := map[string]any{}
+			mergePluginPlistWithVars(ent, ext.Entitlements, dc.Identifier, urlScheme, appGroup)
+			ent["application-identifier"] = e.id
+			ent["keychain-access-groups"] = []any{e.id}
+			entPath := filepath.Join(work, "ext-"+ext.Name+".entitlements")
+			if err := os.WriteFile(entPath, plistBytes(ent), 0o644); err != nil {
+				return err
+			}
+			args = append(args, "-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__entitlements", "-Xlinker", entPath)
+		}
+		args = append(args, files...)
+		if out, err := exec.CommandContext(ctx, "xcrun", args...).CombinedOutput(); err != nil {
+			return fmt.Errorf("swiftc %s failed: %v\n%s", e.name, err, bytes.TrimSpace(out))
+		}
+		info := map[string]any{
+			"CFBundleIdentifier":            e.id,
+			"CFBundleExecutable":            ext.Name,
+			"CFBundleName":                  dc.Name,
+			"CFBundleDisplayName":           dc.Name,
+			"CFBundlePackageType":           "XPC!",
+			"CFBundleShortVersionString":    dc.Version,
+			"CFBundleVersion":               dc.IOS.buildNumber(dc.Version),
+			"CFBundleInfoDictionaryVersion": "6.0",
+			"CFBundleDevelopmentRegion":     "en",
+			"MinimumOSVersion":              t.minimumVersion,
+			"UIDeviceFamily":                []any{1.0, 2.0},
+		}
+		for _, k := range []string{
+			"CFBundleSupportedPlatforms",
+			"DTPlatformName", "DTPlatformVersion", "DTSDKName",
+			"DTSDKBuild", "DTPlatformBuild", "DTXcode", "DTXcodeBuild", "DTCompiler",
+		} {
+			if v, ok := infoBase[k]; ok {
+				info[k] = v
+			}
+		}
+		mergePluginPlistWithVars(info, ext.InfoPlist, dc.Identifier, urlScheme, appGroup)
+		if err := os.WriteFile(filepath.Join(dst, "Info.plist"), plistBytes(info), 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // embedExtensions copies the extensions into the bundle's PlugIns, without
 // the signature and profile they were built with: IUF signs each with its
-// own profile, or leaves both out of an unsigned build.
+// own profile, or leaves both out of an unsigned build. Plugin-declared
+// extensions are compiled directly by buildPluginExtensions.
 func embedExtensions(bundle string, exts []*iosExtension) error {
 	for _, e := range exts {
+		if e.pluginExt != nil {
+			continue
+		}
 		dst := filepath.Join(bundle, e.dir(), e.name)
 		if err := os.RemoveAll(dst); err != nil {
 			return err

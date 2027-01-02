@@ -47,9 +47,13 @@ var iosCodesign = func(args ...string) error { return runQuiet("codesign", args.
 // signed with into a simulator's executable, with the app's identifier, as Xcode
 // has it: without one, the keychain refuses the app (errSecMissingEntitlement).
 func (ps mobilePlugins) simulatorEntitlements(work, identifier string) ([]string, error) {
-	ent := ps.entitlements()
-	ent["application-identifier"] = identifier
-	ent["keychain-access-groups"] = []any{identifier}
+	return ps.simulatorEntitlementsFor(work, &Config{Identifier: identifier})
+}
+
+func (ps mobilePlugins) simulatorEntitlementsFor(work string, dc *Config) ([]string, error) {
+	ent := ps.entitlementsFor(dc)
+	ent["application-identifier"] = dc.Identifier
+	ent["keychain-access-groups"] = []any{dc.Identifier}
 	path := filepath.Join(work, "simulator.entitlements")
 	if err := os.WriteFile(path, plistBytes(ent), 0o644); err != nil {
 		return nil, err

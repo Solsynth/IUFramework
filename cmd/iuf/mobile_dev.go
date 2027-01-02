@@ -121,6 +121,13 @@ func (s *devSession) buildAndLaunchMobile(ctx context.Context, t *task, running 
 		if exts, err = iosExtensions(c, dc); err != nil {
 			return nil, sum, err
 		}
+		if plugins, err := c.mobilePlugins("ios"); err != nil {
+			return nil, sum, err
+		} else if pexts, err := pluginIOSExtensions(c, dc, plugins, exts); err != nil {
+			return nil, sum, err
+		} else {
+			exts = append(exts, pexts...)
+		}
 		if s.device.physical {
 			// Before building: no point building for a profile that isn't there.
 			if prof, err = pickProfile(dc, "development", s.device.id); err != nil {

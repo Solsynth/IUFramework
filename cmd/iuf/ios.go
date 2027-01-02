@@ -175,7 +175,7 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
 	link := []string{"--sdk", t.sdkName, "swiftc", "-target", t.target, "-sdk", t.sdk, hostObject, lib, "-o", filepath.Join(bundle, exe), "-Xlinker", "-rpath", "-Xlinker", "@executable_path/Frameworks", "-Xlinker", "-dead_strip", "-lresolv"}
 	link = append(link, frameworks...)
 	if t.simulator {
-		flags, err := plugins.simulatorEntitlements(work, dc.Identifier)
+		flags, err := plugins.simulatorEntitlementsFor(work, dc)
 		if err != nil {
 			return "", err
 		}
@@ -245,13 +245,17 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
 		info["NSAppTransportSecurity"] = map[string]any{"NSAllowsLocalNetworking": true}
 		info["NSLocalNetworkUsageDescription"] = "Reaches the development server on this network."
 	}
-	maps.Copy(info, plugins.infoPlist(dc.Identifier))
+	mergePluginPlist(info, plugins.infoPlistFor(dc), dc.Identifier, "")
+	plugins.addDefaultURLSchemes(info, dc)
 	addBackgroundModes(info, dc.IOS.BackgroundModes)
 	if dc.IOS.MultipleWindows {
-		info["NSUserActivityTypes"] = []any{"dev.iuf.window"} // Scenes, in the host
+		mergePluginPlist(info, map[string]any{"NSUserActivityTypes": []any{"dev.iuf.window"}}, dc.Identifier, "") // Scenes, in the host
 	}
 	// the app's own keys win
 	maps.Copy(info, dc.IOS.InfoPlist)
+	if err := t.buildPluginExtensions(ctx, c, dc, work, bundle, info, exts, opts.debug); err != nil {
+		return "", err
+	}
 	if err := os.WriteFile(filepath.Join(bundle, "Info.plist"), plistBytes(info), 0o644); err != nil {
 		return "", err
 	}
@@ -797,6 +801,13 @@ func buildIOS(c *Config, opts buildOptions, simulator bool) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	if plugins, err := c.mobilePlugins("ios"); err != nil {
+		return nil, err
+	} else if pexts, err := pluginIOSExtensions(c, c, plugins, exts); err != nil {
+		return nil, err
+	} else {
+		exts = append(exts, pexts...)
+	}
 	var prof *profile
 	if !simulator {
 		// Before building: no point building for a profile that isn't there.
@@ -1156,7 +1167,7 @@ func (p *profile) signingEntitlements(c *Config) (map[string]any, error) {
 	ent["application-identifier"] = p.appIDPrefix() + "." + c.Identifier
 	// A plugin's need shows now, not as the app first asks for it on a phone.
 	if plugins, err := c.mobilePlugins("ios"); err == nil {
-		for k := range plugins.entitlements() {
+		for k := range plugins.entitlements(c.Identifier) {
 			if _, ok := p.entitlements[k]; !ok {
 				return nil, fmt.Errorf("a plugin of the app needs the entitlement %s, which %q has not: turn on its capability for %s at developer.apple.com, then make the profile again", k, p.name, c.Identifier)
 			}
