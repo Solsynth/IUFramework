@@ -153,6 +153,10 @@ type ScrollOptions struct {
 // ScrollView is ui.ScrollView with the IslandUI edge fades: its content
 // fades at the top and bottom edges while more lies beyond them. It fills
 // the room its parent leaves, as a shell page's scrolling area does.
+//
+// For long collections or image-heavy feeds, prefer VirtualScrollView so
+// off-screen rows are unmounted and their images are not loaded until scrolled
+// into view.
 func ScrollView(o ScrollOptions, content func()) ui.Element {
 	sv := ui.ScrollView()
 	if content != nil {
@@ -161,6 +165,77 @@ func ScrollView(o ScrollOptions, content func()) ui.Element {
 	w := FadeEdges(sv, FadeEdgesOptions{State: o.State, Extent: o.Extent, Color: o.Color})
 	w.Style(s.Of(s.Grow(1), s.MinHeight(0), s.MinWidth(0)))
 	return w
+}
+
+// VirtualScrollOptions configures a VirtualScrollView.
+type VirtualScrollOptions[T any, K comparable] struct {
+	ScrollOptions
+	// Gap is the vertical space between rows in DIPs.
+	Gap float32
+	// Padding insets the scrolling content.
+	Padding s.Attr
+	// RowHeight fixes every row's height for O(1) layout on very large lists.
+	// Leave 0 for variable-height measured rows.
+	RowHeight float32
+	// NearEnd triggers EndReached when within this many rows of the bottom.
+	NearEnd int
+	// EndReached is called when the user scrolls near the end of the list.
+	EndReached func(count int)
+	// Label names the list for assistive technology.
+	Label string
+	// HideScrollbar hides the vertical scrollbar when edge fades suffice.
+	HideScrollbar bool
+	// Overscan sets how many rows beyond each edge remain mounted.
+	Overscan int
+}
+
+// VirtualScrollView wraps a virtualized ui.List with IslandUI edge fades and
+// ScrollOptions, mounting only visible rows (plus overscan) so large feeds,
+// directories, and image grids stay fast and bounded in memory.
+func VirtualScrollView[T any, K comparable, V ui.ListValue[T]](
+	items V,
+	key func(T) K,
+	row func(item T, r ui.ListRow),
+	opts ...VirtualScrollOptions[T, K],
+) (ui.Element, *ui.ListElement[T, K]) {
+	var o VirtualScrollOptions[T, K]
+	if len(opts) > 0 {
+		o = opts[0]
+	}
+	list := ui.List(items, key, row)
+	listStyle := s.Of(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.MinWidth(0))
+	if o.Gap > 0 {
+		listStyle = s.Of(listStyle, s.Gap(o.Gap))
+	}
+	list.Style(listStyle)
+	if o.Padding != (s.Attr{}) {
+		list.Style(o.Padding)
+	}
+	if o.RowHeight > 0 {
+		list.RowHeight(o.RowHeight)
+	}
+	if o.NearEnd > 0 {
+		list.NearEnd(o.NearEnd)
+	}
+	if o.EndReached != nil {
+		list.EndReached(o.EndReached)
+	}
+	if o.Label != "" {
+		list.Label(o.Label)
+	}
+	if o.HideScrollbar {
+		list.Element.Scrollbars(ui.ScrollbarHidden)
+	}
+	if o.Overscan > 0 {
+		list.Overscan(o.Overscan)
+	}
+	w := FadeEdges(list.Element, FadeEdgesOptions{
+		State:  o.State,
+		Extent: o.Extent,
+		Color:  o.Color,
+	})
+	w.Style(s.Of(s.Grow(1), s.MinHeight(0), s.MinWidth(0)))
+	return w, list
 }
 
 // HScrollOptions configures an HScroll.
