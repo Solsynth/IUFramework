@@ -3,14 +3,20 @@ mod iuf;
 use futures_util::StreamExt;
 use iuf::*;
 use livekit::options::{TrackPublishOptions, VideoCodec};
-use livekit::prelude::*;
+use livekit::prelude::{
+    DataPacket, DataPacketKind, LocalAudioTrack, LocalTrack, LocalVideoTrack, ParticipantIdentity,
+    RemoteAudioTrack, RemoteTrack, RemoteVideoTrack, RoomEvent, RoomOptions, RtcAudioSource,
+    TrackSid, TrackSource,
+};
 use livekit::webrtc::audio_frame::AudioFrame as LKAudioFrame;
 use livekit::webrtc::audio_source::native::NativeAudioSource;
 use livekit::webrtc::audio_source::AudioSourceOptions;
 use livekit::webrtc::audio_stream::native::NativeAudioStream;
-use livekit::webrtc::video_frame::{I420Buffer, VideoBuffer, VideoFrame as LKVideoFrame, VideoRotation};
+use livekit::webrtc::video_frame::{
+    I420Buffer, VideoBuffer, VideoFrame as LKVideoFrame, VideoRotation,
+};
 use livekit::webrtc::video_source::native::NativeVideoSource;
-use livekit::webrtc::video_source::VideoResolution;
+use livekit::webrtc::video_source::{RtcVideoSource, VideoResolution};
 use livekit::webrtc::video_stream::native::NativeVideoStream;
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -161,7 +167,10 @@ impl Room for RustLiveKitRoom {
             1,
             200,
         );
-        let track = LocalAudioTrack::create_audio_track("microphone", RtcAudioSource::Native(source.clone()));
+        let track = LocalAudioTrack::create_audio_track(
+            "microphone",
+            RtcAudioSource::Native(source.clone()),
+        );
         let mut opts = TrackPublishOptions::default();
         opts.source = TrackSource::Microphone;
         let pub_track = self
@@ -210,11 +219,15 @@ impl Room for RustLiveKitRoom {
         if self.screen_source.lock().unwrap().is_some() {
             return Ok(());
         }
-        let source = NativeVideoSource::new(VideoResolution {
-            width: 1920,
-            height: 1080,
-        });
-        let track = LocalVideoTrack::create_video_track("screen", RtcVideoSource::Native(source.clone()));
+        let source = NativeVideoSource::new(
+            VideoResolution {
+                width: 1920,
+                height: 1080,
+            },
+            true,
+        );
+        let track =
+            LocalVideoTrack::create_video_track("screen", RtcVideoSource::Native(source.clone()));
         let mut opts = TrackPublishOptions::default();
         opts.source = TrackSource::Screenshare;
         opts.video_codec = VideoCodec::H264;
@@ -250,7 +263,7 @@ impl Room for RustLiveKitRoom {
             .map_err(|e| Error::other(e.to_string()))
     }
 
-    fn push_audio(&self, sample_rate: i64, channels: i64, pcm16: Buffer) -> Result<(), Error> {
+    fn push_audio(&self, sample_rate: i64, channels: i64, mut pcm16: Buffer) -> Result<(), Error> {
         let source = match self.mic_source.lock().unwrap().clone() {
             Some(s) => s,
             None => return Ok(()),
@@ -275,7 +288,7 @@ impl Room for RustLiveKitRoom {
             .map_err(|e| Error::other(e.to_string()))
     }
 
-    fn push_screen_video(&self, width: i64, height: i64, i420: Buffer) -> Result<(), Error> {
+    fn push_screen_video(&self, width: i64, height: i64, mut i420: Buffer) -> Result<(), Error> {
         let source = match self.screen_source.lock().unwrap().clone() {
             Some(s) => s,
             None => return Ok(()),
@@ -299,6 +312,7 @@ impl Room for RustLiveKitRoom {
             rotation: VideoRotation::VideoRotation0,
             buffer: buf,
             timestamp_us: 0,
+            frame_metadata: None,
         });
         Ok(())
     }
@@ -313,7 +327,11 @@ impl Room for RustLiveKitRoom {
         }
     }
 
-    fn video_frames(&self, _ctx: &Context, track_sid: String) -> Stream<Result<RawVideoFrame, Error>> {
+    fn video_frames(
+        &self,
+        _ctx: &Context,
+        track_sid: String,
+    ) -> Stream<Result<RawVideoFrame, Error>> {
         let track = match self.video_tracks.lock().unwrap().get(&track_sid).cloned() {
             Some(t) => t,
             None => return stream_of(std::iter::once(Err(LkcoreError::TrackNotFound.into()))),
@@ -334,7 +352,7 @@ impl Room for RustLiveKitRoom {
                 append_plane(&mut data, du, su as usize, cw, ch);
                 append_plane(&mut data, dv, sv as usize, cw, ch);
                 Ok(RawVideoFrame {
-                    format: PixelFormat::I420,
+                    format: PixelFormat::FormatI420,
                     width: w as i64,
                     height: h as i64,
                     rotation: frame.rotation as i64,
@@ -345,7 +363,11 @@ impl Room for RustLiveKitRoom {
         }))
     }
 
-    fn audio_frames(&self, _ctx: &Context, track_sid: String) -> Stream<Result<RawAudioFrame, Error>> {
+    fn audio_frames(
+        &self,
+        _ctx: &Context,
+        track_sid: String,
+    ) -> Stream<Result<RawAudioFrame, Error>> {
         let track = match self.audio_tracks.lock().unwrap().get(&track_sid).cloned() {
             Some(t) => t,
             None => return stream_of(std::iter::empty()),
@@ -386,16 +408,16 @@ fn map_room_event(
     audio_tracks: &Mutex<HashMap<String, RemoteAudioTrack>>,
 ) -> Option<Event> {
     match ev {
-        RoomEvent::Connected { .. } => Some(empty_event(EventKind::Connected, "connected")),
-        RoomEvent::Reconnecting => Some(empty_event(EventKind::Reconnecting, "reconnecting")),
-        RoomEvent::Reconnected => Some(empty_event(EventKind::Reconnected, "connected")),
+        RoomEvent::Connected { .. } => Some(empty_event(EventKind::EventConnected, "connected")),
+        RoomEvent::Reconnecting => Some(empty_event(EventKind::EventReconnecting, "reconnecting")),
+        RoomEvent::Reconnected => Some(empty_event(EventKind::EventReconnected, "connected")),
         RoomEvent::Disconnected { reason } => {
-            let mut e = empty_event(EventKind::Disconnected, "disconnected");
+            let mut e = empty_event(EventKind::EventDisconnected, "disconnected");
             e.reason = format!("{reason:?}");
             Some(e)
         }
         RoomEvent::ParticipantConnected(p) => {
-            let mut e = empty_event(EventKind::ParticipantConnected, "");
+            let mut e = empty_event(EventKind::EventParticipantConnected, "");
             e.participant_sid = p.sid().to_string();
             e.participant_identity = p.identity().to_string();
             e.participant_name = p.name();
@@ -403,7 +425,7 @@ fn map_room_event(
             Some(e)
         }
         RoomEvent::ParticipantDisconnected(p) => {
-            let mut e = empty_event(EventKind::ParticipantDisconnected, "");
+            let mut e = empty_event(EventKind::EventParticipantDisconnected, "");
             e.participant_sid = p.sid().to_string();
             e.participant_identity = p.identity().to_string();
             e.participant_name = p.name();
@@ -425,7 +447,7 @@ fn map_room_event(
                     "audio"
                 }
             };
-            let mut e = empty_event(EventKind::TrackSubscribed, "");
+            let mut e = empty_event(EventKind::EventTrackSubscribed, "");
             e.participant_identity = participant.identity().to_string();
             e.track_sid = sid;
             e.track_name = publication.name();
@@ -434,8 +456,11 @@ fn map_room_event(
             e.track_muted = publication.is_muted();
             Some(e)
         }
-        RoomEvent::TrackMuted { participant, publication } => {
-            let mut e = empty_event(EventKind::TrackMuted, "");
+        RoomEvent::TrackMuted {
+            participant,
+            publication,
+        } => {
+            let mut e = empty_event(EventKind::EventTrackMuted, "");
             e.participant_identity = participant.identity().to_string();
             e.track_sid = publication.sid().to_string();
             e.track_name = publication.name();
@@ -444,8 +469,11 @@ fn map_room_event(
             e.track_muted = true;
             Some(e)
         }
-        RoomEvent::TrackUnmuted { participant, publication } => {
-            let mut e = empty_event(EventKind::TrackUnmuted, "");
+        RoomEvent::TrackUnmuted {
+            participant,
+            publication,
+        } => {
+            let mut e = empty_event(EventKind::EventTrackUnmuted, "");
             e.participant_identity = participant.identity().to_string();
             e.track_sid = publication.sid().to_string();
             e.track_name = publication.name();
@@ -462,15 +490,18 @@ fn map_room_event(
             let sid = publication.sid().to_string();
             video_tracks.lock().unwrap().remove(&sid);
             audio_tracks.lock().unwrap().remove(&sid);
-            let mut e = empty_event(EventKind::TrackUnsubscribed, "");
+            let mut e = empty_event(EventKind::EventTrackUnsubscribed, "");
             e.participant_identity = participant.identity().to_string();
             e.track_sid = sid;
             e.track_name = publication.name();
             Some(e)
         }
         RoomEvent::ActiveSpeakersChanged { speakers } => {
-            let mut e = empty_event(EventKind::ActiveSpeakersChanged, "");
-            e.active_speakers = speakers.into_iter().map(|p| p.identity().to_string()).collect();
+            let mut e = empty_event(EventKind::EventActiveSpeakersChanged, "");
+            e.active_speakers = speakers
+                .into_iter()
+                .map(|p| p.identity().to_string())
+                .collect();
             Some(e)
         }
         RoomEvent::DataReceived {
@@ -479,7 +510,7 @@ fn map_room_event(
             kind,
             participant,
         } => {
-            let mut e = empty_event(EventKind::DataReceived, "");
+            let mut e = empty_event(EventKind::EventDataReceived, "");
             e.participant_identity = participant
                 .map(|p| p.identity().to_string())
                 .unwrap_or_default();

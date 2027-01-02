@@ -7,6 +7,6 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-livekit = { version = "0.7", features = ["native-tls"] }
+livekit = { version = "0.15", features = ["native-tls"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 futures-util = "0.3"
