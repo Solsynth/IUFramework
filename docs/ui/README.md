@@ -304,6 +304,8 @@ moves code written for the `ui` before 1.0, whose views ran every frame.
   outline, for a loading pill or card.
 - [Spinner](spinner.md): spokes turning while work of unknown length goes
   on.
+- [Typing dots](typing-dots.md): three bouncing dots for a chat typing
+  indicator.
 - [Meter](meter.md): a value in a range, colored by its level.
 - [Badge](badge.md): a short text in a pill, as a count.
 
