@@ -58,3 +58,43 @@ func TestSliderVertical(t *testing.T) {
 		t.Fatalf("vertical click set %v, want about 7.5", got)
 	}
 }
+
+// A slider shows its value in a drop indicator above the handle while it is
+// dragged, and hides it on release.
+func TestSliderValueIndicatorWhileDragged(t *testing.T) {
+	value := ui.NewSignal(50.0)
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Padding(40)).Children(func() {
+			iui.Slider(value, 0, 100, iui.SliderOptions{Label: "Volume"}).Style(s.Width(160))
+		})
+	}, 240, 160)
+	defer tt.Close()
+	rect, ok := tt.Find("Volume")
+	if !ok {
+		t.Fatal("slider is not found by its label")
+	}
+	point := ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2}
+	probe := ui.Point{X: point.X - 10, Y: point.Y - 33}
+	rest := tt.Image().RGBAAt(int(probe.X), int(probe.Y))
+	track := ui.Point{X: rect.X + 30, Y: point.Y}
+
+	tt.Press(point, 0)
+	pressed := true
+	defer func() {
+		if pressed {
+			tt.Release(point)
+		}
+	}()
+	img := tt.Image()
+	if got, want := img.RGBAAt(int(probe.X), int(probe.Y)), img.RGBAAt(int(track.X), int(track.Y)); got != want {
+		t.Fatalf("indicator pixel = %v, want active track color %v", got, want)
+	}
+	if img.RGBAAt(int(probe.X), int(probe.Y)) == rest {
+		t.Fatalf("indicator pixel %v matches the background; nothing was drawn", rest)
+	}
+	tt.Release(point)
+	pressed = false
+	if got := tt.Image().RGBAAt(int(probe.X), int(probe.Y)); got != rest {
+		t.Fatalf("indicator pixel after release = %v, want background %v", got, rest)
+	}
+}

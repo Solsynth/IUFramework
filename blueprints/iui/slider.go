@@ -1,6 +1,9 @@
 package iui
 
 import (
+	"math"
+	"strconv"
+
 	s "src.solsynth.dev/islandui/iuf/style"
 	"src.solsynth.dev/islandui/iuf/ui"
 )
@@ -17,9 +20,9 @@ type SliderOptions struct {
 	Step, LargeStep float64
 }
 
-// Slider is the Material 3 slider: a 4 DIP track in the primary and
-// secondary container tones, a 20 DIP primary handle with a 6 DIP gap to
-// the track either side, and a state layer while hovered or pressed.
+// Slider is the Material 3 slider: a continuous rounded track with a raised
+// active segment, a circular primary handle with a state layer, and the
+// current value in a drop-shaped indicator above the handle while dragged.
 // Press or drag it to set the value; the arrows, Page Up and Page Down and
 // Home and End step it while it has focus. Name it with Label.
 //
@@ -46,55 +49,105 @@ func Slider(value *ui.Signal[float64], lo, hi float64, opts ...SliderOptions) ui
 		el.Label(o.Label)
 	}
 	const (
-		track     = float32(4)
-		trackHalf = track / 2
-		handle    = float32(10)
-		gap       = float32(6)
-		halo      = float32(14)
+		pad        = float32(14)
+		trackH     = float32(4)
+		activeH    = float32(6)
+		thumbR     = float32(10)
+		haloR      = float32(18)
+		indicatorH = float32(28)
 	)
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
-		f := sliderFraction(value.Peek(), lo, hi)
-		state := float32(0)
-		if p.Pressed() {
-			state = 0.10
-		} else if p.Hovered() {
-			state = 0.08
-		}
-		if vertical {
-			x := r.X + r.W/2
-			top, bottom := r.Y+handle, r.Y+r.H-handle
-			cy := bottom - (bottom-top)*f
-			if state > 0 {
-				p.Fill(ui.Rect{X: x - halo, Y: cy - halo, W: halo * 2, H: halo * 2}, Primary.Alpha(state), halo)
-			}
-			if fill := (r.Y + r.H) - (cy + handle + gap); fill > 0 {
-				p.Fill(ui.Rect{X: x - trackHalf, Y: cy + handle + gap, W: track, H: fill}, Primary, trackHalf)
-			}
-			if rest := (cy - handle - gap) - r.Y; rest > 0 {
-				p.Fill(ui.Rect{X: x - trackHalf, Y: r.Y, W: track, H: rest}, SecondaryContainer, trackHalf)
-			}
-			p.Fill(ui.Rect{X: x - handle, Y: cy - handle, W: handle * 2, H: handle * 2}, Primary, handle)
+		if r.W <= 0 || r.H <= 0 {
 			return
 		}
+		f := sliderFraction(value.Peek(), lo, hi)
+		pressed := p.Pressed()
+		state := float32(0)
+		switch {
+		case pressed:
+			state = 0.12
+		case p.Hovered():
+			state = 0.08
+		}
+		drawHandle := func(cx, cy float32) {
+			if state > 0 {
+				p.Fill(ui.Rect{X: cx - haloR, Y: cy - haloR, W: haloR * 2, H: haloR * 2}, Primary.Alpha(state), haloR)
+			}
+			p.Fill(ui.Rect{X: cx - thumbR, Y: cy - thumbR, W: thumbR * 2, H: thumbR * 2}, Primary, thumbR)
+		}
+		drawIndicator := func(cx, cy float32) {
+			if !pressed {
+				return
+			}
+			label := sliderValueLabel(value.Peek(), lo, hi)
+			text := p.ShapeText(label, s.Of(
+				s.Font(FontSans), s.FontSize(12), s.FontWeight(s.Semibold), s.NoWrap(true),
+			), 0)
+			bodyW := max(float32(28), text.Width+16)
+			bodyH := indicatorH
+			tipY := cy - thumbR - 3
+			bodyBottom := tipY - 6
+			bodyCX := cx
+			if r.W > bodyW+8 {
+				bodyCX = max(r.X+bodyW/2+4, min(bodyCX, r.X+r.W-bodyW/2-4))
+			}
+			tail := &ui.Path{}
+			tail.MoveTo(cx, tipY).LineTo(cx-10, tipY-10).LineTo(cx+10, tipY-10).Close()
+			p.FillPath(tail, Primary)
+			p.Fill(ui.Rect{X: bodyCX - bodyW/2, Y: bodyBottom - bodyH, W: bodyW, H: bodyH}, Primary, bodyH/2)
+			p.Text(text, bodyCX-text.Width/2, bodyBottom-bodyH/2-text.Height/2, PrimaryContent)
+		}
+
+		if vertical {
+			x := r.X + r.W/2
+			top := r.Y + pad
+			bottom := r.Y + r.H - pad
+			cy := bottom - (bottom-top)*f
+			// Continuous inactive track, then the active segment up from the
+			// bottom edge to the handle.
+			if bottom > top {
+				p.Fill(ui.Rect{X: x - trackH/2, Y: top, W: trackH, H: bottom - top}, PillBg, trackH/2)
+			}
+			if h := bottom - cy; h > 0 {
+				p.Fill(ui.Rect{X: x - activeH/2, Y: cy, W: activeH, H: h}, Primary, min(activeH/2, h/2))
+			}
+			drawHandle(x, cy)
+			drawIndicator(x, cy)
+			return
+		}
+
 		y := r.Y + r.H/2
-		left, right := r.X+handle, r.X+r.W-handle
+		left := r.X + pad
+		right := r.X + r.W - pad
 		cx := left + (right-left)*f
-		if state > 0 {
-			p.Fill(ui.Rect{X: cx - halo, Y: y - halo, W: halo * 2, H: halo * 2}, Primary.Alpha(state), halo)
+		if right > left {
+			p.Fill(ui.Rect{X: left, Y: y - trackH/2, W: right - left, H: trackH}, PillBg, trackH/2)
 		}
-		if fill := (cx - handle - gap) - r.X; fill > 0 {
-			p.Fill(ui.Rect{X: r.X, Y: y - trackHalf, W: fill, H: track}, Primary, trackHalf)
+		if w := cx - left; w > 0 {
+			p.Fill(ui.Rect{X: left, Y: y - activeH/2, W: w, H: activeH}, Primary, min(activeH/2, w/2))
 		}
-		if rest := (r.X + r.W) - (cx + handle + gap); rest > 0 {
-			p.Fill(ui.Rect{X: cx + handle + gap, Y: y - trackHalf, W: rest, H: track}, SecondaryContainer, trackHalf)
-		}
-		p.Fill(ui.Rect{X: cx - handle, Y: y - handle, W: handle * 2, H: handle * 2}, Primary, handle)
+		drawHandle(cx, y)
+		drawIndicator(cx, y)
 	})
 	ui.Effect(func() {
 		_ = value.Get()
 		el.Repaint()
 	})
 	return el
+}
+
+// sliderValueLabel formats a slider value for its drag indicator: whole
+// numbers on wide ranges such as volume or minutes, one decimal place on
+// narrow ranges such as crossfade or balance.
+func sliderValueLabel(v, lo, hi float64) string {
+	if hi-lo >= 20 {
+		return strconv.FormatFloat(math.Round(v), 'f', 0, 64)
+	}
+	rounded := math.Round(v*10) / 10
+	if rounded == 0 {
+		rounded = 0
+	}
+	return strconv.FormatFloat(rounded, 'f', 1, 64)
 }
 
 // sliderFraction returns where v lies from lo to hi, from 0 to 1.
