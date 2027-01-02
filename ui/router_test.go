@@ -1406,3 +1406,64 @@ func TestHiddenNestedLayout(t *testing.T) {
 		}
 	}
 }
+
+// A layout stays shared after a DynamicOn holding the router runs again:
+// the old run's cleanup must not unregister the layout page the new run
+// made with the same id, or the next page change remakes the whole shell.
+func TestRouterLayoutAfterDynamicOnRunsAgain(t *testing.T) {
+	r := NewRouter("/app/one")
+	r.Transition = PageSlideFade
+	flip := NewSignal(0)
+	layouts, pages := 0, 0
+	tt := NewTester(func() {
+		DynamicOn(flip.Get, func(int) {
+			r.View(func(rt *Route) {
+				switch {
+				case rt.Match("/app/{rest...}"):
+					layouts++
+					Textf("Layout %d", layouts)
+					rt.View(func(in *Route) {
+						pages++
+						Textf("Page %s", in.Path())
+					})
+				default:
+					Text("Elsewhere")
+				}
+			})
+		})
+	}, 400, 300)
+	defer tt.Close()
+	flip.Set(1)
+	tt.Frame()
+	flip.Set(2)
+	tt.Frame()
+	tt.Frame()
+	if layouts != 3 || !tt.HasText("Layout 3") {
+		t.Fatalf("after remakes: layouts %d, texts %q", layouts, tt.Texts())
+	}
+	before, ok := tt.Find("Layout 3")
+	if !ok {
+		t.Fatalf("layout label missing: %q", tt.Texts())
+	}
+	r.Reset("/app/two")
+	tt.Frame()
+	if layouts != 3 {
+		t.Errorf("the shell was remade on a page change: layouts %d", layouts)
+	}
+	if !tt.HasText("Page /two") {
+		t.Errorf("after the change: %q", tt.Texts())
+	}
+	if pages != 4 {
+		t.Errorf("pages made %d, want 4", pages)
+	}
+	// The layout stays where it is while the page inside slides.
+	if at, ok := tt.Find("Layout 3"); !ok || at != before {
+		t.Errorf("layout moved during the page change: %+v to %+v (%v)", before, at, ok)
+	}
+	for range 20 {
+		tt.Frame()
+	}
+	if layouts != 3 {
+		t.Errorf("the shell was remade as the transition ran: layouts %d", layouts)
+	}
+}

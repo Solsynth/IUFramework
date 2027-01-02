@@ -1926,8 +1926,8 @@ func (v *routeView) drop(pg *routePage) {
 	if v.r.live[pg.id] == pg {
 		delete(v.r.live, pg.id)
 		v.r.madeSignal().Notify()
+		delete(v.r.layouts, pg.id)
 	}
-	delete(v.r.layouts, pg.id)
 }
 
 // keys goes back and forward with the keys that do, anywhere in the

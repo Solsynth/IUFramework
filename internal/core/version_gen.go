@@ -3,4 +3,4 @@
 package core
 
 // Version is the IUF version.
-const Version = "0.0.1+371fcf8"
+const Version = "0.0.1+ee77ad1"
