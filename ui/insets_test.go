@@ -69,6 +69,51 @@ func TestSafeArea(t *testing.T) {
 	}
 }
 
+// TestScrollInsetOverlays: overlays linked with FollowScrollInsets extend
+// with the scroll container under the top and bottom insets, and come back
+// to the layout's boxes as the insets go or change.
+func TestScrollInsetOverlays(t *testing.T) {
+	tt := NewTester(func() {
+		Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			sv := ScrollView().Label("list").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				Box().Style(style.Height(1000), style.NoShrink(true))
+			})
+			wrap := Box().Style(style.Width(style.Fill), style.Height(style.Fill))
+			if !sv.ReparentTo(wrap) {
+				t.Fatal("the scroll did not reparent into its wrapper")
+			}
+			var top, bottom Element
+			wrap.Children(func() {
+				top = Box().Label("top").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Height(30))
+				bottom = Box().Label("bottom").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(0), style.Height(30))
+			})
+			sv.FollowScrollInsets(top, bottom)
+		})
+	}, 300, 600)
+	defer tt.Close()
+	tt.SetInsets(47, 0, 34, 0)
+	tt.Frame()
+	if b := box(t, tt, "top"); b.Y != 0 || b.H != 77 {
+		t.Errorf("top overlay = %+v, want Y=0 H=77 (30 + 47 under the top inset)", b)
+	}
+	if b := box(t, tt, "bottom"); b.Y != 536 || b.H != 64 || b.Y+b.H != 600 {
+		t.Errorf("bottom overlay = %+v, want Y=536 H=64 to the window's bottom", b)
+	}
+	tt.SetInsets(20, 0, 0, 0)
+	tt.Frame()
+	if b := box(t, tt, "top"); b.Y != 0 || b.H != 50 {
+		t.Errorf("top overlay with a 20 DIP inset = %+v, want Y=0 H=50", b)
+	}
+	if b := box(t, tt, "bottom"); b.Y != 570 || b.H != 30 {
+		t.Errorf("bottom overlay without a bottom inset = %+v, want Y=570 H=30", b)
+	}
+	tt.SetInsets(0, 0, 0, 0)
+	tt.Frame()
+	if b := box(t, tt, "top"); b.Y != 0 || b.H != 30 {
+		t.Errorf("top overlay without insets = %+v, want Y=0 H=30", b)
+	}
+}
+
 // A virtual list starting at the top inset extends under it too, its rows
 // clearing the inset at rest and scrolling behind it.
 func TestListExtendUnderTop(t *testing.T) {

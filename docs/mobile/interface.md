@@ -201,10 +201,11 @@ containers that end at its bottom go on under the home indicator, their
 content scrolling under it and out from under it, as UIKit's and
 Android's do; the containers that start at its top go on under the
 status bar and cutout too, their content starting clear of it and
-scrolling behind it. `Context.SafeArea` reads those insets as a signal, for what
-draws above the view or along an edge: `Sheet` and `Drawer` pad their
-content for them, and `BottomBar` draws its background down under the
-home indicator, hiding while the keyboard shows.
+scrolling behind it; the edge fades of `iui.FadeEdges` and `iui.ScrollView`
+extend under those insets with the container. `Context.SafeArea` reads
+those insets as a signal, for what draws above the view or along an edge:
+`Sheet` and `Drawer` pad their content for them, and `BottomBar` draws its
+background down under the home indicator, hiding while the keyboard shows.
 
 `Context.Reserved` reads, as a signal too, what else the system keeps of
 the window, on iOS 27.1 and later: the iPhone Duo's fold while it is

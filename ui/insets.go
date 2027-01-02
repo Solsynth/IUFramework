@@ -88,6 +88,7 @@ func (e *engine) extendUnderBottom() {
 				sc.contentH += b
 			}
 			sc.under = b
+			e.shiftInsetOverlay(sc.insetBottom, b, false)
 			e.extended = append(e.extended, movingRef{c, n.gen})
 			e.mark(c, dirtyPaint)
 			// Hit testing looks under the inset, past its ancestors' boxes.
@@ -114,6 +115,10 @@ func (e *engine) retract() {
 			for k := e.firstKid(r.id); k != 0; k = e.nextKid(k, r.id) {
 				e.n(k).y -= t
 			}
+			e.shiftInsetOverlay(x.scroll.insetTop, -t, true)
+		}
+		if b := x.scroll.under; b != 0 {
+			e.shiftInsetOverlay(x.scroll.insetBottom, -b, false)
 		}
 		n.h -= x.scroll.under + x.scroll.underTop
 		sc := x.scroll
@@ -125,6 +130,49 @@ func (e *engine) retract() {
 		e.mark(r.id, dirtyPaint)
 	}
 	e.extended = e.extended[:0]
+}
+
+// FollowScrollInsets makes two edge overlays follow the scroll container
+// as it goes on under the window's top and bottom safe-area insets
+// (Context.SafeArea): top extends up under the top inset and bottom down
+// under the bottom inset, as the container's box does, so edge fades keep
+// covering the window's edges. Pass a zero Element for an edge without an
+// overlay; the overlays sit in the container's parent at its top and bottom
+// edges, as IslandUI's FadeEdges puts them.
+func (el Element) FollowScrollInsets(top, bottom Element) Element {
+	id := el.node()
+	if id == 0 {
+		return el
+	}
+	sc := el.c.e.x(id).scrollOf()
+	sc.insetTop = insetOverlayRef(top)
+	sc.insetBottom = insetOverlayRef(bottom)
+	return el
+}
+
+func insetOverlayRef(el Element) movingRef {
+	if id := el.node(); id != 0 {
+		return movingRef{id, el.c.e.n(id).gen}
+	}
+	return movingRef{}
+}
+
+// shiftInsetOverlay extends a linked edge overlay by d for a container
+// extending under an inset, or takes it back with a negative d. The top
+// overlay moves up as it grows; the bottom overlay only grows down.
+func (e *engine) shiftInsetOverlay(ref movingRef, d float32, top bool) {
+	if ref.id == 0 || d == 0 {
+		return
+	}
+	n := e.n(ref.id)
+	if n.gen != ref.gen || n.flags&flagRemoved != 0 {
+		return
+	}
+	if top {
+		n.y -= d
+	}
+	n.h += d
+	e.mark(ref.id, dirtyPaint)
 }
 
 // titleScrollSurface is the surface whose bars follow the page's scroll,
@@ -167,6 +215,7 @@ func (e *engine) extendUnderTop() {
 			sc := x.scrollOf()
 			sc.contentH += t
 			sc.underTop = t
+			e.shiftInsetOverlay(sc.insetTop, t, true)
 			e.extended = append(e.extended, movingRef{c, n.gen})
 			for k := e.firstKid(c); k != 0; k = e.nextKid(k, c) {
 				e.n(k).y += t

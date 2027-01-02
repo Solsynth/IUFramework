@@ -306,6 +306,9 @@ type scrollExt struct {
 	// underTop is how far it goes on under the window's inset at the
 	// top, past where layout started it (extendUnderTop).
 	underTop float32
+	// insetTop and insetBottom are overlays that extend with the container
+	// under the window's insets (Element.FollowScrollInsets).
+	insetTop, insetBottom movingRef
 	// overX and overY move what it holds past its ends, as a finger pulls
 	// it there and it springs back (touch.go): its own offset, which
 	// clamping to its content leaves alone, and a virtual container's too.
