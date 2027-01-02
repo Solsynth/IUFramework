@@ -108,6 +108,33 @@ func TestNames(t *testing.T) {
 	}
 }
 
+func TestPackageNameDirective(t *testing.T) {
+	dir := t.TempDir()
+	src := `// Package applemusic bridges MusicKit.
+//
+//iuf:name AppleMusic
+package applemusic
+
+//iuf:native
+type Music interface {
+	Play()
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "applemusic.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Package != "applemusic" || m.Name != "AppleMusic" {
+		t.Fatalf("got package=%q name=%q, want applemusic / AppleMusic", m.Package, m.Name)
+	}
+	if got := SwiftFile(m); got != "AppleMusic.iuf.swift" {
+		t.Fatalf("SwiftFile = %q, want AppleMusic.iuf.swift", got)
+	}
+}
+
 func TestDiagnostics(t *testing.T) {
 	const head = "package bad\n\nimport (\n\t\"context\"\n\t\"io\"\n\t\"iter\"\n\t\"net/http\"\n)\n\nvar _ = context.Background\nvar _ io.Reader\nvar _ iter.Seq[int]\nvar _ http.Header\n\n"
 	for _, c := range []struct{ src, want string }{

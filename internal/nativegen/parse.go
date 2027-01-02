@@ -158,6 +158,28 @@ func load(dir string, loaded map[string]*Module, loading []string) (*Module, err
 		return nil, fmt.Errorf("%s has no Go files: declare the module's interface there, with //iuf:native", dir)
 	}
 	l.m.Name = UpperCamel(l.m.Package)
+	var customName string
+	for _, f := range files {
+		for _, dir := range directives(f.Doc) {
+			if rest, ok := strings.CutPrefix(dir, "name"); ok && (rest == "" || rest[0] == ' ' || rest[0] == '\t') {
+				name := strings.TrimSpace(rest)
+				if !isModuleName(name) {
+					l.errorf(f.Name, "//iuf:name %q is not a valid module name: use an UpperCamel identifier (letters and digits, starting with A-Z)", name)
+					continue
+				}
+				if customName != "" && customName != name {
+					l.errorf(f.Name, "conflicting //iuf:name %q (already set to %q)", name, customName)
+					continue
+				}
+				customName = name
+			} else {
+				l.errorf(f.Name, "unknown package directive //iuf:%s: a package knows //iuf:name <Name>", dir)
+			}
+		}
+	}
+	if customName != "" {
+		l.m.Name = customName
+	}
 	l.m.ImportPath = modulePath(abs)
 	l.files = files
 	for _, f := range files {
@@ -227,6 +249,19 @@ func (l *loader) pos(n ast.Node) token.Position {
 
 func (l *loader) errorf(n ast.Node, format string, args ...any) {
 	l.diags = append(l.diags, Diag{Pos: l.pos(n), Msg: fmt.Sprintf(format, args...)})
+}
+
+func isModuleName(s string) bool {
+	if s == "" || s[0] < 'A' || s[0] > 'Z' {
+		return false
+	}
+	for i := 1; i < len(s); i++ {
+		c := s[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
+			return false
+		}
+	}
+	return true
 }
 
 func directives(groups ...*ast.CommentGroup) []string {
@@ -1002,6 +1037,9 @@ func exprString(e ast.Expr) string {
 func (l *loader) hash() string {
 	h := sha256.New()
 	h.Write([]byte("iuf native " + Version + "\n"))
+	if l.m.Name != UpperCamel(l.m.Package) {
+		h.Write([]byte("name " + l.m.Name + "\n"))
+	}
 	cfg := printer.Config{Mode: printer.RawFormat}
 	for _, d := range l.decls {
 		g := d.(*ast.GenDecl)

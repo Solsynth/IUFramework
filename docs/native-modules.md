@@ -254,6 +254,11 @@ methods on the main thread; before a method, that method. In Swift they are
 `@MainActor`; Rust and Zig are called on the main thread. Views run on the
 main thread without it.
 
+**Module name.** By default the Swift module, Kotlin class prefix, and native
+library name are derived from the Go package name with `UpperCamel`
+(`applemusic` → `Applemusic`). Put `//iuf:name AppleMusic` in the package doc
+comment to set the exact UpperCamel name (`Sources/AppleMusic/AppleMusic.iuf.swift`).
+
 The Go doc comments of the interfaces, their methods and their types become
 the documentation comments of the generated code, so every implementation
 reads the same contract.
