@@ -119,6 +119,22 @@ func Carousel(o CarouselOptions, count int, card func(i int) ui.Element) ui.Elem
 		)).ScrollSnap(s.SnapMandatory).TrackScroll(st)
 		row.Scrollbars(ui.ScrollbarHidden)
 		row.Children(func() {
+			// Mount only slides near the viewport once the strip has a laid-out
+			// width, so off-screen slides do not eagerly download images or
+			// measure at width 0 (which makes netimage fall back to MaxSide).
+			const overscan = 1
+			shouldMount := func(i int) bool {
+				item := itemWidth()
+				if item <= 0 {
+					return false
+				}
+				extent := item + gap
+				w := size.Get().Width
+				scrollX := st.X()
+				first := int(math.Floor(float64(scrollX / extent)))
+				last := int(math.Floor(float64((scrollX + w) / extent)))
+				return i >= first-overscan && i <= last+overscan
+			}
 			for i := range count {
 				idx := i
 				cell := ui.Box().Style(s.Of(
@@ -126,7 +142,11 @@ func Carousel(o CarouselOptions, count int, card func(i int) ui.Element) ui.Elem
 					s.NoShrink(true), s.SnapAlign(s.Start),
 					s.Radius(radius), s.Overflow(s.Clip), s.Background(o.Background),
 				))
-				cell.Children(func() { card(idx) })
+				cell.Children(func() {
+					ui.Show(func() bool { return shouldMount(idx) }, func() {
+						card(idx)
+					})
+				})
 			}
 		})
 		fadeColor := o.FadeColor
