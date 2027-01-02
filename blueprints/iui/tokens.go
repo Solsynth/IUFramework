@@ -71,24 +71,25 @@ var (
 	// Window frame and feed tones, from the Solian desktop frame: the shell
 	// (title bar and navigation) is one step lighter than the page, and feed
 	// cards step up from the page in turn.
-	FrameBg          = s.LightDark(s.Hex("#f6f2f6"), s.Hex("#262528"))
-	ChatCanvasBg     = s.LightDark(s.Hex("#ffffff"), s.Hex("#111114"))
-	ChatBubbleBg     = s.LightDark(s.Hex("#efebf2"), s.Hex("#27272c"))
-	ChatBubbleOwnBg  = PrimaryContainer.Alpha(0.72)
-	ChatBubbleOwnInk = PrimaryContainerContent
-	ChatQuoteWash    = BaseContent.Alpha(0.05)
-	CardBg           = s.LightDark(s.Hex("#efebf0"), s.Hex("#1b1b1e"))
-	CardBgHover      = s.LightDark(s.Hex("#e9e4eb"), s.Hex("#232327"))
-	PillBg           = s.LightDark(s.Hex("#e9e6ea"), s.Hex("#343437"))
-	RailActiveBg     = s.LightDark(s.Hex("#e8e9f5"), s.Hex("#444658"))
-	RailActiveInk    = s.LightDark(s.Hex("#515b92"), s.Hex("#e0e1f9"))
-	RailActiveGlyph  = s.LightDark(s.Hex("#ffffff"), s.Hex("#262528"))
-	RailInk          = s.LightDark(s.Hex("#636367"), s.Hex("#a6a3a9"))
-	FabBg            = s.LightDark(s.Hex("#515b92"), s.Hex("#394379"))
-	FabInk           = s.LightDark(s.Hex("#ffffff"), s.Hex("#dee0ff"))
-	EventBg          = s.LightDark(s.Hex("#efe4ea"), s.Hex("#4f354a"))
-	EventInk         = s.LightDark(s.Hex("#5d3a52"), s.Hex("#ffd8f1"))
-	Online           = s.LightDark(s.Hex("#3f9a4f"), s.Hex("#5ecf6e"))
+	FrameBg           = s.LightDark(s.Hex("#f6f2f6"), s.Hex("#262528"))
+	ChatCanvasBg      = s.LightDark(s.Hex("#ffffff"), s.Hex("#111114"))
+	ChatBubbleBg      = s.LightDark(s.Hex("#efebf2"), s.Hex("#27272c"))
+	ChatBubbleOwnBg   = PrimaryContainer.Alpha(0.72)
+	ChatBubbleOwnInk  = PrimaryContainerContent
+	ChatBubbleFlashBg = Primary.Alpha(0.38)
+	ChatQuoteWash     = BaseContent.Alpha(0.05)
+	CardBg            = s.LightDark(s.Hex("#efebf0"), s.Hex("#1b1b1e"))
+	CardBgHover       = s.LightDark(s.Hex("#e9e4eb"), s.Hex("#232327"))
+	PillBg            = s.LightDark(s.Hex("#e9e6ea"), s.Hex("#343437"))
+	RailActiveBg      = s.LightDark(s.Hex("#e8e9f5"), s.Hex("#444658"))
+	RailActiveInk     = s.LightDark(s.Hex("#515b92"), s.Hex("#e0e1f9"))
+	RailActiveGlyph   = s.LightDark(s.Hex("#ffffff"), s.Hex("#262528"))
+	RailInk           = s.LightDark(s.Hex("#636367"), s.Hex("#a6a3a9"))
+	FabBg             = s.LightDark(s.Hex("#515b92"), s.Hex("#394379"))
+	FabInk            = s.LightDark(s.Hex("#ffffff"), s.Hex("#dee0ff"))
+	EventBg           = s.LightDark(s.Hex("#efe4ea"), s.Hex("#4f354a"))
+	EventInk          = s.LightDark(s.Hex("#5d3a52"), s.Hex("#ffd8f1"))
+	Online            = s.LightDark(s.Hex("#3f9a4f"), s.Hex("#5ecf6e"))
 
 	// Media viewer chrome, from Solian's MediaChromeTokens: a near-black
 	// stage, translucent dark controls and light ink, in both themes.

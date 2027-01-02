@@ -80,6 +80,10 @@ type ChatBubbleOptions struct {
 	ConnectedRadius float32
 	// MaxWidth caps the bubble width; 580 when zero.
 	MaxWidth float32
+	// Highlight, when set and true, tints the bubble with ChatBubbleFlashBg
+	// and animates with ChatBubbleMotion, as when the timeline jumps to the
+	// message.
+	Highlight func() bool
 }
 
 // ChatBubble is IslandUI's messenger-style chat bubble: shrink-wrapped to its
@@ -124,6 +128,9 @@ func ChatBubble(o ChatBubbleOptions, content func()) ui.Element {
 		if own {
 			bg = ChatBubbleOwnBg
 			ink = ChatBubbleOwnInk
+		}
+		if o.Highlight != nil && o.Highlight() {
+			bg = ChatBubbleFlashBg
 		}
 		return s.Of(
 			s.Radius(tl, rad, rad, bl),

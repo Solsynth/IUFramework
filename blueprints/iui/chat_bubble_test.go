@@ -95,3 +95,38 @@ func TestChatBubbleEnterMotionAnimates(t *testing.T) {
 		t.Fatal("incoming chat bubble should animate with bouncy enter motion")
 	}
 }
+
+// TestChatBubbleHighlightFlashes proves the jump-to-message highlight tints
+// the bubble background over ChatBubbleMotion and back again.
+func TestChatBubbleHighlightFlashes(t *testing.T) {
+	flash := ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(Base100))).Children(func() {
+			ChatBubble(ChatBubbleOptions{Highlight: flash.Get}, func() {
+				ui.Box().Style(s.Of(s.Width(120), s.Height(40)))
+			})
+		})
+	}, 200, 80)
+	defer tt.Close()
+
+	base := tt.Image().RGBAAt(20, 20)
+	flash.Set(true)
+	tt.Frame()
+	if !tt.Animating() {
+		t.Fatal("highlighting the bubble should animate its background")
+	}
+	tt.Advance(300 * time.Millisecond)
+	lit := tt.Image().RGBAAt(20, 20)
+	if lit == base {
+		t.Fatalf("highlight left the bubble background at %v", base)
+	}
+	flash.Set(false)
+	tt.Frame()
+	if !tt.Animating() {
+		t.Fatal("clearing the highlight should animate the background back")
+	}
+	tt.Advance(300 * time.Millisecond)
+	if got := tt.Image().RGBAAt(20, 20); got != base {
+		t.Fatalf("cleared highlight left the bubble at %v, want %v", got, base)
+	}
+}
